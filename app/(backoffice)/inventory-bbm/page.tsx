@@ -14,20 +14,12 @@ import {
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getInventoryResponse } from "@/lib/mock-api"
+import {
+  getStatusBadgeClass,
+  sectionCardClass,
+  sectionHeroClass,
+} from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
-
-function conditionStyle(condition: "Baik" | "Perlu Servis" | "Rusak") {
-  if (condition === "Baik") return "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-  if (condition === "Perlu Servis") return "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
-  return "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
-}
-
-function statusStyle(status: "Siap Operasi" | "Perlu Perhatian" | "Terjadwal" | "Dalam Perbaikan") {
-  if (status === "Siap Operasi") return "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-  if (status === "Perlu Perhatian") return "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
-  if (status === "Terjadwal") return "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300"
-  return "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
-}
 
 export default function InventoryPage() {
   const response = getInventoryResponse()
@@ -35,10 +27,10 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <p className="text-sm font-medium text-slate-400 dark:text-slate-500">OPERASIONAL / INVENTORY</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-slate-900 dark:text-slate-100">{data.title}</h1>
-        <p className="text-slate-500 dark:text-slate-400">{data.subtitle}</p>
+      <div className={sectionHeroClass}>
+        <p className="text-sm font-medium text-muted-foreground">OPERASIONAL / INVENTORY</p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">{data.title}</h1>
+        <p className="text-muted-foreground">{data.subtitle}</p>
       </div>
 
       <Tabs defaultValue="inventory-unit">
@@ -50,25 +42,25 @@ export default function InventoryPage() {
 
         <TabsContent value="inventory-unit" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-2xl border-orange-200 dark:border-orange-900/40">
+            <Card className="rounded-2xl border border-orange-500/60 shadow-sm">
               <CardHeader><CardTitle>Total Unit</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.totalUnit} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border-emerald-200 dark:border-emerald-900/40">
+            <Card className="rounded-2xl border border-emerald-500/50 shadow-sm">
               <CardHeader><CardTitle>Siap Operasi</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.siapOperasi} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border-amber-200 dark:border-amber-900/40">
+            <Card className="rounded-2xl border border-amber-500/50 shadow-sm">
               <CardHeader><CardTitle>Perlu Perhatian</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.perluPerhatian} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border-rose-200 dark:border-rose-900/40">
+            <Card className="rounded-2xl border border-rose-500/50 shadow-sm">
               <CardHeader><CardTitle>Dalam Perbaikan</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.dalamPerbaikan} unit</p></CardContent>
             </Card>
           </div>
 
-          <Card className="rounded-3xl">
+          <Card className={cn(sectionCardClass, "border-blue-500/45")}>
             <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle>Daftar Unit Jetski</CardTitle>
               <div className="flex items-center gap-2">
@@ -103,12 +95,12 @@ export default function InventoryPage() {
                       <TableCell>{unit.year}</TableCell>
                       <TableCell>{unit.engineHours} jam</TableCell>
                       <TableCell>
-                        <Badge className={cn("border-none", conditionStyle(unit.condition))}>{unit.condition}</Badge>
+                        <Badge className={cn("border-none", getStatusBadgeClass(unit.condition))}>{unit.condition}</Badge>
                       </TableCell>
                       <TableCell>{unit.lastService}</TableCell>
                       <TableCell>{unit.nextService}</TableCell>
                       <TableCell>
-                        <Badge className={cn("border-none", statusStyle(unit.status))}>{unit.status}</Badge>
+                        <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>{unit.status}</Badge>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -118,11 +110,11 @@ export default function InventoryPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="bbm" className="rounded-2xl border border-dashed bg-white p-6 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        <TabsContent value="bbm" className="rounded-2xl border border-dashed border-border bg-card p-6 text-muted-foreground">
           Modul Pengelolaan BBM menggunakan data dummy yang sama, siap dipecah ke endpoint spesifik BBM.
         </TabsContent>
 
-        <TabsContent value="stock" className="rounded-2xl border border-dashed bg-white p-6 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        <TabsContent value="stock" className="rounded-2xl border border-dashed border-border bg-card p-6 text-muted-foreground">
           Modul Stock Opname placeholder untuk sinkronisasi stok berkala dan histori audit.
         </TabsContent>
       </Tabs>
