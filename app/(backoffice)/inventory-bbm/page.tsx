@@ -1,4 +1,4 @@
-import { Funnel, Plus, Wrench } from "@phosphor-icons/react/dist/ssr"
+import { Funnel, Plus } from "@phosphor-icons/react/dist/ssr"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,16 +17,16 @@ import { getInventoryResponse } from "@/lib/mock-api"
 import { cn } from "@/lib/utils"
 
 function conditionStyle(condition: "Baik" | "Perlu Servis" | "Rusak") {
-  if (condition === "Baik") return "bg-emerald-500/12 text-emerald-700"
-  if (condition === "Perlu Servis") return "bg-amber-500/15 text-amber-700"
-  return "bg-rose-500/15 text-rose-700"
+  if (condition === "Baik") return "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+  if (condition === "Perlu Servis") return "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+  return "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
 }
 
 function statusStyle(status: "Siap Operasi" | "Perlu Perhatian" | "Terjadwal" | "Dalam Perbaikan") {
-  if (status === "Siap Operasi") return "bg-emerald-500/12 text-emerald-700"
-  if (status === "Perlu Perhatian") return "bg-amber-500/15 text-amber-700"
-  if (status === "Terjadwal") return "bg-blue-500/15 text-blue-700"
-  return "bg-rose-500/15 text-rose-700"
+  if (status === "Siap Operasi") return "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+  if (status === "Perlu Perhatian") return "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+  if (status === "Terjadwal") return "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300"
+  return "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
 }
 
 export default function InventoryPage() {
@@ -35,10 +35,10 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl border bg-white p-6">
-        <p className="text-sm font-medium text-slate-400">OPERASIONAL / INVENTORY</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-slate-900">{data.title}</h1>
-        <p className="text-slate-500">{data.subtitle}</p>
+      <div className="rounded-3xl border bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <p className="text-sm font-medium text-slate-400 dark:text-slate-500">OPERASIONAL / INVENTORY</p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-slate-900 dark:text-slate-100">{data.title}</h1>
+        <p className="text-slate-500 dark:text-slate-400">{data.subtitle}</p>
       </div>
 
       <Tabs defaultValue="inventory-unit">
@@ -50,19 +50,19 @@ export default function InventoryPage() {
 
         <TabsContent value="inventory-unit" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-2xl border-orange-200">
+            <Card className="rounded-2xl border-orange-200 dark:border-orange-900/40">
               <CardHeader><CardTitle>Total Unit</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.totalUnit} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border-emerald-200">
+            <Card className="rounded-2xl border-emerald-200 dark:border-emerald-900/40">
               <CardHeader><CardTitle>Siap Operasi</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.siapOperasi} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border-amber-200">
+            <Card className="rounded-2xl border-amber-200 dark:border-amber-900/40">
               <CardHeader><CardTitle>Perlu Perhatian</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.perluPerhatian} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border-rose-200">
+            <Card className="rounded-2xl border-rose-200 dark:border-rose-900/40">
               <CardHeader><CardTitle>Dalam Perbaikan</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.dalamPerbaikan} unit</p></CardContent>
             </Card>
@@ -118,24 +118,14 @@ export default function InventoryPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="bbm" className="rounded-2xl border border-dashed bg-white p-6 text-slate-500">
+        <TabsContent value="bbm" className="rounded-2xl border border-dashed bg-white p-6 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
           Modul Pengelolaan BBM menggunakan data dummy yang sama, siap dipecah ke endpoint spesifik BBM.
         </TabsContent>
 
-        <TabsContent value="stock" className="rounded-2xl border border-dashed bg-white p-6 text-slate-500">
+        <TabsContent value="stock" className="rounded-2xl border border-dashed bg-white p-6 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
           Modul Stock Opname placeholder untuk sinkronisasi stok berkala dan histori audit.
         </TabsContent>
       </Tabs>
-
-      <Card className="rounded-2xl border-dashed">
-        <CardContent className="flex flex-wrap items-center gap-4 pt-6 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1"><Wrench className="size-3.5" /> status: {response.status}</span>
-          <span>code: {response.code}</span>
-          <span>message: {response.message}</span>
-          <span>updated: {data.updatedAt}</span>
-          <span>timestamp: {response.timestamp}</span>
-        </CardContent>
-      </Card>
     </div>
   )
 }

@@ -15,14 +15,14 @@ import { cn } from "@/lib/utils"
 
 function statusStyle(status: "Tersedia" | "Digunakan" | "Maintenance") {
   if (status === "Tersedia") {
-    return "bg-emerald-500/10 text-emerald-700"
+    return "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
   }
 
   if (status === "Digunakan") {
-    return "bg-amber-500/15 text-amber-700"
+    return "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
   }
 
-  return "bg-rose-500/12 text-rose-700"
+  return "bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
 }
 
 function progressStyle(status: "Tersedia" | "Digunakan" | "Maintenance") {
@@ -43,24 +43,24 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl border border-white/60 bg-white p-6 shadow-sm">
+      <div className="rounded-3xl border border-white/60 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">
           {data.dateLabel}
         </p>
-        <h1 className="mt-2 font-heading text-4xl leading-tight font-semibold text-slate-900">
+        <h1 className="mt-2 font-heading text-4xl leading-tight font-semibold text-slate-900 dark:text-slate-100">
           {data.greeting}
         </h1>
-        <p className="mt-1 text-slate-500">{data.subtitle}</p>
+        <p className="mt-1 text-slate-500 dark:text-slate-400">{data.subtitle}</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-orange-100">
+        <Card className="border-orange-100 dark:border-orange-900/40">
           <CardHeader>
             <CardTitle>Total Unit Aktif</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-semibold text-slate-900">{data.totals.totalUnitAktif}</p>
-            <p className="text-sm text-slate-500">{data.totals.unitSiap} siap beroperasi</p>
+            <p className="text-4xl font-semibold text-slate-900 dark:text-slate-100">{data.totals.totalUnitAktif}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{data.totals.unitSiap} siap beroperasi</p>
           </CardContent>
         </Card>
 
@@ -69,8 +69,8 @@ export default function DashboardPage() {
             <CardTitle>Reservasi Hari Ini</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-semibold text-slate-900">{data.totals.reservasiHariIni}</p>
-            <p className="text-sm text-slate-500">{data.totals.menungguCheckin} menunggu check-in</p>
+            <p className="text-4xl font-semibold text-slate-900 dark:text-slate-100">{data.totals.reservasiHariIni}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{data.totals.menungguCheckin} menunggu check-in</p>
           </CardContent>
         </Card>
 
@@ -79,10 +79,10 @@ export default function DashboardPage() {
             <CardTitle>Pendapatan Hari Ini</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold text-slate-900">
+            <p className="text-3xl font-semibold text-slate-900 dark:text-slate-100">
               {formatRupiah(data.totals.pendapatanHariIni)}
             </p>
-            <p className="text-sm text-slate-500">dari {data.totals.jumlahTransaksi} transaksi</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">dari {data.totals.jumlahTransaksi} transaksi</p>
           </CardContent>
         </Card>
 
@@ -91,8 +91,8 @@ export default function DashboardPage() {
             <CardTitle>Unit Sedang Dipakai</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-4xl font-semibold text-slate-900">{data.totals.unitDipakai}</p>
-            <p className="text-sm text-slate-500">
+            <p className="text-4xl font-semibold text-slate-900 dark:text-slate-100">{data.totals.unitDipakai}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               {data.totals.persentaseDipakai}% dari total armada
             </p>
           </CardContent>
@@ -107,24 +107,24 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             {data.unitAvailability.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
+              <div key={item.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-slate-900">{item.id}</p>
-                    <p className="text-xs text-slate-500">{item.name}</p>
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">{item.id}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{item.name}</p>
                   </div>
                   <Badge className={cn("border-none", statusStyle(item.status))}>
                     {item.status}
                   </Badge>
                 </div>
-                <p className="mt-3 text-xs text-slate-500">{item.model}</p>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{item.model}</p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                   <div
                     className={cn("h-full rounded-full", progressStyle(item.status))}
                     style={{ width: `${item.utilization}%` }}
                   />
                 </div>
-                <p className="mt-1 text-right text-xs font-medium text-slate-600">
+                <p className="mt-1 text-right text-xs font-medium text-slate-600 dark:text-slate-300">
                   {item.utilization}%
                 </p>
               </div>
@@ -161,8 +161,8 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-dashed">
-        <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-6 text-xs text-slate-500">
+      <Card className="rounded-2xl border-dashed dark:border-slate-800">
+        <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-6 text-xs text-slate-500 dark:text-slate-400">
           <span>response.status: {response.status}</span>
           <span>response.code: {response.code}</span>
           <span>response.message: {response.message}</span>
