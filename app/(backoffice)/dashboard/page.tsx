@@ -49,7 +49,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className={cn(metricCardClass, "border-orange-500/60")}>
+        <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-orange-500/70")}>
           <CardHeader>
             <CardTitle>Total Unit Aktif</CardTitle>
           </CardHeader>
@@ -58,8 +58,7 @@ export default function DashboardPage() {
             <p className="text-sm text-muted-foreground">{data.totals.unitSiap} siap beroperasi</p>
           </CardContent>
         </Card>
-
-        <Card className={cn(metricCardClass, "border-blue-500/50")}>
+        <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-blue-500/70") }>
           <CardHeader>
             <CardTitle>Reservasi Hari Ini</CardTitle>
           </CardHeader>
@@ -69,7 +68,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className={cn(metricCardClass, "border-emerald-500/50")}>
+        <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-green-500/70") }>
           <CardHeader>
             <CardTitle>Pendapatan Hari Ini</CardTitle>
           </CardHeader>
@@ -81,7 +80,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className={cn(metricCardClass, "border-violet-500/50")}>
+        <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-rose-500/70") }>
           <CardHeader>
             <CardTitle>Unit Sedang Dipakai</CardTitle>
           </CardHeader>
@@ -102,7 +101,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             {data.unitAvailability.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-border bg-muted/30 p-3 shadow-xs">
+              <div key={item.id} className="rounded-lg border border-border bg-muted/30 p-3 shadow-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold text-foreground">{item.id}</p>

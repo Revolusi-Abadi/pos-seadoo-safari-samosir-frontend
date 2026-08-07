@@ -78,7 +78,7 @@ export default function ReservasiPage() {
                 <div
                   key={`${day.dayName}-${day.date}`}
                   className={cn(
-                    "rounded-xl border px-3 py-2 text-center",
+                    "rounded-lg border px-3 py-2 text-center",
                     day.active
                       ? "border-orange-400 bg-orange-50 text-orange-700 dark:border-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
                       : "border-border bg-secondary"
@@ -90,7 +90,7 @@ export default function ReservasiPage() {
               ))}
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-border">
+            <div className="overflow-x-auto rounded-lg border border-border">
               <div className="grid min-w-220 grid-cols-[160px_repeat(8,minmax(80px,1fr))]">
                 <div className="border-r border-b border-border p-2 text-xs font-semibold text-muted-foreground">UNIT JETSKI</div>
                 {scheduleHours.map((hour) => (

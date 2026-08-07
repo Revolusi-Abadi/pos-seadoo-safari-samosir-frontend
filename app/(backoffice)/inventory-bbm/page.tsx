@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getInventoryResponse } from "@/lib/mock-api"
 import {
   getStatusBadgeClass,
+  metricCardClass,
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
@@ -42,25 +43,25 @@ export default function InventoryPage() {
 
         <TabsContent value="inventory-unit" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-2xl border border-orange-500/60 shadow-sm">
+            <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-orange-500/70")}>
               <CardHeader><CardTitle>Total Unit</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.totalUnit} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border border-emerald-500/50 shadow-sm">
+            <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-emerald-500/70")}>
               <CardHeader><CardTitle>Siap Operasi</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.siapOperasi} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border border-amber-500/50 shadow-sm">
+            <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-amber-500/70")}>
               <CardHeader><CardTitle>Perlu Perhatian</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.perluPerhatian} unit</p></CardContent>
             </Card>
-            <Card className="rounded-2xl border border-rose-500/50 shadow-sm">
+            <Card className={cn(metricCardClass, "border-y-0 border-r-0 border-l-4 border-l-rose-500/70")}>
               <CardHeader><CardTitle>Dalam Perbaikan</CardTitle></CardHeader>
               <CardContent><p className="text-4xl font-semibold">{data.summary.dalamPerbaikan} unit</p></CardContent>
             </Card>
           </div>
 
-          <Card className={cn(sectionCardClass, "border-blue-500/45")}>
+          <Card className="shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between gap-3">
               <CardTitle>Daftar Unit Jetski</CardTitle>
               <div className="flex items-center gap-2">
@@ -110,11 +111,11 @@ export default function InventoryPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="bbm" className="rounded-2xl border border-dashed border-border bg-card p-6 text-muted-foreground">
+        <TabsContent value="bbm" className="rounded-lg border border-dashed border-border bg-card p-6 text-muted-foreground">
           Modul Pengelolaan BBM menggunakan data dummy yang sama, siap dipecah ke endpoint spesifik BBM.
         </TabsContent>
 
-        <TabsContent value="stock" className="rounded-2xl border border-dashed border-border bg-card p-6 text-muted-foreground">
+        <TabsContent value="stock" className="rounded-lg border border-dashed border-border bg-card p-6 text-muted-foreground">
           Modul Stock Opname placeholder untuk sinkronisasi stok berkala dan histori audit.
         </TabsContent>
       </Tabs>

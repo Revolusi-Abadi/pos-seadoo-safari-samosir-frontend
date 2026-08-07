@@ -37,7 +37,7 @@ export default function OperasionalPage() {
             const unavailable = unit.status === "Maintenance"
 
             return (
-              <div key={unit.id} className="space-y-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-xs">
+              <div key={unit.id} className="space-y-4 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-xs">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-3xl font-semibold">{unit.id}</p>
                   <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>{unit.status}</Badge>

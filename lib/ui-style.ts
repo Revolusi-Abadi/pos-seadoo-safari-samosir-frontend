@@ -81,7 +81,7 @@ export function getStatusBadgeClass(status: string, locale: LocaleCode = "id") {
   return getToneBadgeClass(getStatusTone(status, locale))
 }
 
-export const sectionHeroClass = "rounded-3xl border border-border bg-card p-6 shadow-sm"
-export const sectionCardClass = "rounded-3xl border border-border shadow-sm"
-export const metricCardClass = "rounded-2xl border shadow-sm"
-export const panelCardClass = "rounded-2xl border border-border bg-card shadow-xs"
+export const sectionHeroClass = "rounded-lg bg-transparent p-6"
+export const sectionCardClass = "rounded-lg shadow-xl"
+export const metricCardClass = "rounded-lg border shadow-sm"
+export const panelCardClass = "rounded-lg border border-border bg-card shadow-xs"

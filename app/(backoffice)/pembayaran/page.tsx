@@ -35,7 +35,7 @@ export default function PembayaranPage() {
             <CardTitle>Proses Pembayaran</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="rounded-2xl border border-orange-300/70 bg-orange-50/70 p-4 dark:border-orange-700 dark:bg-orange-950/40">
+            <div className="rounded-lg border border-orange-300/70 bg-orange-50/70 p-4 dark:border-orange-700 dark:bg-orange-950/40">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xl font-semibold text-foreground">{data.activeBooking.customer}</p>
