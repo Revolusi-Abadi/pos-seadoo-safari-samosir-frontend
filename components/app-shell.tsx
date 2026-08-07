@@ -1,5 +1,7 @@
 "use client"
 
+import dynamic from "next/dynamic"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -8,16 +10,32 @@ import {
   CreditCard,
   Gear,
   House,
+  List,
   Package,
   Pulse,
   SignOut,
   SquaresFour,
+  X,
 } from "@phosphor-icons/react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+
+function ThemeToggleSkeleton() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-8 animate-pulse rounded-[min(var(--radius-md),10px)] border border-input bg-muted"
+    />
+  )
+}
+
+const ThemeToggle = dynamic(
+  () => import("@/components/theme-toggle").then((module) => module.ThemeToggle),
+  { ssr: false, loading: () => <ThemeToggleSkeleton /> }
+)
 
 const menus = [
   { href: "/dashboard", label: "Dashboard", icon: SquaresFour },
@@ -27,73 +45,154 @@ const menus = [
   { href: "/inventory-bbm", label: "Inventory & BBM", icon: Package },
 ]
 
+const breadcrumbLabels: Record<string, string> = {
+  "/dashboard": "Dashboard",
+  "/reservasi": "Reservasi & Penjadwalan",
+  "/operasional": "Operasional",
+  "/pembayaran": "Pembayaran",
+  "/inventory-bbm": "Inventory & BBM",
+}
+
 type AppShellProps = {
   children: React.ReactNode
 }
 
+type SidebarContentProps = {
+  pathname: string
+  onNavigate?: () => void
+}
+
+function SidebarContent({ pathname, onNavigate }: SidebarContentProps) {
+  return (
+    <>
+      <div className="border-b border-sidebar-border px-6 py-7">
+        <div className="flex items-center gap-2 text-lg font-bold tracking-wide text-sidebar-foreground">
+          <House weight="duotone" className="size-5" />
+          Seadoo Safari
+        </div>
+        <p className="mt-2 text-xs uppercase tracking-wider text-sidebar-foreground/55">
+          Sistem Manajemen Operasional
+        </p>
+      </div>
+      <nav className="space-y-1 px-3 py-4">
+        {menus.map((menu) => {
+          const active = pathname === menu.href
+          const Icon = menu.icon
+
+          return (
+            <Link
+              key={menu.href}
+              href={menu.href}
+              onClick={onNavigate}
+              className={cn(
+                "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition",
+                active
+                  ? "bg-primary/15 text-primary"
+                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              )}
+            >
+              <Icon className="size-4" weight={active ? "fill" : "regular"} />
+              {menu.label}
+            </Link>
+          )
+        })}
+      </nav>
+      <div className="mt-6 border-t border-sidebar-border px-3 py-4">
+        <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+          <Gear className="size-4" />
+          Pengaturan
+        </button>
+        <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+          <SignOut className="size-4" />
+          Keluar
+        </button>
+      </div>
+    </>
+  )
+}
+
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
+  const currentPage = breadcrumbLabels[pathname] ?? "Dashboard"
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  useEffect(() => {
+    document.body.style.overflow = mobileNavOpen ? "hidden" : ""
+    return () => {
+      document.body.style.overflow = ""
+    }
+  }, [mobileNavOpen])
 
   return (
-    <div className="min-h-svh bg-slate-100/60">
-      <div className="flex min-h-svh flex-col lg:flex-row">
-        <aside className="w-full bg-slate-900 text-slate-200 lg:sticky lg:top-0 lg:h-svh lg:w-64 lg:shrink-0">
-          <div className="border-b border-white/10 px-6 py-7">
-            <div className="flex items-center gap-2 text-lg font-bold tracking-wide text-white">
-              <House weight="duotone" className="size-5" />
-              Seadoo Safari
-            </div>
-            <p className="mt-2 text-xs uppercase tracking-wider text-slate-400">
-              Sistem Manajemen Operasional
-            </p>
-          </div>
-          <nav className="space-y-1 px-3 py-4">
-            {menus.map((menu) => {
-              const active = pathname === menu.href
-              const Icon = menu.icon
+    <div className="min-h-svh bg-background">
+      <div
+        className={cn(
+          "fixed inset-0 z-40 bg-black/45 transition-opacity duration-200 lg:hidden",
+          mobileNavOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+        )}
+        onClick={() => setMobileNavOpen(false)}
+        aria-hidden="true"
+      />
 
-              return (
-                <Link
-                  key={menu.href}
-                  href={menu.href}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition",
-                    active
-                      ? "bg-orange-500/15 text-orange-400"
-                      : "text-slate-300 hover:bg-white/5"
-                  )}
-                >
-                  <Icon className="size-4" weight={active ? "fill" : "regular"} />
-                  {menu.label}
-                </Link>
-              )
-            })}
-          </nav>
-          <div className="mt-6 border-t border-white/10 px-3 py-4">
-            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-400 transition hover:bg-white/5">
-              <Gear className="size-4" />
-              Pengaturan
-            </button>
-            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-400 transition hover:bg-white/5">
-              <SignOut className="size-4" />
-              Keluar
-            </button>
-          </div>
+      <aside
+        className={cn(
+          "fixed top-0 left-0 z-50 h-svh w-72 border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl transition-transform duration-200 lg:hidden",
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+        aria-label="Mobile Navigation"
+      >
+        <div className="flex items-center justify-end px-3 pt-3">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Tutup menu"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+        <SidebarContent pathname={pathname} onNavigate={() => setMobileNavOpen(false)} />
+      </aside>
+
+      <div className="flex min-h-svh flex-col lg:flex-row">
+        <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:block lg:h-svh">
+          <SidebarContent pathname={pathname} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur">
-            <div className="flex h-16 items-center justify-end gap-2 px-4 md:px-6">
-              <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
-                <Bell className="size-4" />
-              </Button>
-              <Avatar size="sm" className="bg-orange-100">
-                <AvatarFallback className="bg-orange-500 font-semibold text-white">
-                  A
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-sm font-medium text-slate-700">Admin</span>
-              <Badge className="ml-2 bg-emerald-500/10 text-emerald-700">Online</Badge>
+          <header className="sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur">
+            <div className="flex h-16 items-center justify-between gap-4 px-4 md:px-6">
+              <div className="flex min-w-0 items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="lg:hidden"
+                  aria-label="Buka menu"
+                  onClick={() => setMobileNavOpen(true)}
+                >
+                  <List className="size-4" />
+                </Button>
+                <p className="truncate text-sm text-muted-foreground">
+                  Seadoo Safari <span className="mx-1">/</span>
+                  <span className="font-semibold text-foreground">{currentPage}</span>
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <ThemeToggle />
+                <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
+                  <Bell className="size-4" />
+                </Button>
+                <Avatar size="sm" className="bg-primary/15">
+                  <AvatarFallback className="bg-orange-500 font-semibold text-white">
+                    A
+                  </AvatarFallback>
+                </Avatar>
+                <span className="text-sm font-medium text-foreground">Admin</span>
+                <Badge className="ml-2 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  Online
+                </Badge>
+              </div>
             </div>
           </header>
 

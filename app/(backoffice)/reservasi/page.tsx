@@ -1,12 +1,15 @@
 import { Fragment } from "react"
 
-import { CalendarBlank, Clock, Users } from "@phosphor-icons/react/dist/ssr"
-
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { getReservationResponse, formatRupiah } from "@/lib/mock-api"
+import { getReservationResponse } from "@/lib/mock-api"
+import {
+  getStatusBadgeClass,
+  sectionCardClass,
+  sectionHeroClass,
+} from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
 const scheduleHours = [8, 9, 10, 11, 12, 13, 14, 15]
@@ -17,14 +20,14 @@ export default function ReservasiPage() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl border bg-white p-6">
+      <div className={sectionHeroClass}>
         <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">OPERASIONAL</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-slate-900">{data.header}</h1>
-        <p className="text-slate-500">{data.subtitle}</p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">{data.header}</h1>
+        <p className="text-muted-foreground">{data.subtitle}</p>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_1.85fr]">
-        <Card className="rounded-3xl">
+        <Card className={cn(sectionCardClass, "border-orange-500/60")}>
           <CardHeader>
             <CardTitle>Buat Reservasi Baru</CardTitle>
             <p className="text-sm text-muted-foreground">Isi detail pelanggan dan perjalanan</p>
@@ -45,20 +48,27 @@ export default function ReservasiPage() {
             </div>
             <Input defaultValue="SD-01 — Seadoo GTX 130 (Tersedia)" />
             <Input defaultValue={String(data.formDefaults.downPayment)} />
-            <p className="text-sm text-emerald-600">• Unit tersedia untuk jadwal ini</p>
+            <p className="text-sm text-emerald-600 dark:text-emerald-400">• Unit tersedia untuk jadwal ini</p>
             <Button className="w-full bg-orange-500 text-white hover:bg-orange-600">
               Simpan Reservasi
             </Button>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl">
+        <Card className={cn(sectionCardClass, "border-blue-500/50")}>
           <CardHeader className="flex flex-row items-start justify-between gap-4">
             <div>
               <CardTitle>Jadwal Hari Ini</CardTitle>
               <p className="text-sm text-muted-foreground">Rabu, 16 Oktober 2024 · 8 unit terdaftar</p>
             </div>
-            <Badge className="bg-emerald-500/10 text-emerald-700">
+            <Badge
+              className={cn(
+                "border-none",
+                getStatusBadgeClass(
+                  data.activeSystem.active ? "Sistem aktif" : "Sistem nonaktif"
+                )
+              )}
+            >
               {data.activeSystem.active ? "Sistem aktif" : "Sistem nonaktif"} · diperbarui {data.activeSystem.updatedAt}
             </Badge>
           </CardHeader>
@@ -68,32 +78,32 @@ export default function ReservasiPage() {
                 <div
                   key={`${day.dayName}-${day.date}`}
                   className={cn(
-                    "rounded-xl border px-3 py-2 text-center",
+                    "rounded-lg border px-3 py-2 text-center",
                     day.active
-                      ? "border-orange-400 bg-orange-50 text-orange-700"
-                      : "border-slate-200 bg-white"
+                      ? "border-orange-400 bg-orange-50 text-orange-700 dark:border-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
+                      : "border-border bg-secondary"
                   )}
                 >
-                  <p className="text-xs font-semibold text-slate-500">{day.dayName}</p>
+                  <p className="text-xs font-semibold text-muted-foreground">{day.dayName}</p>
                   <p className="text-lg font-semibold">{day.date}</p>
                 </div>
               ))}
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
-              <div className="grid min-w-[880px] grid-cols-[160px_repeat(8,minmax(80px,1fr))]">
-                <div className="border-b border-r p-2 text-xs font-semibold text-slate-500">UNIT JETSKI</div>
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <div className="grid min-w-220 grid-cols-[160px_repeat(8,minmax(80px,1fr))]">
+                <div className="border-r border-b border-border p-2 text-xs font-semibold text-muted-foreground">UNIT JETSKI</div>
                 {scheduleHours.map((hour) => (
-                  <div key={hour} className="border-b border-r p-2 text-center text-xs font-semibold text-slate-500">
+                  <div key={hour} className="border-r border-b border-border p-2 text-center text-xs font-semibold text-muted-foreground">
                     {String(hour).padStart(2, "0")}:00
                   </div>
                 ))}
 
                 {data.units.map((unit) => (
                   <Fragment key={unit.id}>
-                    <div key={`${unit.id}-meta`} className="border-r p-2">
-                      <p className="text-sm font-semibold text-slate-800">{unit.id}</p>
-                      <p className="text-xs text-slate-500">{unit.model}</p>
+                    <div key={`${unit.id}-meta`} className="border-r border-border p-2">
+                      <p className="text-sm font-semibold text-foreground">{unit.id}</p>
+                      <p className="text-xs text-muted-foreground">{unit.model}</p>
                     </div>
                     {scheduleHours.map((hour) => {
                       const booking = data.schedule.find(
@@ -106,7 +116,7 @@ export default function ReservasiPage() {
                       return (
                         <div
                           key={`${unit.id}-${hour}`}
-                          className="flex min-h-16 items-center border-r border-t px-1 py-1"
+                          className="flex min-h-16 items-center border-t border-r border-border px-1 py-1"
                         >
                           {booking && hour === booking.startHour ? (
                             <div
@@ -114,7 +124,7 @@ export default function ReservasiPage() {
                                 "w-full rounded-lg p-2 text-xs font-semibold",
                                 booking.level === "strong" && "bg-orange-500 text-white",
                                 booking.level === "soft" && "bg-orange-200 text-orange-900",
-                                booking.level === "muted" && "bg-slate-300 text-slate-700"
+                                booking.level === "muted" && "bg-secondary text-secondary-foreground"
                               )}
                               style={{
                                 width: `calc(${booking.durationHours * 100}% + ${(booking.durationHours - 1) * 1}px)`,
@@ -134,15 +144,6 @@ export default function ReservasiPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card className="rounded-2xl border-dashed">
-        <CardContent className="flex flex-wrap items-center gap-4 pt-6 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1"><CalendarBlank className="size-3.5" /> status: {response.status}</span>
-          <span className="inline-flex items-center gap-1"><Clock className="size-3.5" /> code: {response.code}</span>
-          <span className="inline-flex items-center gap-1"><Users className="size-3.5" /> dp default: {formatRupiah(data.formDefaults.downPayment)}</span>
-          <span>timestamp: {response.timestamp}</span>
-        </CardContent>
-      </Card>
     </div>
   )
 }
