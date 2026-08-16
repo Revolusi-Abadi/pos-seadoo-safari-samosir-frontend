@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { ApiError, login, setSession } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 
 function ThemeToggleSkeleton() {
@@ -46,15 +47,25 @@ export default function LoginPage() {
     const username = String(formData.get("username") ?? "").trim()
     const password = String(formData.get("password") ?? "").trim()
 
-    await new Promise((resolve) => setTimeout(resolve, 900))
-
     if (!username || !password) {
       setFormError("Isi username dan password terlebih dahulu.")
       setIsSubmitting(false)
       return
     }
 
-    router.push("/dashboard")
+    try {
+      const result = await login(username, password)
+      setSession(result.token, {
+        user_id: result.user_id,
+        username: result.username,
+        role_id: result.role_id,
+        outlet_id: result.outlet_id,
+      })
+      router.push("/dashboard")
+    } catch (error) {
+      setFormError(error instanceof ApiError ? error.message : "Gagal terhubung ke server.")
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -83,7 +94,7 @@ export default function LoginPage() {
 
           <div className="max-w-xl py-10 lg:py-0">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
-              <CheckCircle className="size-4 text-emerald-500" /> Demo login tanpa API
+              <CheckCircle className="size-4 text-emerald-500" /> Terhubung ke REST API
             </p>
             <h1 className="font-heading text-4xl leading-tight font-semibold text-foreground sm:text-5xl lg:text-6xl">
               Masuk ke sistem operasional Seadoo Safari.
@@ -102,8 +113,8 @@ export default function LoginPage() {
                 <p className="mt-1 font-semibold text-foreground">Mobile ready</p>
               </div>
               <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-                <p className="text-xs text-muted-foreground">Demo mode</p>
-                <p className="mt-1 font-semibold text-foreground">Tanpa API</p>
+                <p className="text-xs text-muted-foreground">Live mode</p>
+                <p className="mt-1 font-semibold text-foreground">Via REST API</p>
               </div>
             </div>
           </div>
@@ -204,7 +215,7 @@ export default function LoginPage() {
                   Kredensial demo
                 </div>
                 <p className="mt-2 leading-6">
-                  Username: <span className="font-semibold text-foreground">admin</span> dan password bebas. Form ini hanya simulasi lokal tanpa request API.
+                  Username: <span className="font-semibold text-foreground">superadmin</span>. Form ini mengirim request ke backend Golang lokal.
                 </p>
               </div>
             </CardContent>
