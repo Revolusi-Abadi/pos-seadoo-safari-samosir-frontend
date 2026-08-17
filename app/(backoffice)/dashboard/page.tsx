@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PermissionGate } from "@/components/permission-gate"
 import { getDashboardResponse, formatRupiah } from "@/lib/mock-api"
 import {
   getStatusBadgeClass,
@@ -132,21 +133,29 @@ export default function DashboardPage() {
             <p className="text-sm text-muted-foreground">Selesaikan tugas operasional</p>
           </CardHeader>
           <CardContent className="grid gap-2">
-            <Button className="justify-between bg-orange-500 text-white hover:bg-orange-600">
-              Buat Reservasi <CalendarCheck className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
-              Check-In <ArrowRight className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
-              Check-Out <NavigationArrow className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
-              Terima Pembayaran <CurrencyCircleDollar className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
-              Jadwal Servis <Wrench className="size-4" />
-            </Button>
+            <PermissionGate permission="BOOKING_MANAGE">
+              <Button className="justify-between bg-orange-500 text-white hover:bg-orange-600">
+                Buat Reservasi <CalendarCheck className="size-4" />
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="OPERATION_EXECUTE">
+              <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
+                Check-In <ArrowRight className="size-4" />
+              </Button>
+              <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
+                Check-Out <NavigationArrow className="size-4" />
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="PAYMENT_MANAGE">
+              <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
+                Terima Pembayaran <CurrencyCircleDollar className="size-4" />
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="MASTER_MANAGE">
+              <Button variant="outline" className="justify-between border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">
+                Jadwal Servis <Wrench className="size-4" />
+              </Button>
+            </PermissionGate>
             <div className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
               <span className="mr-1 inline-block size-2 rounded-full bg-emerald-400" />
               Sistem online · Sinkronisasi 12 detik lalu

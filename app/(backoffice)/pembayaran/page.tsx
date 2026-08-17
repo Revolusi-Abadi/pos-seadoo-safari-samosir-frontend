@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PermissionGate } from "@/components/permission-gate"
 import {
   Table,
   TableBody,
@@ -72,11 +73,13 @@ export default function PembayaranPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90">Lunas</Button>
-              <Button variant="outline">Deposit</Button>
-              <Button variant="outline">Cicilan</Button>
-            </div>
+            <PermissionGate permission="PAYMENT_MANAGE">
+              <div className="grid grid-cols-3 gap-2">
+                <Button className="bg-primary text-primary-foreground hover:bg-primary/90">Lunas</Button>
+                <Button variant="outline">Deposit</Button>
+                <Button variant="outline">Cicilan</Button>
+              </div>
+            </PermissionGate>
           </CardContent>
         </Card>
 

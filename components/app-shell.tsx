@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   Bell,
   CalendarBlank,
@@ -21,6 +21,9 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useSessionUser } from "@/hooks/use-session-user"
+import { clearSession, getToken, type AuthUser } from "@/lib/api-client"
+import { getDefaultRoute, getRole, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
 function ThemeToggleSkeleton() {
@@ -38,19 +41,29 @@ const ThemeToggle = dynamic(
 )
 
 const menus = [
-  { href: "/dashboard", label: "Dashboard", icon: SquaresFour },
-  { href: "/reservasi", label: "Reservasi", icon: CalendarBlank },
-  { href: "/operasional", label: "Operasional", icon: Pulse },
-  { href: "/pembayaran", label: "Pembayaran", icon: CreditCard },
-  { href: "/inventory-bbm", label: "Inventory & BBM", icon: Package },
-]
-
+  { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
+  { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+  { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
+  { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
+  { href: "/inventory-bbm", label: "Inventory & BBM", icon: Package, permission: "FUEL_VIEW" },
+  { href: "/customers", label: "Pelanggan", icon: House, permission: "CUSTOMER_VIEW" },
+  { href: "/users", label: "Pengguna", icon: Gear, permission: "USER_MANAGE" },
+  { href: "/reports", label: "Laporan", icon: Bell, permission: "REPORT_VIEW" },
+] as const satisfies ReadonlyArray<{
+  href: string
+  label: string
+  icon: typeof House
+  permission: Permission
+}>
 const breadcrumbLabels: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/reservasi": "Reservasi & Penjadwalan",
   "/operasional": "Operasional",
   "/pembayaran": "Pembayaran",
   "/inventory-bbm": "Inventory & BBM",
+  "/customers": "Pelanggan",
+  "/users": "Pengguna",
+  "/reports": "Laporan",
 }
 
 type AppShellProps = {
@@ -59,10 +72,12 @@ type AppShellProps = {
 
 type SidebarContentProps = {
   pathname: string
+  user: AuthUser
   onNavigate?: () => void
+  onLogout?: () => void
 }
 
-function SidebarContent({ pathname, onNavigate }: SidebarContentProps) {
+function SidebarContent({ pathname, user, onNavigate, onLogout }: SidebarContentProps) {
   return (
     <>
       <div className="border-b border-sidebar-border px-6 py-7">
@@ -75,7 +90,7 @@ function SidebarContent({ pathname, onNavigate }: SidebarContentProps) {
         </p>
       </div>
       <nav className="space-y-1 px-3 py-4">
-        {menus.map((menu) => {
+        {menus.filter((menu) => hasPermission(user, menu.permission)).map((menu) => {
           const active = pathname === menu.href
           const Icon = menu.icon
 
@@ -102,7 +117,10 @@ function SidebarContent({ pathname, onNavigate }: SidebarContentProps) {
           <Gear className="size-4" />
           Pengaturan
         </button>
-        <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+        <button
+          onClick={onLogout}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        >
           <SignOut className="size-4" />
           Keluar
         </button>
@@ -113,8 +131,10 @@ function SidebarContent({ pathname, onNavigate }: SidebarContentProps) {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
+  const router = useRouter()
   const currentPage = breadcrumbLabels[pathname] ?? "Dashboard"
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const user = useSessionUser()
 
   useEffect(() => {
     document.body.style.overflow = mobileNavOpen ? "hidden" : ""
@@ -122,6 +142,28 @@ export function AppShell({ children }: AppShellProps) {
       document.body.style.overflow = ""
     }
   }, [mobileNavOpen])
+
+  useEffect(() => {
+    const requiredPermission = routePermissions[pathname]
+
+    if (!getToken() || !user) {
+      router.replace("/login")
+      return
+    }
+
+    if (requiredPermission && !hasPermission(user, requiredPermission)) {
+      router.replace(getDefaultRoute(user))
+    }
+  }, [pathname, router, user])
+
+  function handleLogout() {
+    clearSession()
+    router.replace("/login")
+  }
+
+  if (!user) {
+    return <div className="min-h-svh bg-background" />
+  }
 
   return (
     <div className="min-h-svh bg-background">
@@ -151,12 +193,12 @@ export function AppShell({ children }: AppShellProps) {
             <X className="size-4" />
           </Button>
         </div>
-        <SidebarContent pathname={pathname} onNavigate={() => setMobileNavOpen(false)} />
+        <SidebarContent pathname={pathname} user={user} onNavigate={() => setMobileNavOpen(false)} onLogout={handleLogout} />
       </aside>
 
       <div className="flex min-h-svh flex-col lg:flex-row">
         <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:block lg:h-svh">
-          <SidebarContent pathname={pathname} />
+          <SidebarContent pathname={pathname} user={user} onLogout={handleLogout} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -185,12 +227,12 @@ export function AppShell({ children }: AppShellProps) {
                 </Button>
                 <Avatar size="sm" className="bg-primary/15">
                   <AvatarFallback className="bg-orange-500 font-semibold text-white">
-                    A
+                    {user.username.slice(0, 1).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <span className="text-sm font-medium text-foreground">Admin</span>
+                <span className="text-sm font-medium text-foreground">{user.username}</span>
                 <Badge className="ml-2 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                  Online
+                  {getRole(user)}
                 </Badge>
               </div>
             </div>

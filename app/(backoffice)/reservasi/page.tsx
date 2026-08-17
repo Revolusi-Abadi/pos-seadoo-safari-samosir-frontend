@@ -1,5 +1,6 @@
 import { Fragment } from "react"
 
+import { PermissionGate } from "@/components/permission-gate"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -27,33 +28,35 @@ export default function ReservasiPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_1.85fr]">
-        <Card className={cn(sectionCardClass, "border-orange-500/60")}>
-          <CardHeader>
-            <CardTitle>Buat Reservasi Baru</CardTitle>
-            <p className="text-sm text-muted-foreground">Isi detail pelanggan dan perjalanan</p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Input placeholder="Nama Pelanggan" />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input defaultValue={data.formDefaults.phone} />
-              <Input defaultValue="2" />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input defaultValue={data.formDefaults.date} />
-              <Input defaultValue="08:00" />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input defaultValue={data.formDefaults.duration} />
-              <Input defaultValue={data.formDefaults.packageName} />
-            </div>
-            <Input defaultValue="SD-01 — Seadoo GTX 130 (Tersedia)" />
-            <Input defaultValue={String(data.formDefaults.downPayment)} />
-            <p className="text-sm text-emerald-600 dark:text-emerald-400">• Unit tersedia untuk jadwal ini</p>
-            <Button className="w-full bg-orange-500 text-white hover:bg-orange-600">
-              Simpan Reservasi
-            </Button>
-          </CardContent>
-        </Card>
+        <PermissionGate permission="BOOKING_MANAGE">
+          <Card className={cn(sectionCardClass, "border-orange-500/60")}>
+            <CardHeader>
+              <CardTitle>Buat Reservasi Baru</CardTitle>
+              <p className="text-sm text-muted-foreground">Isi detail pelanggan dan perjalanan</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Input placeholder="Nama Pelanggan" />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input defaultValue={data.formDefaults.phone} />
+                <Input defaultValue="2" />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input defaultValue={data.formDefaults.date} />
+                <Input defaultValue="08:00" />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input defaultValue={data.formDefaults.duration} />
+                <Input defaultValue={data.formDefaults.packageName} />
+              </div>
+              <Input defaultValue="SD-01 — Seadoo GTX 130 (Tersedia)" />
+              <Input defaultValue={String(data.formDefaults.downPayment)} />
+              <p className="text-sm text-emerald-600 dark:text-emerald-400">• Unit tersedia untuk jadwal ini</p>
+              <Button className="w-full bg-orange-500 text-white hover:bg-orange-600">
+                Simpan Reservasi
+              </Button>
+            </CardContent>
+          </Card>
+        </PermissionGate>
 
         <Card className={cn(sectionCardClass, "border-blue-500/50")}>
           <CardHeader className="flex flex-row items-start justify-between gap-4">

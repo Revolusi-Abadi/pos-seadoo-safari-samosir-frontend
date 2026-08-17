@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PermissionGate } from "@/components/permission-gate"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getOperationalResponse } from "@/lib/mock-api"
 import {
@@ -51,14 +52,16 @@ export default function OperasionalPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <Button disabled={unavailable} variant={canCheckin ? "outline" : "default"} className={cn(canCheckin ? "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-900/60" : "bg-primary text-primary-foreground hover:bg-primary/90") }>
-                    {canCheckin ? "Check-In" : "Check-Out"}
-                  </Button>
-                  <Button disabled={canCheckin || unavailable} variant="outline" className="border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-900/60">
-                    Extend
-                  </Button>
-                </div>
+                <PermissionGate permission="OPERATION_EXECUTE">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button disabled={unavailable} variant={canCheckin ? "outline" : "default"} className={cn(canCheckin ? "border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-900/60" : "bg-primary text-primary-foreground hover:bg-primary/90") }>
+                      {canCheckin ? "Check-In" : "Check-Out"}
+                    </Button>
+                    <Button disabled={canCheckin || unavailable} variant="outline" className="border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 dark:hover:bg-orange-900/60">
+                      Extend
+                    </Button>
+                  </div>
+                </PermissionGate>
               </div>
             )
           })}
@@ -71,20 +74,22 @@ export default function OperasionalPage() {
             <CardTitle>Proses Cepat Unit</CardTitle>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="checkin">
-              <TabsList variant="line">
-                <TabsTrigger value="checkin">Check-In</TabsTrigger>
-                <TabsTrigger value="checkout">Check-Out</TabsTrigger>
-              </TabsList>
-              <TabsContent value="checkin" className="mt-3 space-y-2 text-sm text-muted-foreground">
-                <p>Pilih reservasi aktif dan verifikasi identitas pelanggan sebelum serah unit.</p>
-                <Button className="bg-orange-500 text-white hover:bg-orange-600">Mulai Check-In</Button>
-              </TabsContent>
-              <TabsContent value="checkout" className="mt-3 space-y-2 text-sm text-muted-foreground">
-                <p>Tutup sesi perjalanan, hitung denda jika perlu, lalu kirim ke pembayaran.</p>
-                <Button className="bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">Mulai Check-Out</Button>
-              </TabsContent>
-            </Tabs>
+              <PermissionGate permission="OPERATION_EXECUTE">
+                <Tabs defaultValue="checkin">
+                  <TabsList variant="line">
+                    <TabsTrigger value="checkin">Check-In</TabsTrigger>
+                    <TabsTrigger value="checkout">Check-Out</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="checkin" className="mt-3 space-y-2 text-sm text-muted-foreground">
+                    <p>Pilih reservasi aktif dan verifikasi identitas pelanggan sebelum serah unit.</p>
+                    <Button className="bg-orange-500 text-white hover:bg-orange-600">Mulai Check-In</Button>
+                  </TabsContent>
+                  <TabsContent value="checkout" className="mt-3 space-y-2 text-sm text-muted-foreground">
+                    <p>Tutup sesi perjalanan, hitung denda jika perlu, lalu kirim ke pembayaran.</p>
+                    <Button className="bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground">Mulai Check-Out</Button>
+                  </TabsContent>
+                </Tabs>
+              </PermissionGate>
           </CardContent>
         </Card>
       </div>

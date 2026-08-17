@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { PermissionGate } from "@/components/permission-gate"
 import {
   Table,
   TableBody,
@@ -108,9 +109,11 @@ export default function InventoryPage() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <Button className="bg-orange-500 text-white hover:bg-orange-600">
-                  <Plus className="size-4" /> Tambah Unit
-                </Button>
+                <PermissionGate permission="MASTER_MANAGE">
+                  <Button className="bg-orange-500 text-white hover:bg-orange-600">
+                    <Plus className="size-4" /> Tambah Unit
+                  </Button>
+                </PermissionGate>
                 <Button variant="outline" size="icon-sm">
                   <Funnel className="size-4" />
                 </Button>

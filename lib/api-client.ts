@@ -2,6 +2,9 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/a
 
 const TOKEN_STORAGE_KEY = "seadoo_jwt_token"
 const USER_STORAGE_KEY = "seadoo_user"
+const SESSION_EVENT = "seadoo-session-change"
+let cachedSessionRaw: string | null | undefined
+let cachedSessionUser: AuthUser | null = null
 
 export type ApiEnvelope<T> = {
   status: "success" | "error"
@@ -40,23 +43,41 @@ export function setSession(token: string, user: AuthUser) {
   if (typeof window === "undefined") return
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
   window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
+  window.dispatchEvent(new Event(SESSION_EVENT))
 }
 
 export function getSessionUser(): AuthUser | null {
   if (typeof window === "undefined") return null
   const raw = window.localStorage.getItem(USER_STORAGE_KEY)
-  if (!raw) return null
-  try {
-    return JSON.parse(raw) as AuthUser
-  } catch {
+  if (raw === cachedSessionRaw) return cachedSessionUser
+  cachedSessionRaw = raw
+  if (!raw) {
+    cachedSessionUser = null
     return null
   }
+  try {
+    cachedSessionUser = JSON.parse(raw) as AuthUser
+  } catch {
+    cachedSessionUser = null
+  }
+  return cachedSessionUser
 }
 
 export function clearSession() {
   if (typeof window === "undefined") return
   window.localStorage.removeItem(TOKEN_STORAGE_KEY)
   window.localStorage.removeItem(USER_STORAGE_KEY)
+  window.dispatchEvent(new Event(SESSION_EVENT))
+}
+
+export function subscribeToSession(listener: () => void) {
+  if (typeof window === "undefined") return () => undefined
+  window.addEventListener(SESSION_EVENT, listener)
+  window.addEventListener("storage", listener)
+  return () => {
+    window.removeEventListener(SESSION_EVENT, listener)
+    window.removeEventListener("storage", listener)
+  }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -142,4 +163,41 @@ export type Customer = {
 
 export function getCustomers() {
   return apiGet<Customer[]>("/backoffice/customers")
+}
+
+export type CreateCustomerInput = Pick<
+  Customer,
+  "customer_name" | "phone_number" | "identity_number" | "email" | "address"
+>
+
+export function createCustomer(input: CreateCustomerInput) {
+  return apiPost<Customer>("/backoffice/customers", input)
+}
+
+export type BackofficeUser = {
+  user_id: number
+  user_code: string
+  username: string
+  user_name: string
+  email: string
+  phone_number: string
+  role_id: number
+  outlet_id: number | null
+  is_active: boolean
+}
+
+export type CreateUserInput = Pick<
+  BackofficeUser,
+  "username" | "user_name" | "email" | "phone_number" | "role_id"
+> & {
+  outlet_id: number
+  password: string
+}
+
+export function getUsers() {
+  return apiGet<BackofficeUser[]>("/backoffice/users")
+}
+
+export function createUser(input: CreateUserInput) {
+  return apiPost<BackofficeUser>("/backoffice/users", input)
 }
