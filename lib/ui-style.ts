@@ -5,6 +5,7 @@ type LocaleCode = "id" | "en"
 const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
   id: {
     tersedia: "success",
+    available: "success",
     "siap operasi": "success",
     lunas: "success",
     baik: "success",
@@ -12,11 +13,15 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     "sistem aktif": "success",
 
     digunakan: "warning",
+    "in_use": "warning",
+    "in use": "warning",
     "sedang digunakan": "warning",
     deposit: "warning",
     "perlu servis": "warning",
     "perlu perhatian": "warning",
     
+    dipesan: "info",
+    reserved: "info",
     cicilan: "info",
     terjadwal: "info",
 
@@ -26,6 +31,9 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     "melebihi waktu": "danger",
     pending: "danger",
     "sistem nonaktif": "danger",
+    out_of_service: "danger",
+    "out of service": "danger",
+    "tidak beroperasi": "danger",
   },
   en: {
     available: "success",
@@ -36,12 +44,14 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     "system active": "success",
 
     inuse: "warning",
+    in_use: "warning",
     "in use": "warning",
     partial: "warning",
     deposit: "warning",
     "needs service": "warning",
     warning: "warning",
 
+    reserved: "info",
     installment: "info",
     scheduled: "info",
 
@@ -51,6 +61,8 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     overtime: "danger",
     pending: "danger",
     "system inactive": "danger",
+    out_of_service: "danger",
+    "out of service": "danger",
   },
 }
 

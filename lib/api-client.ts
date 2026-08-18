@@ -203,20 +203,58 @@ export function login(username: string, password: string) {
   return apiPost<LoginResponse>("/auth/login", { username, password })
 }
 
+export type JetskiStatus =
+  | "AVAILABLE"
+  | "RESERVED"
+  | "IN_USE"
+  | "MAINTENANCE"
+  | "OUT_OF_SERVICE"
+
 export type Jetski = {
   jetski_id: number
   jetski_code: string
   jetski_name: string
-  registration_number: string
-  status: "AVAILABLE" | "IN_USE" | "MAINTENANCE"
+  registration_number?: string | null
+  status: JetskiStatus
   hour_meter: number
-  outlet_id: number
-  created_at: string
-  updated_at: string
+  outlet_id?: number | null
+  created_at?: string
+  created_by?: number | null
+  updated_at?: string | null
+  updated_by?: number | null
 }
 
 export function getJetskis() {
   return apiGet<Jetski[]>("/backoffice/jetskis")
+}
+
+export type CreateJetskiInput = {
+  jetski_name: string
+  registration_number?: string
+  status?: JetskiStatus
+  hour_meter?: number
+  outlet_id: number
+}
+
+export function createJetski(input: CreateJetskiInput) {
+  return apiPost<Jetski>("/backoffice/jetskis", input)
+}
+
+export type DashboardReport = {
+  revenue_today: number
+  revenue_mtd: number
+  revenue_ytd: number
+  booking_today: number
+  active_rental: number
+  available_jetski: number
+  reserved_jetski: number
+  in_use_jetski: number
+  maintenance_jetski: number
+  total_jetski: number
+}
+
+export function getDashboardReport() {
+  return apiGet<DashboardReport>("/backoffice/reports/dashboard")
 }
 
 export type Customer = {
@@ -309,4 +347,17 @@ export type CreateOutletInput = {
 
 export function createOutlet(input: CreateOutletInput) {
   return apiPost<Outlet>("/backoffice/outlets", input)
+}
+
+export type PaymentMethod = {
+  payment_method_id: number
+  payment_method_code: string
+  payment_method_name: string
+  is_active: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export function getPaymentMethods() {
+  return apiGet<PaymentMethod[]>("/backoffice/payment-methods")
 }
