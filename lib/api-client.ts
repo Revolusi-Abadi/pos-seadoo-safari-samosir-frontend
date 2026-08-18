@@ -277,9 +277,9 @@ export type Outlet = {
   outlet_id: number
   outlet_code: string
   outlet_name: string
-  address: string
-  phone_number: string
-  status: "ACTIVE" | "INACTIVE"
+  address?: string
+  phone_number?: string
+  is_active: boolean
   created_at?: string
   updated_at?: string
 }

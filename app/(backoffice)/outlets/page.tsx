@@ -26,7 +26,7 @@ const statusOptions = [
   { value: "INACTIVE", label: "Nonaktif" },
 ] as const
 
-type SortKey = "outlet_code" | "outlet_name" | "phone_number" | "status"
+type SortKey = "outlet_code" | "outlet_name" | "phone_number" | "is_active"
 type SortDirection = "asc" | "desc"
 
 export default function OutletsPage() {
@@ -54,13 +54,23 @@ export default function OutletsPage() {
         keyword.length === 0 ||
         outlet.outlet_name.toLowerCase().includes(keyword) ||
         outlet.outlet_code.toLowerCase().includes(keyword) ||
-        outlet.address.toLowerCase().includes(keyword)
-      const matchesStatus = statusFilter === "ALL" || outlet.status === statusFilter
+        (outlet.address?.toLowerCase().includes(keyword) ?? false)
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "ACTIVE" && outlet.is_active) ||
+        (statusFilter === "INACTIVE" && !outlet.is_active)
       return matchesKeyword && matchesStatus
     })
 
     const sorted = [...filtered].sort((a, b) => {
-      const result = a[sortKey].localeCompare(b[sortKey])
+      if (sortKey === "is_active") {
+        const valA = a.is_active ? 1 : 0
+        const valB = b.is_active ? 1 : 0
+        return sortDirection === "asc" ? valA - valB : valB - valA
+      }
+      const valA = a[sortKey] ?? ""
+      const valB = b[sortKey] ?? ""
+      const result = valA.localeCompare(valB)
       return sortDirection === "asc" ? result : -result
     })
 
@@ -159,8 +169,8 @@ export default function OutletsPage() {
                     </button>
                   </TableHead>
                   <TableHead>
-                    <button type="button" onClick={() => toggleSort("status")} className="flex items-center gap-1">
-                      Status {renderSortIcon("status")}
+                    <button type="button" onClick={() => toggleSort("is_active")} className="flex items-center gap-1">
+                      Status {renderSortIcon("is_active")}
                     </button>
                   </TableHead>
                 </TableRow>
@@ -177,11 +187,11 @@ export default function OutletsPage() {
                     <TableRow key={outlet.outlet_id}>
                       <TableCell className="font-semibold text-orange-600">{outlet.outlet_code}</TableCell>
                       <TableCell>{outlet.outlet_name}</TableCell>
-                      <TableCell>{outlet.address}</TableCell>
-                      <TableCell>{outlet.phone_number}</TableCell>
+                      <TableCell>{outlet.address ?? "-"}</TableCell>
+                      <TableCell>{outlet.phone_number ?? "-"}</TableCell>
                       <TableCell>
-                        <Badge className={outlet.status === "ACTIVE" ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>
-                          {outlet.status === "ACTIVE" ? "Aktif" : "Nonaktif"}
+                        <Badge className={outlet.is_active ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>
+                          {outlet.is_active ? "Aktif" : "Nonaktif"}
                         </Badge>
                       </TableCell>
                     </TableRow>
