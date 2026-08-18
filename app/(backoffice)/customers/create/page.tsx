@@ -52,7 +52,6 @@ export default function CreateCustomerPage() {
       {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
 
       <Card className={sectionCardClass}>
-        <CardHeader><CardTitle>Data Pelanggan</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <FieldGroup className="grid gap-4 md:grid-cols-2">

@@ -1,23 +1,68 @@
 "use client"
 
 import { ArrowLeft, Plus } from "@phosphor-icons/react"
-import { type FormEvent, useState } from "react"
+import { type FormEvent, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { ApiError, createUser } from "@/lib/api-client"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { ApiError, createUser, getOutlets, type Outlet } from "@/lib/api-client"
+import { ROLES } from "@/lib/rbac"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
 export default function CreateUserPage() {
   const router = useRouter()
+  const [outlets, setOutlets] = useState<Outlet[]>([])
+  const [isLoadingOutlets, setIsLoadingOutlets] = useState(true)
+  const [roleId, setRoleId] = useState("")
+  const [outletId, setOutletId] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    getOutlets()
+      .then(setOutlets)
+      .catch((requestError) => {
+        console.error("Gagal memuat outlet:", requestError)
+      })
+      .finally(() => {
+        setIsLoadingOutlets(false)
+      })
+  }, [])
+
+  const roleSelectItems = useMemo(() => {
+    return ROLES.map((r) => ({
+      value: String(r.id),
+      label: r.description,
+    }))
+  }, [])
+
+  const outletSelectItems = useMemo(() => {
+    return outlets.map((o) => ({
+      value: String(o.outlet_id),
+      label: `${o.outlet_name} (${o.outlet_code})${o.is_active === false ? " - Nonaktif" : ""}`,
+    }))
+  }, [outlets])
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!roleId) {
+      setError("Silakan pilih role terlebih dahulu.")
+      return
+    }
+    if (!outletId) {
+      setError("Silakan pilih outlet terlebih dahulu.")
+      return
+    }
     setError(null)
     setIsSubmitting(true)
 
@@ -28,8 +73,8 @@ export default function CreateUserPage() {
         user_name: String(formData.get("user_name") ?? "").trim(),
         email: String(formData.get("email") ?? "").trim(),
         phone_number: String(formData.get("phone_number") ?? "").trim(),
-        role_id: Number(formData.get("role_id")),
-        outlet_id: Number(formData.get("outlet_id")),
+        role_id: Number(roleId),
+        outlet_id: Number(outletId),
         password: String(formData.get("password") ?? ""),
       })
       router.push("/users")
@@ -54,7 +99,6 @@ export default function CreateUserPage() {
       {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
 
       <Card className={sectionCardClass}>
-        <CardHeader><CardTitle>Data Pengguna</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <FieldGroup className="grid gap-4 md:grid-cols-2">
@@ -76,21 +120,48 @@ export default function CreateUserPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="role_id">Role</FieldLabel>
-                <select
-                  id="role_id"
+                <Select
                   name="role_id"
-                  defaultValue="2"
-                  className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                  items={roleSelectItems}
+                  value={roleId}
+                  onValueChange={(val) => {
+                    if (val) setRoleId(val)
+                  }}
                 >
-                  <option value="1">ADMIN</option>
-                  <option value="2">KASIR</option>
-                  <option value="3">SPV</option>
-                  <option value="4">OPR</option>
-                </select>
+                  <SelectTrigger id="role_id" className="w-full">
+                    <SelectValue placeholder="Pilih role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLES.map((role) => (
+                      <SelectItem key={role.id} value={String(role.id)}>
+                        {role.description}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </Field>
               <Field>
                 <FieldLabel htmlFor="outlet_id">Outlet</FieldLabel>
-                <Input id="outlet_id" name="outlet_id" type="number" min="1" defaultValue="1" required />
+                <Select
+                  name="outlet_id"
+                  items={outletSelectItems}
+                  value={outletId}
+                  onValueChange={(val) => {
+                    if (val) setOutletId(val)
+                  }}
+                  disabled={isLoadingOutlets}
+                >
+                  <SelectTrigger id="outlet_id" className="w-full disabled:opacity-50">
+                    <SelectValue placeholder={isLoadingOutlets ? "Memuat daftar outlet..." : "Pilih outlet"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {outlets.map((outlet) => (
+                      <SelectItem key={outlet.outlet_id} value={String(outlet.outlet_id)}>
+                        {outlet.outlet_name} ({outlet.outlet_code}){outlet.is_active === false ? " - Nonaktif" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </Field>
               <Field className="md:col-span-2">
                 <FieldLabel htmlFor="password">Password</FieldLabel>

@@ -25,11 +25,50 @@ export const permissions = [
 export type Permission = (typeof permissions)[number]
 export type Role = "ADMIN" | "SPV" | "KASIR" | "OPR"
 
-const roleById: Record<number, Role> = {
-  1: "ADMIN",
-  2: "SPV",
-  3: "KASIR",
-  4: "OPR",
+export type RoleDefinition = {
+  id: number
+  code: Role
+  label: string
+  description: string
+}
+
+export const ROLES: readonly RoleDefinition[] = [
+  { id: 1, code: "ADMIN", label: "ADMIN", description: "Administrator" },
+  { id: 2, code: "SPV", label: "SPV", description: "Supervisor" },
+  { id: 3, code: "KASIR", label: "KASIR", description: "Kasir / Front Desk" },
+  { id: 4, code: "OPR", label: "OPR", description: "Operator Lapangan" },
+] as const
+
+export const roleById: Record<number, RoleDefinition> = Object.fromEntries(
+  ROLES.map((role) => [role.id, role])
+)
+
+export const roleLabels: Record<number, string> = Object.fromEntries(
+  ROLES.map((role) => [role.id, role.label])
+)
+
+export const roleDescriptions: Record<number, string> = Object.fromEntries(
+  ROLES.map((role) => [role.id, role.description])
+)
+
+export const roleFilterOptions = [
+  { value: "ALL", label: "Semua Role" },
+  ...ROLES.map((role) => ({
+    value: String(role.id),
+    label: `${role.label} (${role.description})`,
+  })),
+] as const
+
+export function getRole(user: AuthUser | null): Role | null {
+  return user ? roleById[user.role_id]?.code ?? null : null
+}
+
+export function getRoleLabel(roleId: number): string {
+  return roleLabels[roleId] ?? `Role ${roleId}`
+}
+
+export function getRoleDescription(roleId: number): string {
+  return roleDescriptions[roleId] ?? `Role ${roleId}`
 }
 
 export const routePermissions: Record<string, Permission> = {
@@ -44,10 +83,6 @@ export const routePermissions: Record<string, Permission> = {
   "/users/create": "USER_MANAGE",
   "/outlets": "MASTER_MANAGE",
   "/reports": "REPORT_VIEW",
-}
-
-export function getRole(user: AuthUser | null): Role | null {
-  return user ? roleById[user.role_id] ?? null : null
 }
 
 export function hasPermission(user: AuthUser | null, permission: Permission) {

@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Table,
   TableBody,
   TableCell,
@@ -17,22 +24,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ApiError, getUsers, type BackofficeUser } from "@/lib/api-client"
+import { getRoleLabel, roleFilterOptions } from "@/lib/rbac"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
-
-const roleLabels: Record<number, string> = {
-  1: "ADMIN",
-  2: "KASIR",
-  3: "SPV",
-  4: "OPR",
-}
-
-const roleFilterOptions = [
-  { value: "ALL", label: "Semua Role" },
-  { value: "1", label: "ADMIN" },
-  { value: "2", label: "KASIR" },
-  { value: "3", label: "SPV" },
-  { value: "4", label: "OPR" },
-] as const
 
 type SortKey = "user_code" | "user_name" | "username"
 type SortDirection = "asc" | "desc"
@@ -128,18 +121,24 @@ export default function UsersPage() {
               </Button>
             </form>
 
-            <select
+            <Select
+              items={roleFilterOptions}
               value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value as (typeof roleFilterOptions)[number]["value"])}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm md:w-48"
-              aria-label="Filter role pengguna"
+              onValueChange={(val) => {
+                if (val) setRoleFilter(val as (typeof roleFilterOptions)[number]["value"])
+              }}
             >
-              {roleFilterOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-full md:w-48" aria-label="Filter role pengguna">
+                <SelectValue placeholder="Pilih role" />
+              </SelectTrigger>
+              <SelectContent>
+                {roleFilterOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {isLoading ? <p className="text-sm text-muted-foreground">Memuat pengguna...</p> : (
@@ -179,7 +178,7 @@ export default function UsersPage() {
                       <TableCell className="font-semibold text-orange-600">{user.user_code}</TableCell>
                       <TableCell>{user.user_name}</TableCell>
                       <TableCell>{user.username}</TableCell>
-                      <TableCell>{roleLabels[user.role_id] ?? `Role ${user.role_id}`}</TableCell>
+                      <TableCell>{getRoleLabel(user.role_id)}</TableCell>
                       <TableCell>{user.outlet_id ?? "-"}</TableCell>
                       <TableCell><StatusBadge active={user.is_active} /></TableCell>
                     </TableRow>

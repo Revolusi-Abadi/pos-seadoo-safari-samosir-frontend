@@ -10,6 +10,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Table,
   TableBody,
   TableCell,
@@ -124,18 +131,24 @@ export default function CustomersPage() {
               </Button>
             </form>
 
-            <select
+            <Select
+              items={statusFilterOptions}
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as (typeof statusFilterOptions)[number]["value"])}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm md:w-48"
-              aria-label="Filter status pelanggan"
+              onValueChange={(val) => {
+                if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
+              }}
             >
-              {statusFilterOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-full md:w-48" aria-label="Filter status pelanggan">
+                <SelectValue placeholder="Pilih status" />
+              </SelectTrigger>
+              <SelectContent>
+                {statusFilterOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {isLoading ? <p className="text-sm text-muted-foreground">Memuat pelanggan...</p> : (
