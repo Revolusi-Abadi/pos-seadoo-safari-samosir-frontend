@@ -56,7 +56,7 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
 
 const toneToBadgeClass: Record<StatusTone, string> = {
   success:
-    "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+    "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
   warning:
     "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
   info: "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300",

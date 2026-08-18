@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 
 import { PermissionGate } from "@/components/permission-gate"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -179,7 +179,7 @@ export default function CustomersPage() {
                       <TableCell>{customer.customer_name}</TableCell>
                       <TableCell>{customer.phone_number}</TableCell>
                       <TableCell>{customer.email}</TableCell>
-                      <TableCell><Badge className={customer.is_active ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>{customer.is_active ? "Aktif" : "Nonaktif"}</Badge></TableCell>
+                      <TableCell><StatusBadge active={customer.is_active} /></TableCell>
                     </TableRow>
                   ))
                 )}

@@ -4,7 +4,7 @@ import { Funnel, Plus } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -20,7 +20,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ApiError, getJetskis, getToken, type Jetski } from "@/lib/api-client"
 import {
-  getStatusBadgeClass,
   metricCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
@@ -145,9 +144,7 @@ export default function InventoryPage() {
                         <TableCell>{unit.registration_number}</TableCell>
                         <TableCell>{unit.hour_meter} jam</TableCell>
                         <TableCell>
-                          <Badge className={cn("border-none", getStatusBadgeClass(statusLabels[unit.status]))}>
-                            {statusLabels[unit.status]}
-                          </Badge>
+                          <StatusBadge status={statusLabels[unit.status]} />
                         </TableCell>
                       </TableRow>
                     ))}

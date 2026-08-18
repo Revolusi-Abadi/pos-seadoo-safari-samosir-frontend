@@ -4,7 +4,7 @@ import { CaretDown, CaretUp, MagnifyingGlass, Plus, UserGear } from "@phosphor-i
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -181,7 +181,7 @@ export default function UsersPage() {
                       <TableCell>{user.username}</TableCell>
                       <TableCell>{roleLabels[user.role_id] ?? `Role ${user.role_id}`}</TableCell>
                       <TableCell>{user.outlet_id ?? "-"}</TableCell>
-                      <TableCell><Badge className={user.is_active ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>{user.is_active ? "Aktif" : "Nonaktif"}</Badge></TableCell>
+                      <TableCell><StatusBadge active={user.is_active} /></TableCell>
                     </TableRow>
                   ))
                 )}

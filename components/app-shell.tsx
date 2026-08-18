@@ -247,7 +247,7 @@ export function AppShell({ children }: AppShellProps) {
                   </AvatarFallback>
                 </Avatar>
                 <span className="text-sm font-medium text-foreground">{user.username}</span>
-                <Badge className="ml-2 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <Badge variant="active" className="ml-2">
                   {user.role_name}
                 </Badge>
               </div>

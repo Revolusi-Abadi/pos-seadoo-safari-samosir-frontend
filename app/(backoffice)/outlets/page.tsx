@@ -5,7 +5,7 @@ import Link from "next/link"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 
 import { PermissionGate } from "@/components/permission-gate"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -190,9 +190,7 @@ export default function OutletsPage() {
                       <TableCell>{outlet.address ?? "-"}</TableCell>
                       <TableCell>{outlet.phone_number ?? "-"}</TableCell>
                       <TableCell>
-                        <Badge className={outlet.is_active ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>
-                          {outlet.is_active ? "Aktif" : "Nonaktif"}
-                        </Badge>
+                        <StatusBadge active={outlet.is_active} />
                       </TableCell>
                     </TableRow>
                   ))
