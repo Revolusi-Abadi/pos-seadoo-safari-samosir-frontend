@@ -33,7 +33,7 @@ const statusFilterOptions = [
   { value: "INACTIVE", label: "Nonaktif" },
 ] as const
 
-type SortKey = "customer_code" | "customer_name" | "phone_number" | "email"
+type SortKey = "customer_code" | "customer_name" | "identity_number" | "phone_number" | "email" | "address" | "is_active"
 type SortDirection = "asc" | "desc"
 
 export default function CustomersPage() {
@@ -61,17 +61,28 @@ export default function CustomersPage() {
         keyword.length === 0 ||
         customer.customer_name.toLowerCase().includes(keyword) ||
         customer.customer_code.toLowerCase().includes(keyword) ||
-        customer.phone_number.toLowerCase().includes(keyword) ||
-        customer.email.toLowerCase().includes(keyword)
+        (customer.identity_number?.toLowerCase().includes(keyword) ?? false) ||
+        (customer.phone_number?.toLowerCase().includes(keyword) ?? false) ||
+        (customer.email?.toLowerCase().includes(keyword) ?? false) ||
+        (customer.address?.toLowerCase().includes(keyword) ?? false)
       const matchesStatus =
         statusFilter === "ALL" || (statusFilter === "ACTIVE" ? customer.is_active : !customer.is_active)
       return matchesKeyword && matchesStatus
     })
 
-    return [...filtered].sort((a, b) => {
-      const result = a[sortKey].localeCompare(b[sortKey])
+    const sorted = [...filtered].sort((a, b) => {
+      if (sortKey === "is_active") {
+        const valA = a.is_active ? 1 : 0
+        const valB = b.is_active ? 1 : 0
+        return sortDirection === "asc" ? valA - valB : valB - valA
+      }
+      const valA = a[sortKey] ?? ""
+      const valB = b[sortKey] ?? ""
+      const result = valA.localeCompare(valB)
       return sortDirection === "asc" ? result : -result
     })
+
+    return sorted
   }, [customers, searchTerm, statusFilter, sortKey, sortDirection])
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
@@ -123,7 +134,7 @@ export default function CustomersPage() {
               <Input
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari nama, kode, telepon, atau email..."
+                placeholder="Cari nama, kode, identitas, telepon, email..."
                 aria-label="Cari pelanggan"
               />
               <Button type="submit" variant="outline">
@@ -166,6 +177,11 @@ export default function CustomersPage() {
                     </button>
                   </TableHead>
                   <TableHead>
+                    <button type="button" onClick={() => toggleSort("identity_number")} className="flex items-center gap-1">
+                      No. Identitas {renderSortIcon("identity_number")}
+                    </button>
+                  </TableHead>
+                  <TableHead>
                     <button type="button" onClick={() => toggleSort("phone_number")} className="flex items-center gap-1">
                       Telepon {renderSortIcon("phone_number")}
                     </button>
@@ -175,13 +191,22 @@ export default function CustomersPage() {
                       Email {renderSortIcon("email")}
                     </button>
                   </TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("address")} className="flex items-center gap-1">
+                      Alamat {renderSortIcon("address")}
+                    </button>
+                  </TableHead>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("is_active")} className="flex items-center gap-1">
+                      Status {renderSortIcon("is_active")}
+                    </button>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleCustomers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center text-sm text-muted-foreground">
                       Tidak ada pelanggan yang cocok.
                     </TableCell>
                   </TableRow>
@@ -190,8 +215,10 @@ export default function CustomersPage() {
                     <TableRow key={customer.customer_id}>
                       <TableCell className="font-semibold text-orange-600">{customer.customer_code}</TableCell>
                       <TableCell>{customer.customer_name}</TableCell>
-                      <TableCell>{customer.phone_number}</TableCell>
-                      <TableCell>{customer.email}</TableCell>
+                      <TableCell>{customer.identity_number ?? "-"}</TableCell>
+                      <TableCell>{customer.phone_number ?? "-"}</TableCell>
+                      <TableCell>{customer.email ?? "-"}</TableCell>
+                      <TableCell className="max-w-xs truncate">{customer.address ?? "-"}</TableCell>
                       <TableCell><StatusBadge active={customer.is_active} /></TableCell>
                     </TableRow>
                   ))

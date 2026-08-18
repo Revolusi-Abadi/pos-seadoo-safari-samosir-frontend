@@ -1,11 +1,12 @@
 "use client"
 
-import { ArrowLeft, Plus } from "@phosphor-icons/react"
+import { ArrowLeft, Check, Eye, EyeSlash } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -23,8 +24,21 @@ export default function CreateUserPage() {
   const router = useRouter()
   const [outlets, setOutlets] = useState<Outlet[]>([])
   const [isLoadingOutlets, setIsLoadingOutlets] = useState(true)
+
+  // Form states
+  const [username, setUsername] = useState("")
+  const [userName, setUserName] = useState("")
+  const [email, setEmail] = useState("")
+  const [phoneNumber, setPhoneNumber] = useState("")
   const [roleId, setRoleId] = useState("")
   const [outletId, setOutletId] = useState("")
+  const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+
+  // UI states
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,7 +54,7 @@ export default function CreateUserPage() {
   }, [])
 
   const roleSelectItems = useMemo(() => {
-    return ROLES.map((r) => ({
+    return ROLES.filter((r) => r.code !== "ADMIN").map((r) => ({
       value: String(r.id),
       label: r.description,
     }))
@@ -53,29 +67,65 @@ export default function CreateUserPage() {
     }))
   }, [outlets])
 
+  const isDirty = Boolean(
+    username ||
+    userName ||
+    email ||
+    phoneNumber ||
+    roleId ||
+    outletId ||
+    password ||
+    confirmPassword
+  )
+
+  function handleCancel() {
+    if (isDirty) {
+      setShowCancelDialog(true)
+    } else {
+      router.push("/users")
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setError(null)
+
     if (!roleId) {
       setError("Silakan pilih role terlebih dahulu.")
       return
     }
+
     if (!outletId) {
       setError("Silakan pilih outlet terlebih dahulu.")
       return
     }
-    setError(null)
+
+    if (!username.trim() || !userName.trim() || !password || !confirmPassword) {
+      setError("Semua kolom yang bertanda * wajib diisi.")
+      return
+    }
+
+    if (password.length < 8) {
+      setError("Password minimal harus 8 karakter.")
+      return
+    }
+
+    if (password !== confirmPassword) {
+      setError("Konfirmasi password tidak cocok dengan password.")
+      return
+    }
+
     setIsSubmitting(true)
 
-    const formData = new FormData(event.currentTarget)
     try {
       await createUser({
-        username: String(formData.get("username") ?? "").trim(),
-        user_name: String(formData.get("user_name") ?? "").trim(),
-        email: String(formData.get("email") ?? "").trim(),
-        phone_number: String(formData.get("phone_number") ?? "").trim(),
+        username: username.trim(),
+        user_name: userName.trim(),
+        email: email.trim() || undefined,
+        phone_number: phoneNumber.trim() || undefined,
         role_id: Number(roleId),
         outlet_id: Number(outletId),
-        password: String(formData.get("password") ?? ""),
+        password,
       })
       router.push("/users")
     } catch (requestError) {
@@ -92,34 +142,79 @@ export default function CreateUserPage() {
         <p className="text-muted-foreground">Buat akun operator baru beserta role akses untuk outlet.</p>
       </div>
 
-      <Button variant="outline" onClick={() => router.push("/users")}>
+      <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Pengguna
       </Button>
 
       {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
 
       <Card className={sectionCardClass}>
+        <CardHeader>
+          <CardTitle>Informasi Pengguna</CardTitle>
+          <CardAction>
+            <p className="text-xs text-muted-foreground">
+              <span className="font-semibold text-rose-500">*</span> Kolom wajib diisi
+            </p>
+          </CardAction>
+        </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="username">Username</FieldLabel>
-                <Input id="username" name="username" placeholder="Username" required />
+                <FieldLabel htmlFor="username">
+                  Username <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <Input
+                  id="username"
+                  name="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="contoh: john.doe"
+                  required
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="user_name">Nama Lengkap</FieldLabel>
-                <Input id="user_name" name="user_name" placeholder="Nama lengkap" required />
+                <FieldLabel htmlFor="user_name">
+                  Nama Lengkap <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <Input
+                  id="user_name"
+                  name="user_name"
+                  value={userName}
+                  onChange={(e) => setUserName(e.target.value)}
+                  placeholder="contoh: Budi Santoso"
+                  required
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input id="email" name="email" type="email" placeholder="Email" required />
+                <FieldLabel htmlFor="email">
+                  Email <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                </FieldLabel>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="contoh@seadoosafari.com"
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="phone_number">Nomor Telepon</FieldLabel>
-                <Input id="phone_number" name="phone_number" placeholder="Nomor telepon" required />
+                <FieldLabel htmlFor="phone_number">
+                  Nomor Telepon <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                </FieldLabel>
+                <Input
+                  id="phone_number"
+                  name="phone_number"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="081234567890"
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="role_id">Role</FieldLabel>
+                <FieldLabel htmlFor="role_id">
+                  Role <span className="text-rose-500">*</span>
+                </FieldLabel>
                 <Select
                   name="role_id"
                   items={roleSelectItems}
@@ -132,7 +227,7 @@ export default function CreateUserPage() {
                     <SelectValue placeholder="Pilih role" />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROLES.map((role) => (
+                    {ROLES.filter((role) => role.code !== "ADMIN").map((role) => (
                       <SelectItem key={role.id} value={String(role.id)}>
                         {role.description}
                       </SelectItem>
@@ -141,7 +236,9 @@ export default function CreateUserPage() {
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="outlet_id">Outlet</FieldLabel>
+                <FieldLabel htmlFor="outlet_id">
+                  Outlet <span className="text-rose-500">*</span>
+                </FieldLabel>
                 <Select
                   name="outlet_id"
                   items={outletSelectItems}
@@ -163,18 +260,77 @@ export default function CreateUserPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field className="md:col-span-2">
-                <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input id="password" name="password" type="password" placeholder="Password" required />
+              <Field>
+                <FieldLabel htmlFor="password">
+                  Password <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 8 karakter"
+                    className="pr-10"
+                    required
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground focus:outline-hidden"
+                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                  >
+                    {showPassword ? <EyeSlash className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="confirm_password">
+                  Konfirmasi Password <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <div className="relative">
+                  <Input
+                    id="confirm_password"
+                    name="confirm_password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ulangi kata sandi"
+                    className="pr-10"
+                    required
+                  />
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground focus:outline-hidden"
+                    aria-label={showConfirmPassword ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"}
+                  >
+                    {showConfirmPassword ? <EyeSlash className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
               </Field>
             </FieldGroup>
 
-            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-              <Plus className="size-4" /> {isSubmitting ? "Menyimpan..." : "Tambah Pengguna"}
-            </Button>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button variant="outline" type="button" onClick={handleCancel}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
+                <Check className="size-4" weight="bold" /> {isSubmitting ? "Menyimpan..." : "Tambah Pengguna"}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
+
+      <CancelConfirmDialog
+        open={showCancelDialog}
+        onOpenChange={setShowCancelDialog}
+        onConfirm={() => router.push("/users")}
+      />
     </div>
   )
 }

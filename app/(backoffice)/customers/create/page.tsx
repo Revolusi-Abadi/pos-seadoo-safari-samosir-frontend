@@ -1,11 +1,12 @@
 "use client"
 
-import { ArrowLeft, Plus } from "@phosphor-icons/react"
+import { ArrowLeft, Check } from "@phosphor-icons/react"
 import { type FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ApiError, createCustomer } from "@/lib/api-client"
@@ -13,22 +14,44 @@ import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
 export default function CreateCustomerPage() {
   const router = useRouter()
+  const [customerName, setCustomerName] = useState("")
+  const [phoneNumber, setPhoneNumber] = useState("")
+  const [identityNumber, setIdentityNumber] = useState("")
+  const [email, setEmail] = useState("")
+  const [address, setAddress] = useState("")
+
+  const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const isDirty = Boolean(customerName || phoneNumber || identityNumber || email || address)
+
+  function handleCancel() {
+    if (isDirty) {
+      setShowCancelDialog(true)
+    } else {
+      router.push("/customers")
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+
+    if (!customerName.trim()) {
+      setError("Nama pelanggan wajib diisi.")
+      return
+    }
+
     setIsSubmitting(true)
 
-    const formData = new FormData(event.currentTarget)
     try {
       await createCustomer({
-        customer_name: String(formData.get("customer_name") ?? "").trim(),
-        phone_number: String(formData.get("phone_number") ?? "").trim(),
-        identity_number: String(formData.get("identity_number") ?? "").trim(),
-        email: String(formData.get("email") ?? "").trim(),
-        address: String(formData.get("address") ?? "").trim(),
+        customer_name: customerName.trim(),
+        phone_number: phoneNumber.trim() || undefined,
+        identity_number: identityNumber.trim() || undefined,
+        email: email.trim() || undefined,
+        address: address.trim() || undefined,
       })
       router.push("/customers")
     } catch (requestError) {
@@ -45,44 +68,105 @@ export default function CreateCustomerPage() {
         <p className="text-muted-foreground">Lengkapi data pelanggan baru untuk proses reservasi dan transaksi.</p>
       </div>
 
-      <Button variant="outline" onClick={() => router.push("/customers")}>
+      <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Pelanggan
       </Button>
 
       {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
 
       <Card className={sectionCardClass}>
+        <CardHeader>
+          <CardTitle>Informasi Pelanggan</CardTitle>
+          <CardAction>
+            <p className="text-xs text-muted-foreground">
+              <span className="font-semibold text-rose-500">*</span> Kolom wajib diisi
+            </p>
+          </CardAction>
+        </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="customer_name">Nama Pelanggan</FieldLabel>
-                <Input id="customer_name" name="customer_name" placeholder="Nama pelanggan" required />
+                <FieldLabel htmlFor="customer_name">
+                  Nama Pelanggan <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <Input
+                  id="customer_name"
+                  name="customer_name"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="contoh: Andi Pratama"
+                  required
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="phone_number">Nomor Telepon</FieldLabel>
-                <Input id="phone_number" name="phone_number" placeholder="Nomor telepon" required />
+                <FieldLabel htmlFor="phone_number">
+                  Nomor Telepon <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                </FieldLabel>
+                <Input
+                  id="phone_number"
+                  name="phone_number"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="081234567890"
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="identity_number">Nomor Identitas</FieldLabel>
-                <Input id="identity_number" name="identity_number" placeholder="Nomor identitas" required />
+                <FieldLabel htmlFor="identity_number">
+                  Nomor Identitas <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                </FieldLabel>
+                <Input
+                  id="identity_number"
+                  name="identity_number"
+                  value={identityNumber}
+                  onChange={(e) => setIdentityNumber(e.target.value)}
+                  placeholder="contoh: 3201234567890001"
+                />
               </Field>
               <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input id="email" name="email" type="email" placeholder="Email" required />
+                <FieldLabel htmlFor="email">
+                  Email <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                </FieldLabel>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="contoh: pelanggan@domain.com"
+                />
               </Field>
               <Field className="md:col-span-2">
-                <FieldLabel htmlFor="address">Alamat</FieldLabel>
-                <Input id="address" name="address" placeholder="Alamat" required />
+                <FieldLabel htmlFor="address">
+                  Alamat <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
+                </FieldLabel>
+                <Input
+                  id="address"
+                  name="address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="contoh: Jl. Raya Samosir No. 12, Tuktuk Siadong"
+                />
               </Field>
             </FieldGroup>
 
-            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-              <Plus className="size-4" /> {isSubmitting ? "Menyimpan..." : "Tambah Pelanggan"}
-            </Button>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button variant="outline" type="button" onClick={handleCancel}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
+                <Check className="size-4" weight="bold" /> {isSubmitting ? "Menyimpan..." : "Tambah Pelanggan"}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
+
+      <CancelConfirmDialog
+        open={showCancelDialog}
+        onOpenChange={setShowCancelDialog}
+        onConfirm={() => router.push("/customers")}
+      />
     </div>
   )
 }

@@ -223,23 +223,28 @@ export type Customer = {
   customer_id: number
   customer_code: string
   customer_name: string
-  phone_number: string
-  identity_number: string
-  email: string
-  address: string
+  phone_number?: string | null
+  identity_number?: string | null
+  email?: string | null
+  address?: string | null
   is_active: boolean
   created_at: string
-  updated_at: string
+  created_by?: number | null
+  updated_at?: string | null
+  updated_by?: number | null
 }
 
 export function getCustomers() {
   return apiGet<Customer[]>("/backoffice/customers")
 }
 
-export type CreateCustomerInput = Pick<
-  Customer,
-  "customer_name" | "phone_number" | "identity_number" | "email" | "address"
->
+export type CreateCustomerInput = {
+  customer_name: string
+  phone_number?: string
+  identity_number?: string
+  email?: string
+  address?: string
+}
 
 export function createCustomer(input: CreateCustomerInput) {
   return apiPost<Customer>("/backoffice/customers", input)
@@ -250,17 +255,23 @@ export type BackofficeUser = {
   user_code: string
   username: string
   user_name: string
-  email: string
-  phone_number: string
+  email?: string | null
+  phone_number?: string | null
   role_id: number
-  outlet_id: number | null
+  outlet_id?: number | null
   is_active: boolean
+  created_at?: string
+  created_by?: number | null
+  updated_at?: string | null
+  updated_by?: number | null
 }
 
-export type CreateUserInput = Pick<
-  BackofficeUser,
-  "username" | "user_name" | "email" | "phone_number" | "role_id"
-> & {
+export type CreateUserInput = {
+  username: string
+  user_name: string
+  email?: string
+  phone_number?: string
+  role_id: number
   outlet_id: number
   password: string
 }
@@ -277,21 +288,24 @@ export type Outlet = {
   outlet_id: number
   outlet_code: string
   outlet_name: string
-  address?: string
-  phone_number?: string
+  address?: string | null
+  phone_number?: string | null
   is_active: boolean
   created_at?: string
-  updated_at?: string
+  created_by?: number | null
+  updated_at?: string | null
+  updated_by?: number | null
 }
 
 export function getOutlets() {
   return apiGet<Outlet[]>("/backoffice/outlets")
 }
 
-export type CreateOutletInput = Pick<
-  Outlet,
-  "outlet_name" | "address" | "phone_number"
->
+export type CreateOutletInput = {
+  outlet_name: string
+  address?: string
+  phone_number?: string
+}
 
 export function createOutlet(input: CreateOutletInput) {
   return apiPost<Outlet>("/backoffice/outlets", input)

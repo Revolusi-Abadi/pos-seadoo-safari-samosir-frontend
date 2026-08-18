@@ -96,7 +96,7 @@ function SidebarContent({ pathname, user, onNavigate, onLogout }: SidebarContent
       </div>
       <nav className="space-y-1 px-3 py-4">
         {menus.filter((menu) => hasPermission(user, menu.permission)).map((menu) => {
-          const active = pathname === menu.href
+          const active = pathname === menu.href || (menu.href !== "/dashboard" && pathname.startsWith(menu.href + "/"))
           const Icon = menu.icon
 
           return (
@@ -105,13 +105,16 @@ function SidebarContent({ pathname, user, onNavigate, onLogout }: SidebarContent
               href={menu.href}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition",
+                "relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150",
                 active
-                  ? "bg-primary/15 text-primary"
+                  ? "bg-orange-500/15 font-semibold text-orange-600 shadow-xs ring-1 ring-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30"
                   : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               )}
             >
-              <Icon className="size-4" weight={active ? "fill" : "regular"} />
+              {active && (
+                <span className="absolute -left-1 top-2 bottom-2 w-1.5 rounded-r-full bg-orange-500 shadow-sm" />
+              )}
+              <Icon className={cn("size-4 shrink-0", active ? "text-orange-600 dark:text-orange-400" : "text-muted-foreground")} weight={active ? "fill" : "regular"} />
               {menu.label}
             </Link>
           )
