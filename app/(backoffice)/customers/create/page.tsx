@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ApiError, createCustomer } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
@@ -53,12 +54,30 @@ export default function CreateCustomerPage() {
       <Card className={sectionCardClass}>
         <CardHeader><CardTitle>Data Pelanggan</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <Input name="customer_name" placeholder="Nama pelanggan" required />
-            <Input name="phone_number" placeholder="Nomor telepon" required />
-            <Input name="identity_number" placeholder="Nomor identitas" required />
-            <Input name="email" type="email" placeholder="Email" required />
-            <Input name="address" placeholder="Alamat" required />
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <FieldGroup className="grid gap-4 md:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="customer_name">Nama Pelanggan</FieldLabel>
+                <Input id="customer_name" name="customer_name" placeholder="Nama pelanggan" required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="phone_number">Nomor Telepon</FieldLabel>
+                <Input id="phone_number" name="phone_number" placeholder="Nomor telepon" required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="identity_number">Nomor Identitas</FieldLabel>
+                <Input id="identity_number" name="identity_number" placeholder="Nomor identitas" required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <Input id="email" name="email" type="email" placeholder="Email" required />
+              </Field>
+              <Field className="md:col-span-2">
+                <FieldLabel htmlFor="address">Alamat</FieldLabel>
+                <Input id="address" name="address" placeholder="Alamat" required />
+              </Field>
+            </FieldGroup>
+
             <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
               <Plus className="size-4" /> {isSubmitting ? "Menyimpan..." : "Tambah Pelanggan"}
             </Button>
