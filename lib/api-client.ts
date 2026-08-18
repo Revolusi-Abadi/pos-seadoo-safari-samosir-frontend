@@ -272,3 +272,27 @@ export function getUsers() {
 export function createUser(input: CreateUserInput) {
   return apiPost<BackofficeUser>("/backoffice/users", input)
 }
+
+export type Outlet = {
+  outlet_id: number
+  outlet_code: string
+  outlet_name: string
+  address: string
+  phone_number: string
+  status: "ACTIVE" | "INACTIVE"
+  created_at?: string
+  updated_at?: string
+}
+
+export function getOutlets() {
+  return apiGet<Outlet[]>("/backoffice/outlets")
+}
+
+export type CreateOutletInput = Pick<
+  Outlet,
+  "outlet_name" | "address" | "phone_number"
+>
+
+export function createOutlet(input: CreateOutletInput) {
+  return apiPost<Outlet>("/backoffice/outlets", input)
+}

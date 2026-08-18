@@ -104,7 +104,7 @@ export default function CustomersPage() {
           </div>
           <PermissionGate permission="CUSTOMER_MANAGE">
             <CardAction>
-              <Button render={<Link href="/customers/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button render={<Link href="/customers/create" />} nativeButton={false} className="bg-orange-500 text-white hover:bg-orange-600">
                 <Plus className="size-4" /> Tambah Pelanggan
               </Button>
             </CardAction>

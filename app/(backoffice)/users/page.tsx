@@ -109,7 +109,7 @@ export default function UsersPage() {
             <CardTitle>Daftar Pengguna</CardTitle>
           </div>
           <CardAction>
-            <Button render={<Link href="/users/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+            <Button render={<Link href="/users/create" />} nativeButton={false} className="bg-orange-500 text-white hover:bg-orange-600">
               <Plus className="size-4" /> Tambah Pengguna
             </Button>
           </CardAction>
