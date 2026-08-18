@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api"
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api"
 
 const TOKEN_STORAGE_KEY = "seadoo_jwt_token"
 const USER_STORAGE_KEY = "seadoo_user"
@@ -32,15 +32,72 @@ export type AuthUser = {
   username: string
   role_id: number
   outlet_id: number | null
+  role_name: string
+  user_name: string
+  permissions: string[]
+  exp: number
+}
+
+type JwtClaims = {
+  exp: number
+  permissions: string[]
+  role_id: number
+  role_name: string
+  user_id: number
+  user_name: string
+  username: string
+}
+
+// Decodes the JWT payload (base64url) without verifying the signature; the API is the source of trust.
+function decodeJwtClaims(token: string): JwtClaims | null {
+  try {
+    const payload = token.split(".")[1]
+    if (!payload) return null
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/")
+    const json = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0")}`)
+        .join("")
+    )
+    return JSON.parse(json) as JwtClaims
+  } catch {
+    return null
+  }
+}
+
+export function isTokenExpired(exp: number) {
+  return Date.now() >= exp * 1000
 }
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null
-  return window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  const token = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  if (!token) return null
+  const user = getSessionUser()
+  if (user && isTokenExpired(user.exp)) {
+    clearSession()
+    return null
+  }
+  return token
 }
 
-export function setSession(token: string, user: AuthUser) {
+export function setSession(token: string, outletId: number | null) {
   if (typeof window === "undefined") return
+  const claims = decodeJwtClaims(token)
+  if (!claims) {
+    throw new ApiError("Token JWT tidak valid.", 0)
+  }
+  const user: AuthUser = {
+    user_id: claims.user_id,
+    username: claims.username,
+    role_id: claims.role_id,
+    outlet_id: outletId,
+    role_name: claims.role_name,
+    user_name: claims.user_name,
+    permissions: claims.permissions,
+    exp: claims.exp,
+  }
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
   window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
   window.dispatchEvent(new Event(SESSION_EVENT))
@@ -88,6 +145,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set("Authorization", `Bearer ${token}`)
   }
 
+  console.log("API request")
+  console.log("  path:", path)
+  console.log("  method:", options.method ?? "awkoakwo")
+  console.log("  headers:", Object.fromEntries(headers.entries()))
+  console.log("  body:", options.body)
+  console.log("  options:", options)
+  console.log("  URL Front-End:", window.location.href)
+
+
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
@@ -96,6 +162,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null
+
+  console.log("API response")
+  console.log("  status:", response.status)
+  console.log("  headers:", Object.fromEntries(response.headers.entries()))
+  console.log("  body:", envelope)
 
   if (!response.ok || !envelope || envelope.status === "error") {
     throw new ApiError(

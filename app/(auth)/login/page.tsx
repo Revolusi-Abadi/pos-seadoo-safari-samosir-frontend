@@ -55,12 +55,7 @@ export default function LoginPage() {
 
     try {
       const result = await login(username, password)
-      setSession(result.token, {
-        user_id: result.user_id,
-        username: result.username,
-        role_id: result.role_id,
-        outlet_id: result.outlet_id,
-      })
+      setSession(result.token, result.outlet_id)
       router.push("/dashboard")
     } catch (error) {
       setFormError(error instanceof ApiError ? error.message : "Gagal terhubung ke server.")

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   Bell,
+  Buildings,
   CalendarBlank,
   CreditCard,
   Gear,
@@ -22,8 +23,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useSessionUser } from "@/hooks/use-session-user"
-import { clearSession, getToken, type AuthUser } from "@/lib/api-client"
-import { getDefaultRoute, getRole, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
+import { clearSession, getSessionUser, getToken, type AuthUser } from "@/lib/api-client"
+import { getDefaultRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
 function ThemeToggleSkeleton() {
@@ -48,6 +49,7 @@ const menus = [
   { href: "/inventory-bbm", label: "Inventory & BBM", icon: Package, permission: "FUEL_VIEW" },
   { href: "/customers", label: "Pelanggan", icon: House, permission: "CUSTOMER_VIEW" },
   { href: "/users", label: "Pengguna", icon: Gear, permission: "USER_MANAGE" },
+  { href: "/outlets", label: "Outlet", icon: Buildings, permission: "MASTER_MANAGE" },
   { href: "/reports", label: "Laporan", icon: Bell, permission: "REPORT_VIEW" },
 ] as const satisfies ReadonlyArray<{
   href: string
@@ -55,15 +57,18 @@ const menus = [
   icon: typeof House
   permission: Permission
 }>
-const breadcrumbLabels: Record<string, string> = {
-  "/dashboard": "Dashboard",
-  "/reservasi": "Reservasi & Penjadwalan",
-  "/operasional": "Operasional",
-  "/pembayaran": "Pembayaran",
-  "/inventory-bbm": "Inventory & BBM",
-  "/customers": "Pelanggan",
-  "/users": "Pengguna",
-  "/reports": "Laporan",
+const breadcrumbLabels: Record<string, string[]> = {
+  "/dashboard": ["Dashboard"],
+  "/reservasi": ["Reservasi & Penjadwalan"],
+  "/operasional": ["Operasional"],
+  "/pembayaran": ["Pembayaran"],
+  "/inventory-bbm": ["Inventory & BBM"],
+  "/customers": ["Pelanggan"],
+  "/customers/create": ["Pelanggan", "Tambah Pelanggan"],
+  "/users": ["Pengguna"],
+  "/users/create": ["Pengguna", "Tambah Pengguna"],
+  "/outlets": ["Outlet"],
+  "/reports": ["Laporan"],
 }
 
 type AppShellProps = {
@@ -132,7 +137,7 @@ function SidebarContent({ pathname, user, onNavigate, onLogout }: SidebarContent
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const currentPage = breadcrumbLabels[pathname] ?? "Dashboard"
+  const breadcrumbTrail = breadcrumbLabels[pathname] ?? ["Dashboard"]
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const user = useSessionUser()
 
@@ -145,14 +150,18 @@ export function AppShell({ children }: AppShellProps) {
 
   useEffect(() => {
     const requiredPermission = routePermissions[pathname]
+    // Re-read live session state instead of the closured `user`, which is still
+    // null on the very first mount before useSyncExternalStore resyncs from localStorage.
+    const token = getToken()
+    const sessionUser = getSessionUser()
 
-    if (!getToken() || !user) {
+    if (!token || !sessionUser) {
       router.replace("/login")
       return
     }
 
-    if (requiredPermission && !hasPermission(user, requiredPermission)) {
-      router.replace(getDefaultRoute(user))
+    if (requiredPermission && !hasPermission(sessionUser, requiredPermission)) {
+      router.replace(getDefaultRoute(sessionUser))
     }
   }, [pathname, router, user])
 
@@ -215,8 +224,15 @@ export function AppShell({ children }: AppShellProps) {
                   <List className="size-4" />
                 </Button>
                 <p className="truncate text-sm text-muted-foreground">
-                  Seadoo Safari <span className="mx-1">/</span>
-                  <span className="font-semibold text-foreground">{currentPage}</span>
+                  Seadoo Safari
+                  {breadcrumbTrail.map((segment, index) => (
+                    <span key={segment}>
+                      <span className="mx-1">/</span>
+                      <span className={index === breadcrumbTrail.length - 1 ? "font-semibold text-foreground" : undefined}>
+                        {segment}
+                      </span>
+                    </span>
+                  ))}
                 </p>
               </div>
 
@@ -232,7 +248,7 @@ export function AppShell({ children }: AppShellProps) {
                 </Avatar>
                 <span className="text-sm font-medium text-foreground">{user.username}</span>
                 <Badge className="ml-2 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                  {getRole(user)}
+                  {user.role_name}
                 </Badge>
               </div>
             </div>

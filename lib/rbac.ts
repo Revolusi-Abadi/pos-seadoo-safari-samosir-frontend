@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/lib/api-client"
 
+// Canonical permission list kept only for typing/UI options; actual grants come from the JWT `permissions` claim.
 export const permissions = [
   "USER_MANAGE",
   "MASTER_MANAGE",
@@ -26,42 +27,9 @@ export type Role = "ADMIN" | "SPV" | "KASIR" | "OPR"
 
 const roleById: Record<number, Role> = {
   1: "ADMIN",
-  2: "KASIR",
-  3: "SPV",
+  2: "SPV",
+  3: "KASIR",
   4: "OPR",
-}
-
-const rolePermissions: Record<Role, readonly Permission[]> = {
-  ADMIN: permissions,
-  SPV: [
-    "CUSTOMER_VIEW",
-    "BOOKING_VIEW",
-    "ORDER_VIEW",
-    "PAYMENT_VIEW",
-    "AUTH_VOID",
-    "AUTH_EXTENSION",
-    "OPERATION_VIEW",
-    "FUEL_VIEW",
-    "REPORT_VIEW",
-  ],
-  KASIR: [
-    "CUSTOMER_MANAGE",
-    "CUSTOMER_VIEW",
-    "BOOKING_MANAGE",
-    "BOOKING_VIEW",
-    "ORDER_MANAGE",
-    "ORDER_VIEW",
-    "PAYMENT_MANAGE",
-    "PAYMENT_VIEW",
-    "OPERATION_VIEW",
-  ],
-  OPR: [
-    "OPERATION_EXECUTE",
-    "OPERATION_VIEW",
-    "FUEL_MANAGE",
-    "FUEL_VIEW",
-    "BOOKING_VIEW",
-  ],
 }
 
 export const routePermissions: Record<string, Permission> = {
@@ -71,7 +39,10 @@ export const routePermissions: Record<string, Permission> = {
   "/pembayaran": "PAYMENT_VIEW",
   "/inventory-bbm": "FUEL_VIEW",
   "/customers": "CUSTOMER_VIEW",
+  "/customers/create": "CUSTOMER_MANAGE",
   "/users": "USER_MANAGE",
+  "/users/create": "USER_MANAGE",
+  "/outlets": "MASTER_MANAGE",
   "/reports": "REPORT_VIEW",
 }
 
@@ -80,8 +51,7 @@ export function getRole(user: AuthUser | null): Role | null {
 }
 
 export function hasPermission(user: AuthUser | null, permission: Permission) {
-  const role = getRole(user)
-  return role ? rolePermissions[role].includes(permission) : false
+  return user ? user.permissions.includes(permission) : false
 }
 
 export function getDefaultRoute(user: AuthUser | null) {

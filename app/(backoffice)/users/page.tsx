@@ -1,11 +1,12 @@
 "use client"
 
-import { Plus, UserGear } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useState } from "react"
+import { CaretDown, CaretUp, MagnifyingGlass, Plus, UserGear } from "@phosphor-icons/react"
+import { type FormEvent, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -15,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ApiError, createUser, getUsers, type BackofficeUser } from "@/lib/api-client"
+import { ApiError, getUsers, type BackofficeUser } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
 const roleLabels: Record<number, string> = {
@@ -25,12 +26,26 @@ const roleLabels: Record<number, string> = {
   4: "OPR",
 }
 
+const roleFilterOptions = [
+  { value: "ALL", label: "Semua Role" },
+  { value: "1", label: "ADMIN" },
+  { value: "2", label: "KASIR" },
+  { value: "3", label: "SPV" },
+  { value: "4", label: "OPR" },
+] as const
+
+type SortKey = "user_code" | "user_name" | "username"
+type SortDirection = "asc" | "desc"
+
 export default function UsersPage() {
   const [users, setUsers] = useState<BackofficeUser[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState("")
+  const [searchTerm, setSearchTerm] = useState("")
+  const [roleFilter, setRoleFilter] = useState<(typeof roleFilterOptions)[number]["value"]>("ALL")
+  const [sortKey, setSortKey] = useState<SortKey>("user_code")
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
 
   useEffect(() => {
     getUsers()
@@ -39,31 +54,42 @@ export default function UsersPage() {
       .finally(() => setIsLoading(false))
   }, [])
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-    setSuccess(null)
-    setIsSubmitting(true)
+  const visibleUsers = useMemo(() => {
+    const keyword = searchTerm.trim().toLowerCase()
 
-    const formData = new FormData(event.currentTarget)
-    try {
-      await createUser({
-        username: String(formData.get("username") ?? "").trim(),
-        user_name: String(formData.get("user_name") ?? "").trim(),
-        email: String(formData.get("email") ?? "").trim(),
-        phone_number: String(formData.get("phone_number") ?? "").trim(),
-        role_id: Number(formData.get("role_id")),
-        outlet_id: Number(formData.get("outlet_id")),
-        password: String(formData.get("password") ?? ""),
-      })
-      setUsers(await getUsers())
-      event.currentTarget.reset()
-      setSuccess("Pengguna berhasil ditambahkan.")
-    } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "Gagal menambahkan pengguna.")
-    } finally {
-      setIsSubmitting(false)
+    const filtered = users.filter((user) => {
+      const matchesKeyword =
+        keyword.length === 0 ||
+        user.user_name.toLowerCase().includes(keyword) ||
+        user.user_code.toLowerCase().includes(keyword) ||
+        user.username.toLowerCase().includes(keyword)
+      const matchesRole = roleFilter === "ALL" || user.role_id === Number(roleFilter)
+      return matchesKeyword && matchesRole
+    })
+
+    return [...filtered].sort((a, b) => {
+      const result = a[sortKey].localeCompare(b[sortKey])
+      return sortDirection === "asc" ? result : -result
+    })
+  }, [users, searchTerm, roleFilter, sortKey, sortDirection])
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSearchTerm(searchInput)
+  }
+
+  function toggleSort(key: SortKey) {
+    if (key === sortKey) {
+      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))
+      return
     }
+    setSortKey(key)
+    setSortDirection("asc")
+  }
+
+  function renderSortIcon(key: SortKey) {
+    if (key !== sortKey) return null
+    return sortDirection === "asc" ? <CaretUp className="size-3" /> : <CaretDown className="size-3" />
   }
 
   return (
@@ -74,45 +100,92 @@ export default function UsersPage() {
         <p className="text-muted-foreground">Atur akun operator dan role akses untuk setiap outlet.</p>
       </div>
 
-      <Card className={sectionCardClass}>
-        <CardHeader><CardTitle>Tambah Pengguna</CardTitle></CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <Input name="username" placeholder="Username" required />
-            <Input name="user_name" placeholder="Nama lengkap" required />
-            <Input name="email" type="email" placeholder="Email" required />
-            <Input name="phone_number" placeholder="Nomor telepon" required />
-            <select name="role_id" defaultValue="2" className="h-9 rounded-md border border-input bg-background px-3 text-sm" aria-label="Role">
-              <option value="1">ADMIN</option><option value="2">KASIR</option><option value="3">SPV</option><option value="4">OPR</option>
-            </select>
-            <Input name="outlet_id" type="number" min="1" defaultValue="1" required />
-            <Input name="password" type="password" placeholder="Password" required />
-            <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-              <Plus className="size-4" /> {isSubmitting ? "Menyimpan..." : "Tambah Pengguna"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
       {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
-      {success ? <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700">{success}</p> : null}
 
       <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center gap-2"><UserGear className="size-5 text-orange-500" /><CardTitle>Daftar Pengguna</CardTitle></CardHeader>
-        <CardContent>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <UserGear className="size-5 text-orange-500" />
+            <CardTitle>Daftar Pengguna</CardTitle>
+          </div>
+          <CardAction>
+            <Button render={<Link href="/users/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Plus className="size-4" /> Tambah Pengguna
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
+              <Input
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Cari nama, kode, atau username..."
+                aria-label="Cari pengguna"
+              />
+              <Button type="submit" variant="outline">
+                <MagnifyingGlass className="size-4" /> Cari
+              </Button>
+            </form>
+
+            <select
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value as (typeof roleFilterOptions)[number]["value"])}
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm md:w-48"
+              aria-label="Filter role pengguna"
+            >
+              {roleFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {isLoading ? <p className="text-sm text-muted-foreground">Memuat pengguna...</p> : (
             <Table>
-              <TableHeader><TableRow><TableHead>Kode</TableHead><TableHead>Nama</TableHead><TableHead>Username</TableHead><TableHead>Role</TableHead><TableHead>Outlet</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-              <TableBody>{users.map((user) => (
-                <TableRow key={user.user_id}>
-                  <TableCell className="font-semibold text-orange-600">{user.user_code}</TableCell>
-                  <TableCell>{user.user_name}</TableCell>
-                  <TableCell>{user.username}</TableCell>
-                  <TableCell>{roleLabels[user.role_id] ?? `Role ${user.role_id}`}</TableCell>
-                  <TableCell>{user.outlet_id ?? "-"}</TableCell>
-                  <TableCell><Badge className={user.is_active ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>{user.is_active ? "Aktif" : "Nonaktif"}</Badge></TableCell>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("user_code")} className="flex items-center gap-1">
+                      Kode {renderSortIcon("user_code")}
+                    </button>
+                  </TableHead>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("user_name")} className="flex items-center gap-1">
+                      Nama {renderSortIcon("user_name")}
+                    </button>
+                  </TableHead>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("username")} className="flex items-center gap-1">
+                      Username {renderSortIcon("username")}
+                    </button>
+                  </TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Outlet</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ))}</TableBody>
+              </TableHeader>
+              <TableBody>
+                {visibleUsers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground">
+                      Tidak ada pengguna yang cocok.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  visibleUsers.map((user) => (
+                    <TableRow key={user.user_id}>
+                      <TableCell className="font-semibold text-orange-600">{user.user_code}</TableCell>
+                      <TableCell>{user.user_name}</TableCell>
+                      <TableCell>{user.username}</TableCell>
+                      <TableCell>{roleLabels[user.role_id] ?? `Role ${user.role_id}`}</TableCell>
+                      <TableCell>{user.outlet_id ?? "-"}</TableCell>
+                      <TableCell><Badge className={user.is_active ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}>{user.is_active ? "Aktif" : "Nonaktif"}</Badge></TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
             </Table>
           )}
         </CardContent>
