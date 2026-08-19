@@ -1,6 +1,14 @@
 "use client"
 
-import { CaretDown, CaretUp, MagnifyingGlass, Plus, UserGear, WarningCircle } from "@phosphor-icons/react"
+import {
+  ArrowClockwise,
+  CaretDown,
+  CaretUp,
+  MagnifyingGlass,
+  Plus,
+  UserGear,
+  WarningCircle,
+} from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -28,6 +36,7 @@ import {
 import { ApiError, getUsers, type BackofficeUser } from "@/lib/api-client"
 import { getRoleLabel, roleFilterOptions } from "@/lib/rbac"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
 
 type SortKey = "user_code" | "user_name" | "username"
 type SortDirection = "asc" | "desc"
@@ -41,6 +50,23 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter] = useState<(typeof roleFilterOptions)[number]["value"]>("ALL")
   const [sortKey, setSortKey] = useState<SortKey>("user_code")
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
+
+  function loadData() {
+    setIsLoading(true)
+    setError(null)
+
+    getUsers()
+      .then((data) => {
+        setUsers(data)
+        toast.success("Data pengguna berhasil diperbarui.")
+      })
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pengguna."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => setIsLoading(false))
+  }
 
   useEffect(() => {
     getUsers()
@@ -93,10 +119,27 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-5">
+      {/* Hero Header */}
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Pengguna</h1>
-        <p className="text-muted-foreground">Atur akun operator dan role akses untuk setiap outlet.</p>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Pengguna</h1>
+            <p className="text-muted-foreground">Atur akun operator dan role akses untuk setiap outlet.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
+        </div>
       </div>
 
       {error ? (
@@ -140,7 +183,7 @@ export default function UsersPage() {
                 if (val) setRoleFilter(val as (typeof roleFilterOptions)[number]["value"])
               }}
             >
-              <SelectTrigger className="w-full md:w-48" aria-label="Filter role pengguna">
+              <SelectTrigger className="w-full md:w-56" aria-label="Filter role pengguna">
                 <SelectValue placeholder="Pilih role" />
               </SelectTrigger>
               <SelectContent>
@@ -153,7 +196,9 @@ export default function UsersPage() {
             </Select>
           </div>
 
-          {isLoading ? <p className="text-sm text-muted-foreground">Memuat pengguna...</p> : (
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">Memuat pengguna...</p>
+          ) : (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -164,7 +209,7 @@ export default function UsersPage() {
                   </TableHead>
                   <TableHead>
                     <button type="button" onClick={() => toggleSort("user_name")} className="flex items-center gap-1">
-                      Nama {renderSortIcon("user_name")}
+                      Nama Lengkap {renderSortIcon("user_name")}
                     </button>
                   </TableHead>
                   <TableHead>
@@ -173,14 +218,13 @@ export default function UsersPage() {
                     </button>
                   </TableHead>
                   <TableHead>Role</TableHead>
-                  <TableHead>Outlet</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
                       Tidak ada pengguna yang cocok.
                     </TableCell>
                   </TableRow>
@@ -191,7 +235,6 @@ export default function UsersPage() {
                       <TableCell>{user.user_name}</TableCell>
                       <TableCell>{user.username}</TableCell>
                       <TableCell>{getRoleLabel(user.role_id)}</TableCell>
-                      <TableCell>{user.outlet_id ?? "-"}</TableCell>
                       <TableCell><StatusBadge active={user.is_active} /></TableCell>
                     </TableRow>
                   ))

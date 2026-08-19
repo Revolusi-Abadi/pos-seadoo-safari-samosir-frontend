@@ -4,7 +4,6 @@ import {
   ArrowClockwise,
   CalendarBlank,
   CurrencyCircleDollar,
-  DownloadSimple,
   Drop,
   FileText,
   Gauge,
@@ -58,7 +57,6 @@ export default function ReportsPage() {
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [lastUpdated, setLastUpdated] = useState<string>("")
 
   // Report Datasets
   const [bookingReport, setBookingReport] = useState<BookingReportResponse | null>(null)
@@ -84,13 +82,6 @@ export default function ReportsPage() {
         setUtilizationReport(uReport)
         setFuelReport(fReport)
         setAuditLogs(aLogs)
-        setLastUpdated(
-          new Date().toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          })
-        )
       })
       .catch((err) => {
         const msg = err instanceof ApiError ? err.message : "Gagal memuat laporan eksekutif dari API."
@@ -108,7 +99,7 @@ export default function ReportsPage() {
 
   function handleFilterSubmit() {
     loadAllReports(startDate, endDate)
-    toast.success("Filter periode laporan diterapkan.")
+    toast.success("Filter periode laporan berhasil diterapkan.")
   }
 
   return (
@@ -137,9 +128,10 @@ export default function ReportsPage() {
             <Button
               onClick={() => window.print()}
               variant="outline"
-              className="gap-2"
+              size="sm"
+              className="gap-1.5"
             >
-              <Printer className="size-4" /> Cetak
+              <Printer className="size-4" /> Cetak Laporan
             </Button>
           </div>
         </div>
@@ -158,7 +150,7 @@ export default function ReportsPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <CalendarBlank className="size-5 text-orange-500" />
-            <span className="text-sm font-semibold text-foreground">Filter Periode Laporan:</span>
+            <span className="text-sm font-semibold text-foreground">Filter Rentang Tanggal:</span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
@@ -179,7 +171,7 @@ export default function ReportsPage() {
                 className="w-auto text-xs"
               />
             </div>
-            <Button onClick={handleFilterSubmit} variant="secondary" size="sm">
+            <Button onClick={handleFilterSubmit} variant="outline" size="sm">
               Terapkan Filter
             </Button>
           </div>
@@ -209,17 +201,20 @@ export default function ReportsPage() {
         {/* Tab 1: Booking Report */}
         <TabsContent value="booking" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-semibold text-foreground">
-                  Laporan Rekapitulasi Booking & Reservasi Sewa
-                </CardTitle>
-                <p className="text-xs text-muted-foreground">
-                  Total {bookingReport?.total_bookings ?? 0} Booking · Pendapatan {formatRupiah(bookingReport?.total_revenue ?? 0)}
-                </p>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
+              <div className="flex items-center gap-2">
+                <FileText className="size-5 text-orange-500" />
+                <div>
+                  <CardTitle className="text-base font-semibold text-foreground">
+                    Daftar Reservasi & Booking Sewa
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Total: {bookingReport?.total_bookings ?? 0} Booking · Total Nilai: {formatRupiah(bookingReport?.total_revenue ?? 0)}
+                  </p>
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="space-y-4 pt-5">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -228,41 +223,41 @@ export default function ReportsPage() {
                     <TableHead>Tanggal Sewa</TableHead>
                     <TableHead className="text-center">Durasi</TableHead>
                     <TableHead className="text-right">Total Nilai</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading && !bookingReport ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
                         Memuat data laporan reservasi...
                       </TableCell>
                     </TableRow>
                   ) : (bookingReport?.bookings ?? []).length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                        Tidak ada transaksi reservasi pada periode ini.
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                        Tidak ada transaksi reservasi pada rentang tanggal ini.
                       </TableCell>
                     </TableRow>
                   ) : (
                     (bookingReport?.bookings ?? []).map((item) => (
                       <TableRow key={item.booking_id}>
-                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                        <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                           {item.booking_number}
                         </TableCell>
                         <TableCell className="font-medium text-foreground">
                           {item.customer?.customer_name || "Pelanggan"}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-muted-foreground">
                           {item.booking_date}
                         </TableCell>
-                        <TableCell className="text-center font-semibold text-xs">
+                        <TableCell className="text-center font-semibold">
                           {item.duration_minutes} Menit
                         </TableCell>
-                        <TableCell className="text-right font-bold text-foreground">
+                        <TableCell className="text-right font-medium font-mono text-foreground">
                           {formatRupiah(item.grand_total)}
                         </TableCell>
-                        <TableCell className="text-center">
+                        <TableCell>
                           <StatusBadge status={item.status} />
                         </TableCell>
                       </TableRow>
@@ -277,61 +272,70 @@ export default function ReportsPage() {
         {/* Tab 2: Revenue Report */}
         <TabsContent value="revenue" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-semibold text-foreground">
-                  Laporan Rekapitulasi Pendapatan & Metode Pembayaran Kasir
-                </CardTitle>
-                <p className="text-xs text-muted-foreground">
-                  Terkumpul: {formatRupiah(revenueReport?.total_collected_revenue ?? 0)} · Void: {formatRupiah(revenueReport?.total_void_amount ?? 0)}
-                </p>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
+              <div className="flex items-center gap-2">
+                <CurrencyCircleDollar className="size-5 text-orange-500" />
+                <div>
+                  <CardTitle className="text-base font-semibold text-foreground">
+                    Daftar Penerimaan Kasir & Pendapatan
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Terkumpul: {formatRupiah(revenueReport?.total_collected_revenue ?? 0)} · Dibatalkan (Void): {formatRupiah(revenueReport?.total_void_amount ?? 0)}
+                  </p>
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="space-y-4 pt-5">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Kode Payment</TableHead>
-                    <TableHead>Customer</TableHead>
+                    <TableHead>Kode Pembayaran</TableHead>
+                    <TableHead>Pelanggan / Order</TableHead>
                     <TableHead>Metode Pembayaran</TableHead>
                     <TableHead className="text-right">Nominal</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead>Waktu</TableHead>
+                    <TableHead>Waktu Transaksi</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading && !revenueReport ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                        Memuat laporan pendapatan...
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                        Memuat data laporan pendapatan...
                       </TableCell>
                     </TableRow>
                   ) : (revenueReport?.payments ?? []).length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                        Tidak ada transaksi pembayaran pada periode ini.
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                        Tidak ada transaksi pembayaran pada rentang tanggal ini.
                       </TableCell>
                     </TableRow>
                   ) : (
                     (revenueReport?.payments ?? []).map((item) => (
                       <TableRow key={item.payment_id}>
-                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                        <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                           {item.payment_number}
                         </TableCell>
-                        <TableCell className="font-medium text-foreground text-xs">
-                          {item.booking?.customer?.customer_name || item.order?.customer?.customer_name || "Customer"}
+                        <TableCell className="font-medium text-foreground">
+                          {item.booking?.customer?.customer_name || item.order?.customer?.customer_name || "Pelanggan"}
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell className="text-muted-foreground">
                           {item.payment_method?.payment_method_name || "-"}
                         </TableCell>
-                        <TableCell className="text-right font-bold text-emerald-600 dark:text-emerald-400">
+                        <TableCell className="text-right font-medium font-mono text-emerald-600 dark:text-emerald-400">
                           {formatRupiah(item.amount)}
                         </TableCell>
-                        <TableCell className="text-center">
-                          <StatusBadge status={item.status} />
-                        </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {new Date(item.payment_date).toLocaleDateString("id-ID")}
+                          {new Date(item.payment_date).toLocaleString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={item.status} />
                         </TableCell>
                       </TableRow>
                     ))
@@ -345,47 +349,63 @@ export default function ReportsPage() {
         {/* Tab 3: Utilization Report */}
         <TabsContent value="utilization" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80">
-              <CardTitle className="text-base font-semibold text-foreground">
-                Laporan Utilisasi Armada & Jam Operasi Mesin (Hour Meter)
-              </CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
+              <div className="flex items-center gap-2">
+                <Gauge className="size-5 text-orange-500" />
+                <div>
+                  <CardTitle className="text-base font-semibold text-foreground">
+                    Utilisasi Armada & Jam Operasi Mesin
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Metrik akumulasi sesi rental dan konsumsi hour meter armada jetski
+                  </p>
+                </div>
+              </div>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="space-y-4 pt-5">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Kode Unit</TableHead>
                     <TableHead>Nama Armada Jetski</TableHead>
                     <TableHead className="text-center">Total Sesi Rental</TableHead>
-                    <TableHead className="text-center">Total Durasi (Menit)</TableHead>
+                    <TableHead className="text-center">Total Durasi</TableHead>
                     <TableHead className="text-center">Jam Mesin Terpakai</TableHead>
-                    <TableHead className="text-center">Status Armada</TableHead>
+                    <TableHead>Status Armada</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading && utilizationReport.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                        Memuat data utilisasi jetski...
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                        Memuat data utilisasi armada...
                       </TableCell>
                     </TableRow>
                   ) : utilizationReport.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                        Belum ada data utilisasi armada.
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                        Belum ada rekaman sesi operasi armada pada periode ini.
                       </TableCell>
                     </TableRow>
                   ) : (
                     utilizationReport.map((item) => (
                       <TableRow key={item.jetski_id}>
-                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                        <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                           {item.jetski_code}
                         </TableCell>
-                        <TableCell className="font-medium text-foreground">{item.jetski_name}</TableCell>
-                        <TableCell className="text-center font-semibold">{item.total_rentals} Sesi</TableCell>
-                        <TableCell className="text-center">{item.total_duration_minutes} Min</TableCell>
-                        <TableCell className="text-center font-mono text-xs">{item.total_engine_hours_used.toFixed(1)} Jam</TableCell>
-                        <TableCell className="text-center">
+                        <TableCell className="font-medium text-foreground">
+                          {item.jetski_name}
+                        </TableCell>
+                        <TableCell className="text-center font-semibold">
+                          {item.total_rentals} Sesi
+                        </TableCell>
+                        <TableCell className="text-center text-muted-foreground">
+                          {item.total_duration_minutes} Menit
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-medium">
+                          {item.total_engine_hours_used.toFixed(1)} Jam
+                        </TableCell>
+                        <TableCell>
                           <StatusBadge status={item.current_status} />
                         </TableCell>
                       </TableRow>
@@ -400,46 +420,56 @@ export default function ReportsPage() {
         {/* Tab 4: Fuel Report */}
         <TabsContent value="fuel" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80">
-              <CardTitle className="text-base font-semibold text-foreground">
-                Laporan Konsumsi Bahan Bakar & Efisiensi Operasional
-              </CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
+              <div className="flex items-center gap-2">
+                <Drop className="size-5 text-orange-500" />
+                <div>
+                  <CardTitle className="text-base font-semibold text-foreground">
+                    Konsumsi Bahan Bakar & Efisiensi Armada
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Rekapitulasi volume pengisian BBM dan total biaya per unit jetski
+                  </p>
+                </div>
+              </div>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="space-y-4 pt-5">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Kode Armada</TableHead>
                     <TableHead>Nama Armada Jetski</TableHead>
-                    <TableHead className="text-center">Total BBM Ditambah</TableHead>
+                    <TableHead className="text-center">Total BBM Masuk</TableHead>
                     <TableHead className="text-right">Total Biaya BBM</TableHead>
-                    <TableHead className="text-center">Konsumsi Terhitung</TableHead>
+                    <TableHead className="text-center">Estimasi Konsumsi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading && fuelReport.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
                         Memuat data laporan BBM...
                       </TableCell>
                     </TableRow>
                   ) : fuelReport.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
-                        Tidak ada rekaman data BBM pada periode ini.
+                      <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
+                        Tidak ada transaksi BBM pada rentang tanggal ini.
                       </TableCell>
                     </TableRow>
                   ) : (
                     fuelReport.map((item) => (
                       <TableRow key={item.jetski_id}>
-                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                        <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                           {item.jetski_code}
                         </TableCell>
-                        <TableCell className="font-medium text-foreground">{item.jetski_name}</TableCell>
-                        <TableCell className="text-center font-bold text-foreground">
+                        <TableCell className="font-medium text-foreground">
+                          {item.jetski_name}
+                        </TableCell>
+                        <TableCell className="text-center font-semibold font-mono">
                           {item.total_fuel_added.toFixed(1)} L
                         </TableCell>
-                        <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                        <TableCell className="text-right font-medium font-mono text-emerald-600 dark:text-emerald-400">
                           {formatRupiah(item.total_fuel_cost)}
                         </TableCell>
                         <TableCell className="text-center">
@@ -459,49 +489,63 @@ export default function ReportsPage() {
         {/* Tab 5: Audit Activity Report */}
         <TabsContent value="audit" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80">
-              <CardTitle className="text-base font-semibold text-foreground">
-                Laporan System Activity Log & Audit Trail Keamanan
-              </CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="size-5 text-orange-500" />
+                <div>
+                  <CardTitle className="text-base font-semibold text-foreground">
+                    System Activity Log & Audit Trail
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Catatan aktivitas pengguna dan keamanan sistem secara kronologis
+                  </p>
+                </div>
+              </div>
             </CardHeader>
-            <CardContent className="p-0">
+            <CardContent className="space-y-4 pt-5">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Waktu Log</TableHead>
-                    <TableHead>User / Operator</TableHead>
-                    <TableHead>Aktivitas (Action)</TableHead>
+                    <TableHead>Pengguna / Operator</TableHead>
+                    <TableHead>Kode Aktivitas</TableHead>
                     <TableHead>Modul</TableHead>
                     <TableHead>IP Address</TableHead>
-                    <TableHead>Rincian Log</TableHead>
+                    <TableHead>Rincian Aktivitas</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading && auditLogs.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
                         Memuat data audit activity log...
                       </TableCell>
                     </TableRow>
                   ) : auditLogs.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                        Belum ada rekaman audit log pada periode ini.
+                      <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                        Belum ada rekaman log aktivitas pada rentang tanggal ini.
                       </TableCell>
                     </TableRow>
                   ) : (
                     auditLogs.map((item) => (
                       <TableRow key={item.log_id}>
                         <TableCell className="font-mono text-xs text-muted-foreground">
-                          {new Date(item.created_at).toLocaleString("id-ID")}
+                          {new Date(item.created_at).toLocaleString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
                         </TableCell>
-                        <TableCell className="font-medium text-foreground text-xs">
+                        <TableCell className="font-medium text-foreground">
                           {item.user?.user_name || item.user?.username || `User #${item.user_id}`}
                         </TableCell>
                         <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
                           {item.activity_code}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{item.entity_type}</TableCell>
+                        <TableCell className="text-muted-foreground text-xs">{item.entity_type}</TableCell>
                         <TableCell className="text-xs font-mono text-muted-foreground">{item.ip_address || "-"}</TableCell>
                         <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
                           {item.details || "-"}

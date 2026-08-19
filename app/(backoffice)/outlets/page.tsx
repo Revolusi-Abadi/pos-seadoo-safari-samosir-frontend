@@ -1,6 +1,14 @@
 "use client"
 
-import { Buildings, CaretDown, CaretUp, MagnifyingGlass, Plus, WarningCircle } from "@phosphor-icons/react"
+import {
+  ArrowClockwise,
+  Buildings,
+  CaretDown,
+  CaretUp,
+  MagnifyingGlass,
+  Plus,
+  WarningCircle,
+} from "@phosphor-icons/react"
 import Link from "next/link"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -28,6 +36,7 @@ import {
 } from "@/components/ui/table"
 import { ApiError, getOutlets, type Outlet } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
 
 const statusOptions = [
   { value: "ALL", label: "Semua Status" },
@@ -47,6 +56,23 @@ export default function OutletsPage() {
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]["value"]>("ALL")
   const [sortKey, setSortKey] = useState<SortKey>("outlet_code")
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
+
+  function loadData() {
+    setIsLoading(true)
+    setError(null)
+
+    getOutlets()
+      .then((data) => {
+        setOutlets(data)
+        toast.success("Data outlet berhasil diperbarui.")
+      })
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data outlet."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => setIsLoading(false))
+  }
 
   useEffect(() => {
     getOutlets()
@@ -111,10 +137,27 @@ export default function OutletsPage() {
 
   return (
     <div className="space-y-5">
+      {/* Hero Header */}
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Outlet</h1>
-        <p className="text-muted-foreground">Kelola daftar outlet Seadoo Safari Samosir.</p>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Outlet</h1>
+            <p className="text-muted-foreground">Kelola daftar outlet Seadoo Safari Samosir.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
+        </div>
       </div>
 
       {error ? (
@@ -145,7 +188,7 @@ export default function OutletsPage() {
               <Input
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari nama, kode, atau alamat outlet..."
+                placeholder="Cari nama, kode, atau alamat..."
                 aria-label="Cari outlet"
               />
               <Button type="submit" variant="outline">
@@ -173,7 +216,9 @@ export default function OutletsPage() {
             </Select>
           </div>
 
-          {isLoading ? <p className="text-sm text-muted-foreground">Memuat outlet...</p> : (
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">Memuat outlet...</p>
+          ) : (
             <Table>
               <TableHeader>
                 <TableRow>

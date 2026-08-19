@@ -1,6 +1,14 @@
 "use client"
 
-import { CaretDown, CaretUp, MagnifyingGlass, Plus, Users, WarningCircle } from "@phosphor-icons/react"
+import {
+  ArrowClockwise,
+  CaretDown,
+  CaretUp,
+  MagnifyingGlass,
+  Plus,
+  Users,
+  WarningCircle,
+} from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -28,6 +36,7 @@ import {
 } from "@/components/ui/table"
 import { ApiError, getCustomers, type Customer } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
 
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
@@ -47,6 +56,23 @@ export default function CustomersPage() {
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
   const [sortKey, setSortKey] = useState<SortKey>("customer_code")
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
+
+  function loadData() {
+    setIsLoading(true)
+    setError(null)
+
+    getCustomers()
+      .then((data) => {
+        setCustomers(data)
+        toast.success("Data pelanggan berhasil diperbarui.")
+      })
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pelanggan."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => setIsLoading(false))
+  }
 
   useEffect(() => {
     getCustomers()
@@ -112,10 +138,27 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-5">
+      {/* Hero Header */}
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Pelanggan</h1>
-        <p className="text-muted-foreground">Kelola informasi pelanggan untuk proses reservasi dan transaksi.</p>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Pelanggan</h1>
+            <p className="text-muted-foreground">Kelola informasi pelanggan untuk proses reservasi dan transaksi.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
+        </div>
       </div>
 
       {error ? (
@@ -146,7 +189,7 @@ export default function CustomersPage() {
               <Input
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari nama, kode, identitas, telepon, email..."
+                placeholder="Cari nama, kode, no. identitas, atau telepon..."
                 aria-label="Cari pelanggan"
               />
               <Button type="submit" variant="outline">
@@ -174,7 +217,9 @@ export default function CustomersPage() {
             </Select>
           </div>
 
-          {isLoading ? <p className="text-sm text-muted-foreground">Memuat pelanggan...</p> : (
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground">Memuat pelanggan...</p>
+          ) : (
             <Table>
               <TableHeader>
                 <TableRow>
