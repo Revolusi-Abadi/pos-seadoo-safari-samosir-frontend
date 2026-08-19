@@ -1,31 +1,132 @@
 "use client"
 
+import dynamic from "next/dynamic"
+import { useEffect } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   Bell,
+  Buildings,
   CalendarBlank,
   CreditCard,
-  Gear,
-  House,
-  Package,
+  Drop,
+  Lifebuoy,
   Pulse,
+  ShieldCheck,
   SignOut,
   SquaresFour,
+  UserGear,
+  Users,
+  Wallet,
+  Waves,
 } from "@phosphor-icons/react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { useSessionUser } from "@/hooks/use-session-user"
+import { clearSession, getSessionUser, getToken } from "@/lib/api-client"
+import { getDefaultRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
-const menus = [
-  { href: "/dashboard", label: "Dashboard", icon: SquaresFour },
-  { href: "/reservasi", label: "Reservasi", icon: CalendarBlank },
-  { href: "/operasional", label: "Operasional", icon: Pulse },
-  { href: "/pembayaran", label: "Pembayaran", icon: CreditCard },
-  { href: "/inventory-bbm", label: "Inventory & BBM", icon: Package },
+function ThemeToggleSkeleton() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-8 animate-pulse rounded-[min(var(--radius-md),10px)] border border-input bg-muted"
+    />
+  )
+}
+
+const ThemeToggle = dynamic(
+  () => import("@/components/theme-toggle").then((module) => module.ThemeToggle),
+  { ssr: false, loading: () => <ThemeToggleSkeleton /> }
+)
+
+type MenuItem = {
+  href: string
+  label: string
+  icon: typeof SquaresFour
+  permission: Permission
+}
+
+type MenuGroup = {
+  groupLabel: string
+  items: MenuItem[]
+}
+
+const menuGroups: MenuGroup[] = [
+  {
+    groupLabel: "Operasional & Transaksi",
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
+      { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+      { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
+      { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Master Data",
+    items: [
+      { href: "/jetski", label: "Armada Jetski", icon: Waves, permission: "OPERATION_VIEW" },
+      { href: "/equipment", label: "Equipment", icon: Lifebuoy, permission: "MASTER_MANAGE" },
+      { href: "/customers", label: "Pelanggan", icon: Users, permission: "CUSTOMER_VIEW" },
+      { href: "/payment-method", label: "Metode Bayar", icon: Wallet, permission: "PAYMENT_VIEW" },
+      { href: "/outlets", label: "Outlet", icon: Buildings, permission: "MASTER_MANAGE" },
+      { href: "/users", label: "Pengguna", icon: UserGear, permission: "USER_MANAGE" },
+      { href: "/roles", label: "Role & Akses", icon: ShieldCheck, permission: "USER_MANAGE" },
+    ],
+  },
+  {
+    groupLabel: "Inventory",
+    items: [
+      { href: "/inventory/fuel", label: "Transaksi BBM", icon: Drop, permission: "FUEL_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Reporting",
+    items: [
+      { href: "/reports", label: "Laporan & Audit", icon: Bell, permission: "REPORT_VIEW" },
+    ],
+  },
 ]
+
+const breadcrumbLabels: Record<string, string[]> = {
+  "/dashboard": ["Dashboard"],
+  "/reservasi": ["Reservasi & Penjadwalan"],
+  "/operasional": ["Operasional Rental"],
+  "/pembayaran": ["Pembayaran POS"],
+  "/jetski": ["Master Data", "Armada Jetski"],
+  "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
+  "/equipment": ["Master Data", "Equipment"],
+  "/equipment/create": ["Master Data", "Equipment", "Tambah Equipment"],
+  "/payment-method": ["Master Data", "Metode Pembayaran"],
+  "/customers": ["Master Data", "Pelanggan"],
+  "/customers/create": ["Master Data", "Pelanggan", "Tambah Pelanggan"],
+  "/users": ["Master Data", "Pengguna"],
+  "/users/create": ["Master Data", "Pengguna", "Tambah Pengguna"],
+  "/roles": ["Master Data", "Role & Hak Akses"],
+  "/outlets": ["Master Data", "Outlet"],
+  "/outlets/create": ["Master Data", "Outlet", "Tambah Outlet"],
+  "/inventory/fuel": ["Inventory", "Transaksi BBM"],
+  "/reports": ["Laporan & Rekapan"],
+}
 
 type AppShellProps = {
   children: React.ReactNode
@@ -33,73 +134,164 @@ type AppShellProps = {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
+  const router = useRouter()
+  const breadcrumbTrail = breadcrumbLabels[pathname] ?? ["Dashboard"]
+  const user = useSessionUser()
+
+  useEffect(() => {
+    const requiredPermission = routePermissions[pathname]
+    const token = getToken()
+    const sessionUser = getSessionUser()
+
+    if (!token || !sessionUser) {
+      router.replace("/login")
+      return
+    }
+
+    if (requiredPermission && !hasPermission(sessionUser, requiredPermission)) {
+      router.replace(getDefaultRoute(sessionUser))
+    }
+  }, [pathname, router, user])
+
+  function handleLogout() {
+    clearSession()
+    router.replace("/login")
+  }
+
+  if (!user) {
+    return <div className="min-h-svh bg-background" />
+  }
 
   return (
-    <div className="min-h-svh bg-slate-100/60">
-      <div className="flex min-h-svh flex-col lg:flex-row">
-        <aside className="w-full bg-slate-900 text-slate-200 lg:sticky lg:top-0 lg:h-svh lg:w-64 lg:shrink-0">
-          <div className="border-b border-white/10 px-6 py-7">
-            <div className="flex items-center gap-2 text-lg font-bold tracking-wide text-white">
-              <House weight="duotone" className="size-5" />
-              Seadoo Safari
+    <SidebarProvider defaultOpen>
+      <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+        <SidebarHeader className="border-b border-sidebar-border px-4 py-5">
+          <div className="flex items-center gap-2.5 font-bold tracking-wide text-sidebar-foreground">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-orange-500 text-white shadow-xs">
+              <Waves weight="bold" className="size-4.5" />
             </div>
-            <p className="mt-2 text-xs uppercase tracking-wider text-slate-400">
-              Sistem Manajemen Operasional
+            <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden">
+              <span className="text-base font-semibold leading-none">Seadoo Safari</span>
+              <span className="mt-1 text-[11px] font-normal text-muted-foreground uppercase tracking-wider">
+                Operasional POS
+              </span>
+            </div>
+          </div>
+        </SidebarHeader>
+
+        <SidebarContent>
+          {menuGroups.map((group) => {
+            const authorizedItems = group.items.filter((item) =>
+              hasPermission(user, item.permission)
+            )
+            if (authorizedItems.length === 0) return null
+
+            return (
+              <SidebarGroup key={group.groupLabel}>
+                <SidebarGroupLabel>{group.groupLabel}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {authorizedItems.map((menu) => {
+                      const active =
+                        pathname === menu.href ||
+                        (menu.href !== "/dashboard" && pathname.startsWith(menu.href + "/"))
+                      const Icon = menu.icon
+
+                      return (
+                        <SidebarMenuItem key={menu.href}>
+                          <SidebarMenuButton
+                            render={<Link href={menu.href} />}
+                            isActive={active}
+                            tooltip={menu.label}
+                            className={cn(
+                              "relative rounded-xl transition-all duration-150",
+                              active
+                                ? "bg-orange-500/15 font-semibold text-orange-600 shadow-xs ring-1 ring-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30"
+                                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            )}
+                          >
+                            <Icon
+                              className={cn(
+                                "size-4 shrink-0",
+                                active ? "text-orange-600 dark:text-orange-400" : "text-muted-foreground"
+                              )}
+                              weight={active ? "fill" : "regular"}
+                            />
+                            <span>{menu.label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      )
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )
+          })}
+        </SidebarContent>
+
+        <SidebarFooter className="border-t border-sidebar-border p-3">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={handleLogout}
+                tooltip="Keluar"
+                className="text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+              >
+                <SignOut className="size-4" />
+                <span>Keluar</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+
+        <SidebarRail />
+      </Sidebar>
+
+      <SidebarInset>
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-card/90 px-4 backdrop-blur md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <SidebarTrigger />
+            <p className="truncate text-sm text-muted-foreground">
+              Seadoo Safari
+              {breadcrumbTrail.map((segment, index) => (
+                <span key={segment}>
+                  <span className="mx-1">/</span>
+                  <span
+                    className={
+                      index === breadcrumbTrail.length - 1
+                        ? "font-semibold text-foreground"
+                        : undefined
+                    }
+                  >
+                    {segment}
+                  </span>
+                </span>
+              ))}
             </p>
           </div>
-          <nav className="space-y-1 px-3 py-4">
-            {menus.map((menu) => {
-              const active = pathname === menu.href
-              const Icon = menu.icon
 
-              return (
-                <Link
-                  key={menu.href}
-                  href={menu.href}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition",
-                    active
-                      ? "bg-orange-500/15 text-orange-400"
-                      : "text-slate-300 hover:bg-white/5"
-                  )}
-                >
-                  <Icon className="size-4" weight={active ? "fill" : "regular"} />
-                  {menu.label}
-                </Link>
-              )
-            })}
-          </nav>
-          <div className="mt-6 border-t border-white/10 px-3 py-4">
-            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-400 transition hover:bg-white/5">
-              <Gear className="size-4" />
-              Pengaturan
-            </button>
-            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-400 transition hover:bg-white/5">
-              <SignOut className="size-4" />
-              Keluar
-            </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
+              <Bell className="size-4" />
+            </Button>
+            <Avatar size="sm" className="bg-primary/15">
+              <AvatarFallback className="bg-orange-500 font-semibold text-white">
+                {user.username.slice(0, 1).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span className="hidden text-sm font-medium text-foreground sm:inline-block">
+              {user.username}
+            </span>
+            <Badge variant="active" className="ml-1 hidden sm:inline-flex">
+              {user.role_name}
+            </Badge>
           </div>
-        </aside>
+        </header>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur">
-            <div className="flex h-16 items-center justify-end gap-2 px-4 md:px-6">
-              <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
-                <Bell className="size-4" />
-              </Button>
-              <Avatar size="sm" className="bg-orange-100">
-                <AvatarFallback className="bg-orange-500 font-semibold text-white">
-                  A
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-sm font-medium text-slate-700">Admin</span>
-              <Badge className="ml-2 bg-emerald-500/10 text-emerald-700">Online</Badge>
-            </div>
-          </header>
-
-          <main className="flex-1 p-4 md:p-6">{children}</main>
-        </div>
-      </div>
-    </div>
+        <main className="flex-1 p-4 md:p-6">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
+

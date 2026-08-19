@@ -19,6 +19,16 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        active:
+          "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+        inactive: "bg-muted text-muted-foreground",
+        success:
+          "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+        warning:
+          "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
+        info: "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300",
+        danger:
+          "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
       },
     },
     defaultVariants: {
@@ -50,3 +60,4 @@ function Badge({
 }
 
 export { Badge, badgeVariants }
+export { StatusBadge, type StatusBadgeProps } from "./status-badge"

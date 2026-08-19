@@ -1,175 +1,346 @@
+"use client"
+
 import {
+  ArrowClockwise,
   ArrowRight,
+  CalendarBlank,
   CalendarCheck,
-  ChartLineUp,
+  CheckCircle,
+  Clock,
+  CreditCard,
   CurrencyCircleDollar,
   NavigationArrow,
+  Plus,
+  TrendUp,
+  Waves,
+  WarningCircle,
   Wrench,
-} from "@phosphor-icons/react/dist/ssr"
+} from "@phosphor-icons/react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { getDashboardResponse, formatRupiah } from "@/lib/mock-api"
-import { cn } from "@/lib/utils"
-
-function statusStyle(status: "Tersedia" | "Digunakan" | "Maintenance") {
-  if (status === "Tersedia") {
-    return "bg-emerald-500/10 text-emerald-700"
-  }
-
-  if (status === "Digunakan") {
-    return "bg-amber-500/15 text-amber-700"
-  }
-
-  return "bg-rose-500/12 text-rose-700"
-}
-
-function progressStyle(status: "Tersedia" | "Digunakan" | "Maintenance") {
-  if (status === "Tersedia") {
-    return "bg-emerald-500"
-  }
-
-  if (status === "Digunakan") {
-    return "bg-amber-500"
-  }
-
-  return "bg-rose-500"
-}
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import { PermissionGate } from "@/components/permission-gate"
+import { useSessionUser } from "@/hooks/use-session-user"
+import {
+  ApiError,
+  getDashboardReport,
+  type DashboardReport,
+} from "@/lib/api-client"
+import {
+  metricCardClass,
+  panelCardClass,
+  sectionCardClass,
+  sectionHeroClass,
+} from "@/lib/ui-style"
+import { cn, formatRupiah } from "@/lib/utils"
 
 export default function DashboardPage() {
-  const response = getDashboardResponse()
-  const { data } = response
+  const user = useSessionUser()
+  const [data, setData] = useState<DashboardReport | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<string>("")
+
+  function loadReport() {
+    setIsLoading(true)
+    setError(null)
+
+    getDashboardReport()
+      .then((report) => {
+        setData(report)
+        setLastUpdated(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })
+        )
+        toast.success("Data KPI Dashboard berhasil disegarkan.")
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    getDashboardReport()
+      .then((report) => {
+        setData(report)
+        setLastUpdated(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })
+        )
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }, [])
+
+  const todayDateLabel = new Date().toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-3xl border border-white/60 bg-white p-6 shadow-sm">
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">
-          {data.dateLabel}
-        </p>
-        <h1 className="mt-2 font-heading text-4xl leading-tight font-semibold text-slate-900">
-          {data.greeting}
-        </h1>
-        <p className="mt-1 text-slate-500">{data.subtitle}</p>
+    <div className="space-y-6">
+      {/* Hero Header */}
+      <div className={sectionHeroClass}>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+              {todayDateLabel}
+            </p>
+            <h1 className="mt-1 font-heading text-3xl font-semibold leading-tight text-foreground md:text-4xl">
+              Halo, {user?.user_name || user?.username || "Operator"}!
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Berikut ringkasan performa pendapatan, pemesanan, dan status operasional armada jetski secara real-time.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadReport}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Card className="border-orange-100">
-          <CardHeader>
-            <CardTitle>Total Unit Aktif</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-4xl font-semibold text-slate-900">{data.totals.totalUnitAktif}</p>
-            <p className="text-sm text-slate-500">{data.totals.unitSiap} siap beroperasi</p>
-          </CardContent>
-        </Card>
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat KPI Dashboard</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Reservasi Hari Ini</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-4xl font-semibold text-slate-900">{data.totals.reservasiHariIni}</p>
-            <p className="text-sm text-slate-500">{data.totals.menungguCheckin} menunggu check-in</p>
-          </CardContent>
-        </Card>
+      {/* Row 1: Key Financial & Booking KPI Cards */}
+      <MetricCardGrid cols={4}>
+        <MetricCard
+          title="Pendapatan Hari Ini"
+          value={formatRupiah(data?.revenue_today ?? 0)}
+          description={`Bulan ini (MTD): ${formatRupiah(data?.revenue_mtd ?? 0)}`}
+          tone="emerald"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+        <MetricCard
+          title="Pendapatan Bulan Ini (MTD)"
+          value={formatRupiah(data?.revenue_mtd ?? 0)}
+          description={`Tahun ini (YTD): ${formatRupiah(data?.revenue_ytd ?? 0)}`}
+          tone="orange"
+          icon={<TrendUp className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+        <MetricCard
+          title="Booking Hari Ini"
+          value={`${data?.booking_today ?? 0} Booking`}
+          description="Total reservasi terjadwal hari ini"
+          tone="blue"
+          icon={<CalendarCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+        <MetricCard
+          title="Rental Aktif"
+          value={`${data?.active_rental ?? 0} Unit`}
+          description="Armada yang sedang aktif berlayar"
+          tone="amber"
+          icon={<Clock className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+      </MetricCardGrid>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Pendapatan Hari Ini</CardTitle>
+      {/* Row 2: Status Armada Jetski & Quick Actions */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Card Status Armada Jetski (2 Cols on lg) */}
+        <Card className={cn(sectionCardClass, "lg:col-span-2")}>
+          <CardHeader className="flex flex-row items-center justify-between pb-4">
+            <div>
+              <CardTitle className="text-lg">Ketersediaan & Status Armada Jetski</CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Total {data?.total_jetski ?? 0} unit jetski terdaftar di sistem
+              </p>
+            </div>
+            <Button
+              render={<Link href="/jetski" />}
+              nativeButton={false}
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-xs"
+            >
+              Lihat Armada <ArrowRight className="size-3.5" />
+            </Button>
           </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-semibold text-slate-900">
-              {formatRupiah(data.totals.pendapatanHariIni)}
-            </p>
-            <p className="text-sm text-slate-500">dari {data.totals.jumlahTransaksi} transaksi</p>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Unit Sedang Dipakai</CardTitle>
-          </CardHeader>
           <CardContent>
-            <p className="text-4xl font-semibold text-slate-900">{data.totals.unitDipakai}</p>
-            <p className="text-sm text-slate-500">
-              {data.totals.persentaseDipakai}% dari total armada
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+            <MetricCardGrid cols={4}>
+              <MetricCard
+                title="Tersedia"
+                value={data?.available_jetski ?? 0}
+                description="Siap disewa"
+                tone="emerald"
+                icon={<CheckCircle className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+              <MetricCard
+                title="Dipesan"
+                value={data?.reserved_jetski ?? 0}
+                description="Sudah dibooking"
+                tone="sky"
+                icon={<CalendarCheck className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+              <MetricCard
+                title="Digunakan"
+                value={data?.in_use_jetski ?? 0}
+                description="Sedang berlayar"
+                tone="amber"
+                icon={<Clock className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+              <MetricCard
+                title="Maintenance"
+                value={data?.maintenance_jetski ?? 0}
+                description="Dalam perbaikan"
+                tone="rose"
+                icon={<Wrench className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+            </MetricCardGrid>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card className="rounded-3xl">
-          <CardHeader className="pb-1">
-            <CardTitle>Ketersediaan Unit</CardTitle>
-            <p className="text-sm text-muted-foreground">Status armada secara langsung</p>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
-            {data.unitAvailability.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-slate-900">{item.id}</p>
-                    <p className="text-xs text-slate-500">{item.name}</p>
-                  </div>
-                  <Badge className={cn("border-none", statusStyle(item.status))}>
-                    {item.status}
-                  </Badge>
+            {/* Total Armada Banner */}
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/40 p-3.5">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                  <Waves className="size-5" weight="duotone" />
                 </div>
-                <p className="mt-3 text-xs text-slate-500">{item.model}</p>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className={cn("h-full rounded-full", progressStyle(item.status))}
-                    style={{ width: `${item.utilization}%` }}
-                  />
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Total Keseluruhan Armada</p>
+                  <p className="text-sm font-bold text-foreground">{data?.total_jetski ?? 0} Unit Jetski</p>
                 </div>
-                <p className="mt-1 text-right text-xs font-medium text-slate-600">
-                  {item.utilization}%
-                </p>
               </div>
-            ))}
+              <Button
+                render={<Link href="/jetski/create" />}
+                nativeButton={false}
+                size="sm"
+                className="bg-orange-500 text-white hover:bg-orange-600 gap-1 text-xs"
+              >
+                <Plus className="size-3.5" /> Tambah Unit
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl bg-slate-900 text-slate-100">
+        {/* Quick Actions Card */}
+        <Card className={sectionCardClass}>
           <CardHeader>
-            <CardTitle className="text-slate-50">Aksi Cepat</CardTitle>
-            <p className="text-sm text-slate-400">Selesaikan tugas operasional</p>
+            <CardTitle className="text-lg">Aksi Cepat</CardTitle>
+            <p className="text-xs text-muted-foreground">Pintasan menu operasional harian</p>
           </CardHeader>
-          <CardContent className="grid gap-2">
-            <Button className="justify-between bg-orange-500 text-white hover:bg-orange-600">
-              Buat Reservasi <CalendarCheck className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700">
-              Check-In <ArrowRight className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700">
-              Check-Out <NavigationArrow className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700">
-              Terima Pembayaran <CurrencyCircleDollar className="size-4" />
-            </Button>
-            <Button variant="outline" className="justify-between border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700">
-              Jadwal Servis <Wrench className="size-4" />
-            </Button>
-            <div className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs text-slate-300">
-              <span className="mr-1 inline-block size-2 rounded-full bg-emerald-400" />
-              Sistem online · Sinkronisasi 12 detik lalu
+          <CardContent className="grid gap-2.5">
+            <PermissionGate permission="BOOKING_VIEW">
+              <Button
+                render={<Link href="/reservasi" />}
+                nativeButton={false}
+                className="justify-between bg-orange-500 text-white hover:bg-orange-600"
+              >
+                <span>Kelola Reservasi</span>
+                <CalendarBlank className="size-4" />
+              </Button>
+            </PermissionGate>
+
+            <PermissionGate permission="OPERATION_VIEW">
+              <Button
+                render={<Link href="/operasional" />}
+                nativeButton={false}
+                variant="outline"
+                className="justify-between"
+              >
+                <span>Status Operasional</span>
+                <NavigationArrow className="size-4" />
+              </Button>
+            </PermissionGate>
+
+            <PermissionGate permission="OPERATION_VIEW">
+              <Button
+                render={<Link href="/jetski" />}
+                nativeButton={false}
+                variant="outline"
+                className="justify-between"
+              >
+                <span>Daftar Armada Jetski</span>
+                <Waves className="size-4" />
+              </Button>
+            </PermissionGate>
+
+            <PermissionGate permission="PAYMENT_VIEW">
+              <Button
+                render={<Link href="/pembayaran" />}
+                nativeButton={false}
+                variant="outline"
+                className="justify-between"
+              >
+                <span>Kasir & Pembayaran</span>
+                <CreditCard className="size-4" />
+              </Button>
+            </PermissionGate>
+
+            <div className="mt-2 rounded-lg bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
+              <span className="mr-1.5 inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
+              Sinkronisasi Live API {lastUpdated ? `· ${lastUpdated}` : ""}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-dashed">
-        <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-6 text-xs text-slate-500">
-          <span>response.status: {response.status}</span>
-          <span>response.code: {response.code}</span>
-          <span>response.message: {response.message}</span>
-          <span>response.timestamp: {response.timestamp}</span>
-          <span className="inline-flex items-center gap-1">
-            <ChartLineUp className="size-3.5" /> data source: mock REST API
-          </span>
+      {/* Row 3: Financial Overview Summary (YTD & MTD) */}
+      <Card className={cn(panelCardClass, "border-dashed")}>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <TrendUp className="size-4 text-orange-500" />
+            <span>
+              Akumulasi Pendapatan Tahun Berjalan (YTD):{" "}
+              <strong className="text-foreground">{formatRupiah(data?.revenue_ytd ?? 0)}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span>
+              Bulan Berjalan (MTD):{" "}
+              <strong className="text-foreground">{formatRupiah(data?.revenue_mtd ?? 0)}</strong>
+            </span>
+            <span>
+              Hari Ini:{" "}
+              <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                {formatRupiah(data?.revenue_today ?? 0)}
+              </strong>
+            </span>
+          </div>
         </CardContent>
       </Card>
     </div>
