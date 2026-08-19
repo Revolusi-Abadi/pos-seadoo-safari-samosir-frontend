@@ -9,11 +9,11 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <ScrollArea
       data-slot="table-container"
-      className="relative w-full overflow-hidden rounded-md"
+      className="relative w-full max-w-full"
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full min-w-full caption-bottom text-sm", className)}
         {...props}
       />
       <ScrollBar orientation="horizontal" />
@@ -100,7 +100,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
+      className={cn("mt-4 text-xs text-muted-foreground", className)}
       {...props}
     />
   )

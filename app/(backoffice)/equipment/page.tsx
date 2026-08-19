@@ -1,25 +1,21 @@
 "use client"
 
 import {
-  ArrowClockwise,
-  CaretDown,
-  CaretUp,
   CheckCircle,
   Lifebuoy,
-  MagnifyingGlass,
   Plus,
   WarningCircle,
+  Wrench,
   XCircle,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { StatusBadge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import {
   Select,
@@ -28,53 +24,33 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  ApiError,
-  getEquipments,
-  type Equipment,
-} from "@/lib/api-client"
-import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { StatusBadge } from "@/components/ui/status-badge"
+import { ApiError, getEquipments, type Equipment } from "@/lib/api-client"
+import { getStatusBadgeClass, sectionHeroClass } from "@/lib/ui-style"
+import { formatRupiah } from "@/lib/utils"
 
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
-  { value: "ACTIVE", label: "Aktif (Tersedia)" },
+  { value: "ACTIVE", label: "Aktif" },
   { value: "INACTIVE", label: "Nonaktif" },
-  { value: "MAINTENANCE", label: "Dalam Perawatan" },
+  { value: "MAINTENANCE", label: "Perawatan" },
 ] as const
-
-type SortKey = "equipment_code" | "equipment_name" | "rental_price" | "status"
-type SortDirection = "asc" | "desc"
 
 export default function EquipmentPage() {
   const [equipments, setEquipments] = useState<Equipment[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [searchInput, setSearchInput] = useState("")
-  const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
-  const [sortKey, setSortKey] = useState<SortKey>("equipment_code")
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
 
-  function loadData() {
+  function loadEquipments() {
     setIsLoading(true)
     setError(null)
-
     getEquipments()
       .then((data) => {
         setEquipments(data)
-        toast.success("Data equipment berhasil diperbarui.")
       })
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data equipment."
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data equipment."
         setError(msg)
         toast.error(msg)
       })
@@ -84,70 +60,77 @@ export default function EquipmentPage() {
   }
 
   useEffect(() => {
-    getEquipments()
-      .then(setEquipments)
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data equipment."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+    loadEquipments()
   }, [])
 
+  // Stats for Metric Cards
   const stats = useMemo(() => {
     const total = equipments.length
     const active = equipments.filter((e) => e.status === "ACTIVE").length
-    const inactive = equipments.filter((e) => e.status === "INACTIVE" || e.status === "MAINTENANCE").length
-    return { total, active, inactive }
+    const inactive = equipments.filter((e) => e.status === "INACTIVE").length
+    const maintenance = equipments.filter((e) => e.status === "MAINTENANCE").length
+    return { total, active, inactive, maintenance }
   }, [equipments])
 
-  const visibleEquipments = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase()
+  // Filtered dataset
+  const filteredEquipments = useMemo(() => {
+    if (statusFilter === "ALL") return equipments
+    return equipments.filter((e) => e.status === statusFilter)
+  }, [equipments, statusFilter])
 
-    const filtered = equipments.filter((item) => {
-      const matchesKeyword =
-        keyword.length === 0 ||
-        item.equipment_name.toLowerCase().includes(keyword) ||
-        (item.equipment_code && item.equipment_code.toLowerCase().includes(keyword)) ||
-        (item.equipment_type?.type_name && item.equipment_type.type_name.toLowerCase().includes(keyword))
-
-      const matchesStatus = statusFilter === "ALL" || item.status === statusFilter
-      return matchesKeyword && matchesStatus
-    })
-
-    return [...filtered].sort((a, b) => {
-      let result = 0
-      if (sortKey === "rental_price") {
-        result = a.rental_price - b.rental_price
-      } else {
-        const valA = a[sortKey] || ""
-        const valB = b[sortKey] || ""
-        result = String(valA).localeCompare(String(valB))
-      }
-      return sortDirection === "asc" ? result : -result
-    })
-  }, [equipments, searchTerm, statusFilter, sortKey, sortDirection])
-
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSearchTerm(searchInput)
-  }
-
-  function toggleSort(column: SortKey) {
-    if (sortKey === column) {
-      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"))
-    } else {
-      setSortKey(column)
-      setSortDirection("asc")
-    }
-  }
-
-  function renderSortIcon(column: SortKey) {
-    if (sortKey !== column) return null
-    return sortDirection === "asc" ? <CaretUp className="size-3" /> : <CaretDown className="size-3" />
-  }
+  const columns: ColumnDef<Equipment>[] = [
+    {
+      key: "equipment_code",
+      header: "Kode Equipment",
+      accessorKey: "equipment_code",
+      sortable: true,
+      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+    },
+    {
+      key: "equipment_name",
+      header: "Nama Equipment",
+      accessorKey: "equipment_name",
+      sortable: true,
+      className: "font-medium text-foreground",
+    },
+    {
+      key: "equipment_type",
+      header: "Tipe",
+      cell: (e) => (
+        <span className="rounded bg-muted px-2 py-0.5 text-xs text-foreground">
+          {e.equipment_type?.type_name || "-"}
+        </span>
+      ),
+    },
+    {
+      key: "rental_price",
+      header: "Harga Sewa",
+      accessorKey: "rental_price",
+      sortable: true,
+      align: "right",
+      className: "font-mono font-semibold text-foreground",
+      cell: (e) => formatRupiah(e.rental_price),
+    },
+    {
+      key: "uom",
+      header: "Satuan (UOM)",
+      cell: (e) => (
+        <span className="text-muted-foreground text-xs">
+          {e.uom?.uom_name || e.uom?.uom_code || "-"}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      align: "center",
+      cell: (e) => (
+        <Badge className={getStatusBadgeClass(e.status)}>
+          {e.status}
+        </Badge>
+      ),
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -155,24 +138,17 @@ export default function EquipmentPage() {
       <div className={sectionHeroClass}>
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Equipment & Aksesoris</h1>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+              MASTER DATA
+            </p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Equipment</h1>
             <p className="text-muted-foreground">
-              Kelola perlengkapan sewa pendukung seperti life jacket, kacamata goggle, dan aksesoris keselamatan.
+              Kelola katalog perlengkapan pelampung, helm, add-on, dan peralatan pendukung penyewaan jetski.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadData}
-              disabled={isLoading}
-              className="gap-1.5"
-            >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
-              Segarkan Data
-            </Button>
-          </div>
+          <Button render={<Link href="/equipment/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+            <Plus className="size-4" /> Tambah Equipment
+          </Button>
         </div>
       </div>
 
@@ -185,7 +161,7 @@ export default function EquipmentPage() {
       ) : null}
 
       {/* Metric Cards */}
-      <MetricCardGrid cols={3}>
+      <MetricCardGrid cols={4}>
         <MetricCard
           title="Total Equipment"
           value={stats.total}
@@ -203,7 +179,15 @@ export default function EquipmentPage() {
           isLoading={isLoading}
         />
         <MetricCard
-          title="Nonaktif / Perawatan"
+          title="Dalam Perawatan"
+          value={stats.maintenance}
+          description="Sedang diservis/dicek"
+          tone="amber"
+          icon={<Wrench className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Nonaktif"
           value={stats.inactive}
           description="Tidak disewakan"
           tone="rose"
@@ -212,121 +196,40 @@ export default function EquipmentPage() {
         />
       </MetricCardGrid>
 
-      {/* Main Table Card */}
-      <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
-          <div className="flex items-center gap-2">
-            <Lifebuoy className="size-5 text-orange-500" />
-            <CardTitle>Daftar Equipment</CardTitle>
-          </div>
-          <CardAction>
-            <Button render={<Link href="/equipment/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-              <Plus className="size-4" /> Tambah Equipment
-            </Button>
-          </CardAction>
-        </CardHeader>
-
-        <CardContent className="space-y-4 pt-5">
-          {/* Filter Bar */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Cari kode, nama, atau tipe equipment..."
-                aria-label="Cari equipment"
-              />
-              <Button type="submit" variant="outline">
-                <MagnifyingGlass className="size-4" /> Cari
-              </Button>
-            </form>
-
-            <Select
-              items={statusFilterOptions}
-              value={statusFilter}
-              onValueChange={(val) => {
-                if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-              }}
-            >
-              <SelectTrigger className="w-full md:w-56" aria-label="Filter status equipment">
-                <SelectValue placeholder="Pilih status" />
-              </SelectTrigger>
-              <SelectContent>
-                {statusFilterOptions.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground py-4">Memuat data equipment...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("equipment_code")} className="flex items-center gap-1">
-                      Kode {renderSortIcon("equipment_code")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("equipment_name")} className="flex items-center gap-1">
-                      Nama Equipment {renderSortIcon("equipment_name")}
-                    </button>
-                  </TableHead>
-                  <TableHead>Tipe</TableHead>
-                  <TableHead className="text-right">
-                    <button type="button" onClick={() => toggleSort("rental_price")} className="flex items-center gap-1 ml-auto">
-                      Harga Sewa {renderSortIcon("rental_price")}
-                    </button>
-                  </TableHead>
-                  <TableHead>Satuan</TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("status")} className="flex items-center gap-1">
-                      Status {renderSortIcon("status")}
-                    </button>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleEquipments.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                      Tidak ada equipment yang cocok.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  visibleEquipments.map((item) => (
-                    <TableRow key={item.equipment_id}>
-                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
-                        {item.equipment_code}
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">
-                        {item.equipment_name}
-                      </TableCell>
-                      <TableCell>
-                        {item.equipment_type?.type_name ?? item.equipment_type?.type_code ?? "-"}
-                      </TableCell>
-                      <TableCell className="text-right font-medium font-mono text-foreground">
-                        {formatRupiah(item.rental_price)}
-                      </TableCell>
-                      <TableCell className="text-xs uppercase text-muted-foreground">
-                        {item.uom?.uom_name ?? item.uom?.uom_code ?? "PCS"}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={item.status} />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      {/* Standardized DataTable */}
+      <DataTable
+        title="Daftar Equipment"
+        description="Daftar seluruh perlengkapan dan item add-on yang tersedia di sistem."
+        icon={<Lifebuoy className="size-5 text-orange-500" />}
+        columns={columns}
+        data={filteredEquipments}
+        isLoading={isLoading}
+        searchPlaceholder="Cari kode, nama, atau tipe equipment..."
+        filterSlot={
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
+            }}
+          >
+            <SelectTrigger className="w-full md:w-56" aria-label="Filter status equipment">
+              <SelectValue placeholder="Pilih status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusFilterOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+        actionSlot={
+          <Button render={<Link href="/equipment/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+            <Plus className="size-4" /> Tambah Equipment
+          </Button>
+        }
+      />
     </div>
   )
 }
