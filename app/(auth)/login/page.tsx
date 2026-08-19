@@ -8,7 +8,6 @@ import {
   ArrowRight,
   CheckCircle,
   LockSimple,
-  SignIn,
   User,
   Waves,
 } from "@phosphor-icons/react"
@@ -66,26 +65,29 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-svh overflow-hidden bg-background text-foreground">
+      {/* Ambient background decoration */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-32 -left-24 size-80 rounded-full bg-primary/10 blur-3xl" />
         <div className="absolute top-1/3 -right-20 size-72 rounded-full bg-foreground/5 blur-3xl dark:bg-primary/10" />
       </div>
 
+      {/* Top right Theme Toggle */}
+      <div className="absolute top-6 right-6 z-50 flex items-center gap-2 sm:top-8 sm:right-10">
+        <ThemeToggle />
+      </div>
+
       <div className="relative mx-auto grid min-h-svh max-w-7xl lg:grid-cols-[1.15fr_0.85fr]">
         <section className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:px-14 lg:py-10">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-sm">
-                <Waves className="size-5" weight="fill" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-                  Seadoo Safari
-                </p>
-                <p className="text-xs text-muted-foreground">Control room operations</p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-sm">
+              <Waves className="size-5" weight="fill" />
             </div>
-            <ThemeToggle />
+            <div>
+              <p className="text-sm font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+                Seadoo Safari
+              </p>
+              <p className="text-xs text-muted-foreground">Control Room & Management</p>
+            </div>
           </div>
 
           <div className="max-w-xl py-10 lg:py-0">
@@ -96,7 +98,7 @@ export default function LoginPage() {
               Masuk ke sistem operasional Seadoo Safari.
             </h1>
             <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-              Kelola reservasi, operasional, pembayaran, dan inventory dari satu dashboard yang konsisten di desktop maupun mobile.
+              Kelola reservasi, operasional armada, transaksi kasir, dan inventory BBM dari satu dashboard terpadu.
             </p>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -116,7 +118,7 @@ export default function LoginPage() {
           </div>
 
           <div className="text-xs text-muted-foreground">
-            © 2026 Seadoo Safari. Demo interface untuk backoffice internal.
+            © 2026 Seadoo Safari Samosir. All rights reserved.
           </div>
         </section>
 
@@ -125,13 +127,13 @@ export default function LoginPage() {
             <CardContent className="space-y-6 p-6 sm:p-8">
               <div>
                 <p className="text-sm font-semibold tracking-[0.18em] text-orange-500 uppercase">
-                  Login operator
+                  LOGIN OPERATOR
                 </p>
                 <h2 className="mt-2 text-2xl font-semibold text-foreground">
                   Masuk ke panel admin
                 </h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Gunakan kredensial demo untuk mengakses halaman backoffice.
+                  Masukkan kredensial akun Anda untuk mengakses sistem backoffice.
                 </p>
               </div>
 
@@ -146,7 +148,7 @@ export default function LoginPage() {
                       id="username"
                       name="username"
                       autoComplete="username"
-                      placeholder="admin"
+                      placeholder="Masukkan username"
                       className={cn(
                         "h-11 border-border bg-background pl-10 text-foreground placeholder:text-muted-foreground",
                         "focus-visible:border-orange-500 focus-visible:ring-orange-500/30 dark:bg-card"
@@ -166,7 +168,7 @@ export default function LoginPage() {
                       name="password"
                       type="password"
                       autoComplete="current-password"
-                      placeholder="••••••••"
+                      placeholder="Masukkan password"
                       className={cn(
                         "h-11 border-border bg-background pl-10 text-foreground placeholder:text-muted-foreground",
                         "focus-visible:border-orange-500 focus-visible:ring-orange-500/30 dark:bg-card"
@@ -210,16 +212,6 @@ export default function LoginPage() {
                   <ArrowRight className="size-4" />
                 </Button>
               </form>
-
-              <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground shadow-sm">
-                <div className="flex items-center gap-2 font-medium text-foreground">
-                  <SignIn className="size-4 text-emerald-500" />
-                  Kredensial demo
-                </div>
-                <p className="mt-2 leading-6">
-                  Username: <span className="font-semibold text-foreground">superadmin</span>. Form ini mengirim request ke backend Golang lokal.
-                </p>
-              </div>
             </CardContent>
           </Card>
         </section>

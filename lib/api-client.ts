@@ -526,6 +526,8 @@ export type Booking = {
   grand_total: number
   notes?: string | null
   details?: BookingDetail[]
+  order?: Order | null
+  payments?: Payment[]
   created_at?: string
 }
 
@@ -708,7 +710,8 @@ export type CreatePaymentInput = {
   order_id?: number
   booking_id?: number
   payment_method_id: number
-  amount: number
+  payment_type?: "FULL" | "DP"
+  amount?: number
   reference_number?: string
   notes?: string
 }
