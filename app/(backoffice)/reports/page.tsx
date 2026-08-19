@@ -1,17 +1,19 @@
 "use client"
 
 import {
+  ArrowClockwise,
   CalendarBlank,
   CurrencyCircleDollar,
   DownloadSimple,
   Drop,
   FileText,
   Gauge,
-  Info,
   Printer,
   ShieldCheck,
+  WarningCircle,
 } from "@phosphor-icons/react"
-import { useMemo, useState } from "react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
@@ -27,80 +29,129 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  ApiError,
+  getAuditLogs,
+  getBookingReport,
+  getFuelReport,
+  getRevenueReport,
+  getUtilizationReport,
+  type BookingReportResponse,
+  type FuelJetskiSummary,
+  type JetskiUtilizationDTO,
+  type RevenueReportResponse,
+  type SystemActivityLog,
+} from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
-import { formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah } from "@/lib/utils"
 
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState("booking")
-  const [startDate, setStartDate] = useState("2026-08-01")
-  const [endDate, setEndDate] = useState("2026-08-19")
+  const [startDate, setStartDate] = useState<string>(() => {
+    const d = new Date()
+    d.setDate(1) // first day of month
+    return d.toISOString().split("T")[0]
+  })
+  const [endDate, setEndDate] = useState<string>(() => {
+    return new Date().toISOString().split("T")[0]
+  })
 
-  // Mock data representing TSD sections
-  const bookingReportData = useMemo(() => [
-    { id: 1, code: "BK-20260818-001", customer: "John Doe (Turis Domestik)", jetski: "Sea-Doo GTX 230", date: "2026-08-18", duration: 30, amount: 750000, status: "COMPLETED", payment: "LUNAS" },
-    { id: 2, code: "BK-20260818-002", customer: "Sarah Miller (Turis Mancanegara)", jetski: "Sea-Doo Spark Trixx", date: "2026-08-18", duration: 60, amount: 1300000, status: "COMPLETED", payment: "LUNAS" },
-    { id: 3, code: "BK-20260819-001", customer: "Michael Chen", jetski: "Sea-Doo GTX 230", date: "2026-08-19", duration: 15, amount: 450000, status: "CONFIRMED", payment: "DP 50%" },
-  ], [])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<string>("")
 
-  const revenueReportData = useMemo(() => [
-    { id: 1, code: "TRX-20260818-001", method: "QRIS Dinamis", cashier: "Admin Kasir", subtotal: 750000, discount: 0, total: 750000, time: "2026-08-18 10:30" },
-    { id: 2, code: "TRX-20260818-002", method: "Transfer Bank BCA", cashier: "Admin Kasir", subtotal: 1300000, discount: 50000, total: 1250000, time: "2026-08-18 14:15" },
-    { id: 3, code: "TRX-20260819-001", method: "Uang Tunai (Cash)", cashier: "Kasir Shift 1", subtotal: 450000, discount: 0, total: 450000, time: "2026-08-19 09:00" },
-  ], [])
+  // Report Datasets
+  const [bookingReport, setBookingReport] = useState<BookingReportResponse | null>(null)
+  const [revenueReport, setRevenueReport] = useState<RevenueReportResponse | null>(null)
+  const [utilizationReport, setUtilizationReport] = useState<JetskiUtilizationDTO[]>([])
+  const [fuelReport, setFuelReport] = useState<FuelJetskiSummary[]>([])
+  const [auditLogs, setAuditLogs] = useState<SystemActivityLog[]>([])
 
-  const utilizationReportData = useMemo(() => [
-    { id: 1, code: "JSK-001", name: "Sea-Doo GTX 230 Samosir Blue", totalTrips: 18, totalMinutes: 630, hourMeterDelta: 10.5, revenue: 13500000, status: "AVAILABLE" },
-    { id: 2, code: "JSK-002", name: "Sea-Doo Spark Trixx Red Sun", totalTrips: 24, totalMinutes: 720, hourMeterDelta: 12.0, revenue: 14400000, status: "AVAILABLE" },
-    { id: 3, code: "JSK-003", name: "Sea-Doo RXT-X 300 Stealth", totalTrips: 8, totalMinutes: 320, hourMeterDelta: 5.3, revenue: 8000000, status: "MAINTENANCE" },
-  ], [])
+  function loadAllReports(sDate: string, eDate: string) {
+    setIsLoading(true)
+    setError(null)
 
-  const fuelReportData = useMemo(() => [
-    { id: 1, jetski: "Sea-Doo GTX 230", totalLiters: 125.0, totalCost: 1925000, totalHours: 10.5, fuelPerHour: "11.9 L/Jam" },
-    { id: 2, jetski: "Sea-Doo Spark Trixx", totalLiters: 110.0, totalCost: 1694000, totalHours: 12.0, fuelPerHour: "9.1 L/Jam" },
-    { id: 3, jetski: "Sea-Doo RXT-X 300", totalLiters: 95.0, totalCost: 1463000, totalHours: 5.3, fuelPerHour: "17.9 L/Jam" },
-  ], [])
+    Promise.all([
+      getBookingReport(sDate, eDate),
+      getRevenueReport(sDate, eDate),
+      getUtilizationReport(sDate, eDate),
+      getFuelReport(sDate, eDate),
+      getAuditLogs(sDate, eDate),
+    ])
+      .then(([bReport, rReport, uReport, fReport, aLogs]) => {
+        setBookingReport(bReport)
+        setRevenueReport(rReport)
+        setUtilizationReport(uReport)
+        setFuelReport(fReport)
+        setAuditLogs(aLogs)
+        setLastUpdated(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })
+        )
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat laporan eksekutif dari API."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
 
-  const auditLogReportData = useMemo(() => [
-    { id: 1, time: "2026-08-19 07:10:22", user: "superadmin", role: "ADMIN", action: "CREATE", module: "MASTER_EQUIPMENT", details: "Menambahkan unit life jacket EQ-005", status: "SUCCESS" },
-    { id: 2, time: "2026-08-19 06:45:10", user: "superadmin", role: "ADMIN", action: "LOGIN", module: "AUTH", details: "Login operator dari IP 127.0.0.1", status: "SUCCESS" },
-    { id: 3, time: "2026-08-18 16:30:00", user: "kasir1", role: "KASIR", action: "PAYMENT_PROCESS", module: "TRANSACTION", details: "Transaksi TRX-20260818-002 berhasil dibayar via Transfer BCA", status: "SUCCESS" },
-  ], [])
+  useEffect(() => {
+    loadAllReports(startDate, endDate)
+  }, [])
+
+  function handleFilterSubmit() {
+    loadAllReports(startDate, endDate)
+    toast.success("Filter periode laporan diterapkan.")
+  }
 
   return (
     <div className="space-y-6">
-      {/* REST API Status Alert */}
-      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
-        <Info className="size-5 text-sky-600 dark:text-sky-400" />
-        <div>
-          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
-            Status Integrasi API: Mock Data Mode
-          </AlertTitle>
-          <AlertDescription className="text-sky-800 dark:text-sky-300">
-            REST API untuk Modul Reporting Eksekutif (<code className="font-mono text-xs">/api/backoffice/reports/*</code>) belum dibuat di server Golang backend. Halaman ini dibangun sesuai arsitektur spesifikasi teknis TSD v0.1 (Section 5.1 s/d 5.6).
-          </AlertDescription>
-        </div>
-      </Alert>
-
       {/* Hero Header */}
       <div className={sectionHeroClass}>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">EXECUTIVE REPORTING</p>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">EXECUTIVE REPORTING</p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Laporan & Audit Operasional</h1>
             <p className="text-muted-foreground">
               Rekapitulasi transaksi sewa, pendapatan kasir, utilisasi armada jetski, dan audit activity log.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" className="gap-2">
-              <Printer className="size-4" /> Cetak Rekap
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadAllReports(startDate, endDate)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
             </Button>
-            <Button className="bg-orange-500 text-white hover:bg-orange-600 gap-2">
-              <DownloadSimple className="size-4" weight="bold" /> Export Excel / CSV
+            <Button
+              onClick={() => window.print()}
+              variant="outline"
+              className="gap-2"
+            >
+              <Printer className="size-4" /> Cetak
             </Button>
           </div>
         </div>
       </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Laporan</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* Filter Tanggal Periode */}
       <Card className="border border-border bg-card p-4">
@@ -128,7 +179,7 @@ export default function ReportsPage() {
                 className="w-auto text-xs"
               />
             </div>
-            <Button variant="secondary" size="sm">
+            <Button onClick={handleFilterSubmit} variant="secondary" size="sm">
               Terapkan Filter
             </Button>
           </div>
@@ -158,10 +209,15 @@ export default function ReportsPage() {
         {/* Tab 1: Booking Report */}
         <TabsContent value="booking" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80">
-              <CardTitle className="text-base font-semibold text-foreground">
-                Laporan Rekapitulasi Booking & Reservasi Sewa
-              </CardTitle>
+            <CardHeader className="border-b border-border/80 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold text-foreground">
+                  Laporan Rekapitulasi Booking & Reservasi Sewa
+                </CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Total {bookingReport?.total_bookings ?? 0} Booking · Pendapatan {formatRupiah(bookingReport?.total_revenue ?? 0)}
+                </p>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
@@ -169,29 +225,49 @@ export default function ReportsPage() {
                   <TableRow>
                     <TableHead>Kode Booking</TableHead>
                     <TableHead>Nama Pelanggan</TableHead>
-                    <TableHead>Unit Jetski</TableHead>
                     <TableHead>Tanggal Sewa</TableHead>
-                    <TableHead className="text-center">Durasi (Menit)</TableHead>
+                    <TableHead className="text-center">Durasi</TableHead>
                     <TableHead className="text-right">Total Nilai</TableHead>
-                    <TableHead className="text-center">Status Sewa</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {bookingReportData.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                        {item.code}
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">{item.customer}</TableCell>
-                      <TableCell>{item.jetski}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{item.date}</TableCell>
-                      <TableCell className="text-center font-semibold">{item.duration} Min</TableCell>
-                      <TableCell className="text-right font-bold text-foreground">{formatRupiah(item.amount)}</TableCell>
-                      <TableCell className="text-center">
-                        <StatusBadge status={item.status} />
+                  {isLoading && !bookingReport ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Memuat data laporan reservasi...
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (bookingReport?.bookings ?? []).length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Tidak ada transaksi reservasi pada periode ini.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    (bookingReport?.bookings ?? []).map((item) => (
+                      <TableRow key={item.booking_id}>
+                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                          {item.booking_number}
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground">
+                          {item.customer?.customer_name || "Pelanggan"}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {item.booking_date}
+                        </TableCell>
+                        <TableCell className="text-center font-semibold text-xs">
+                          {item.duration_minutes} Menit
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-foreground">
+                          {formatRupiah(item.grand_total)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <StatusBadge status={item.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
@@ -201,40 +277,65 @@ export default function ReportsPage() {
         {/* Tab 2: Revenue Report */}
         <TabsContent value="revenue" className="space-y-4">
           <Card className={sectionCardClass}>
-            <CardHeader className="border-b border-border/80">
-              <CardTitle className="text-base font-semibold text-foreground">
-                Laporan Rekapitulasi Pendapatan & Metode Pembayaran Kasir
-              </CardTitle>
+            <CardHeader className="border-b border-border/80 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold text-foreground">
+                  Laporan Rekapitulasi Pendapatan & Metode Pembayaran Kasir
+                </CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Terkumpul: {formatRupiah(revenueReport?.total_collected_revenue ?? 0)} · Void: {formatRupiah(revenueReport?.total_void_amount ?? 0)}
+                </p>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Kode Transaksi</TableHead>
-                    <TableHead>Waktu</TableHead>
+                    <TableHead>Kode Payment</TableHead>
+                    <TableHead>Customer</TableHead>
                     <TableHead>Metode Pembayaran</TableHead>
-                    <TableHead>Petugas Kasir</TableHead>
-                    <TableHead className="text-right">Subtotal</TableHead>
-                    <TableHead className="text-right">Diskon</TableHead>
-                    <TableHead className="text-right">Net Revenue</TableHead>
+                    <TableHead className="text-right">Nominal</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
+                    <TableHead>Waktu</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {revenueReportData.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                        {item.code}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{item.time}</TableCell>
-                      <TableCell className="font-medium text-foreground">{item.method}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{item.cashier}</TableCell>
-                      <TableCell className="text-right">{formatRupiah(item.subtotal)}</TableCell>
-                      <TableCell className="text-right text-rose-500">-{formatRupiah(item.discount)}</TableCell>
-                      <TableCell className="text-right font-bold text-emerald-600 dark:text-emerald-400">
-                        {formatRupiah(item.total)}
+                  {isLoading && !revenueReport ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Memuat laporan pendapatan...
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (revenueReport?.payments ?? []).length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Tidak ada transaksi pembayaran pada periode ini.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    (revenueReport?.payments ?? []).map((item) => (
+                      <TableRow key={item.payment_id}>
+                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                          {item.payment_number}
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground text-xs">
+                          {item.booking?.customer?.customer_name || item.order?.customer?.customer_name || "Customer"}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {item.payment_method?.payment_method_name || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-emerald-600 dark:text-emerald-400">
+                          {formatRupiah(item.amount)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <StatusBadge status={item.status} />
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {new Date(item.payment_date).toLocaleDateString("id-ID")}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
@@ -255,31 +356,41 @@ export default function ReportsPage() {
                   <TableRow>
                     <TableHead>Kode Unit</TableHead>
                     <TableHead>Nama Armada Jetski</TableHead>
-                    <TableHead className="text-center">Total Sesi Trip</TableHead>
-                    <TableHead className="text-center">Total Durasi Sewa</TableHead>
-                    <TableHead className="text-center">Delta Hour Meter</TableHead>
-                    <TableHead className="text-right">Kontribusi Revenue</TableHead>
-                    <TableHead className="text-center">Kondisi</TableHead>
+                    <TableHead className="text-center">Total Sesi Rental</TableHead>
+                    <TableHead className="text-center">Total Durasi (Menit)</TableHead>
+                    <TableHead className="text-center">Jam Mesin Terpakai</TableHead>
+                    <TableHead className="text-center">Status Armada</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {utilizationReportData.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                        {item.code}
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">{item.name}</TableCell>
-                      <TableCell className="text-center font-semibold">{item.totalTrips} Trip</TableCell>
-                      <TableCell className="text-center">{item.totalMinutes} Menit</TableCell>
-                      <TableCell className="text-center font-mono text-xs">{item.hourMeterDelta} Jam</TableCell>
-                      <TableCell className="text-right font-bold text-foreground">
-                        {formatRupiah(item.revenue)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <StatusBadge status={item.status} />
+                  {isLoading && utilizationReport.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Memuat data utilisasi jetski...
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : utilizationReport.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Belum ada data utilisasi armada.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    utilizationReport.map((item) => (
+                      <TableRow key={item.jetski_id}>
+                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                          {item.jetski_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground">{item.jetski_name}</TableCell>
+                        <TableCell className="text-center font-semibold">{item.total_rentals} Sesi</TableCell>
+                        <TableCell className="text-center">{item.total_duration_minutes} Min</TableCell>
+                        <TableCell className="text-center font-mono text-xs">{item.total_engine_hours_used.toFixed(1)} Jam</TableCell>
+                        <TableCell className="text-center">
+                          <StatusBadge status={item.current_status} />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
@@ -298,29 +409,47 @@ export default function ReportsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Armada Jetski</TableHead>
-                    <TableHead className="text-center">Total Liter BBM</TableHead>
-                    <TableHead className="text-right">Total Biaya Pembelian</TableHead>
-                    <TableHead className="text-center">Total Jam Mesin</TableHead>
-                    <TableHead className="text-center">Rasio Konsumsi / Jam</TableHead>
+                    <TableHead>Kode Armada</TableHead>
+                    <TableHead>Nama Armada Jetski</TableHead>
+                    <TableHead className="text-center">Total BBM Ditambah</TableHead>
+                    <TableHead className="text-right">Total Biaya BBM</TableHead>
+                    <TableHead className="text-center">Konsumsi Terhitung</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {fuelReportData.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium text-foreground">{item.jetski}</TableCell>
-                      <TableCell className="text-center font-bold text-foreground">{item.totalLiters} L</TableCell>
-                      <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400">
-                        {formatRupiah(item.totalCost)}
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-xs">{item.totalHours} Jam</TableCell>
-                      <TableCell className="text-center">
-                        <span className="rounded-md bg-orange-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                          {item.fuelPerHour}
-                        </span>
+                  {isLoading && fuelReport.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                        Memuat data laporan BBM...
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : fuelReport.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                        Tidak ada rekaman data BBM pada periode ini.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    fuelReport.map((item) => (
+                      <TableRow key={item.jetski_id}>
+                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                          {item.jetski_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground">{item.jetski_name}</TableCell>
+                        <TableCell className="text-center font-bold text-foreground">
+                          {item.total_fuel_added.toFixed(1)} L
+                        </TableCell>
+                        <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                          {formatRupiah(item.total_fuel_cost)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <span className="rounded-md bg-orange-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                            {item.operation_total_consumption.toFixed(1)} L Terpakai
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
@@ -340,36 +469,46 @@ export default function ReportsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Waktu Log</TableHead>
-                    <TableHead>Pengguna / Operator</TableHead>
-                    <TableHead>Role</TableHead>
+                    <TableHead>User / Operator</TableHead>
                     <TableHead>Aktivitas (Action)</TableHead>
                     <TableHead>Modul</TableHead>
+                    <TableHead>IP Address</TableHead>
                     <TableHead>Rincian Log</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {auditLogReportData.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-mono text-xs text-muted-foreground">{item.time}</TableCell>
-                      <TableCell className="font-medium text-foreground">{item.user}</TableCell>
-                      <TableCell>
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                          {item.role}
-                        </span>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                        {item.action}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{item.module}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{item.details}</TableCell>
-                      <TableCell className="text-center">
-                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          {item.status}
-                        </span>
+                  {isLoading && auditLogs.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Memuat data audit activity log...
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : auditLogs.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
+                        Belum ada rekaman audit log pada periode ini.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    auditLogs.map((item) => (
+                      <TableRow key={item.log_id}>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {new Date(item.created_at).toLocaleString("id-ID")}
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground text-xs">
+                          {item.user?.user_name || item.user?.username || `User #${item.user_id}`}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                          {item.activity_code}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{item.entity_type}</TableCell>
+                        <TableCell className="text-xs font-mono text-muted-foreground">{item.ip_address || "-"}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground max-w-xs truncate">
+                          {item.details || "-"}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </CardContent>

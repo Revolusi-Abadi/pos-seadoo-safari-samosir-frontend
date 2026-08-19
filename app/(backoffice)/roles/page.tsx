@@ -1,29 +1,27 @@
 "use client"
 
 import {
+  ArrowClockwise,
   Check,
-  Info,
   Key,
   LockSimple,
   ShieldCheck,
+  WarningCircle,
   X,
 } from "@phosphor-icons/react"
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  ApiError,
+  getRoles,
+  type Role,
+} from "@/lib/api-client"
 import { metricCardClass, sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
-
-type RoleRow = {
-  role_id: number
-  role_code: string
-  role_name: string
-  description: string
-  total_users: number
-  is_system: boolean
-  permissions: string[]
-}
 
 const allPermissionCategories = [
   {
@@ -60,122 +58,97 @@ const allPermissionCategories = [
   },
 ]
 
-const rolesData: RoleRow[] = [
-  {
-    role_id: 1,
-    role_code: "ADMIN",
-    role_name: "Super Administrator",
-    description: "Akses penuh ke seluruh konfigurasi master, pembatalan void, audit log, dan laporan keuangan.",
-    total_users: 2,
-    is_system: true,
-    permissions: [
-      "BOOKING_VIEW",
-      "BOOKING_MANAGE",
-      "ORDER_VIEW",
-      "ORDER_MANAGE",
-      "PAYMENT_VIEW",
-      "PAYMENT_MANAGE",
-      "AUTH_VOID",
-      "AUTH_EXTENSION",
-      "OPERATION_VIEW",
-      "OPERATION_EXECUTE",
-      "FUEL_VIEW",
-      "FUEL_MANAGE",
-      "CUSTOMER_VIEW",
-      "CUSTOMER_MANAGE",
-      "MASTER_MANAGE",
-      "USER_MANAGE",
-      "REPORT_VIEW",
-    ],
-  },
-  {
-    role_id: 2,
-    role_code: "SPV",
-    role_name: "Supervisor Outlet",
-    description: "Pengawas operasional outlet, otorisasi perpanjangan, void/refund kasir, dan rekapan harian.",
-    total_users: 3,
-    is_system: false,
-    permissions: [
-      "BOOKING_VIEW",
-      "BOOKING_MANAGE",
-      "ORDER_VIEW",
-      "ORDER_MANAGE",
-      "PAYMENT_VIEW",
-      "PAYMENT_MANAGE",
-      "AUTH_VOID",
-      "AUTH_EXTENSION",
-      "OPERATION_VIEW",
-      "OPERATION_EXECUTE",
-      "FUEL_VIEW",
-      "FUEL_MANAGE",
-      "CUSTOMER_VIEW",
-      "CUSTOMER_MANAGE",
-      "REPORT_VIEW",
-    ],
-  },
-  {
-    role_id: 3,
-    role_code: "KASIR",
-    role_name: "Kasir / Front Desk",
-    description: "Menangani pembuatan booking, registrasi pelanggan, pembayaran POS, dan cetak invoice/struk.",
-    total_users: 4,
-    is_system: false,
-    permissions: [
-      "BOOKING_VIEW",
-      "BOOKING_MANAGE",
-      "ORDER_VIEW",
-      "ORDER_MANAGE",
-      "PAYMENT_VIEW",
-      "PAYMENT_MANAGE",
-      "OPERATION_VIEW",
-      "CUSTOMER_VIEW",
-      "CUSTOMER_MANAGE",
-    ],
-  },
-  {
-    role_id: 4,
-    role_code: "OPR",
-    role_name: "Operator / Teknisi Lapangan",
-    description: "Mengelola pelepasan jetski (start), check-in selesai sewa, inspeksi fisik, dan pengisian BBM.",
-    total_users: 5,
-    is_system: false,
-    permissions: [
-      "OPERATION_VIEW",
-      "OPERATION_EXECUTE",
-      "FUEL_VIEW",
-      "FUEL_MANAGE",
-    ],
-  },
-]
-
 export default function RolesPage() {
-  const [selectedRole, setSelectedRole] = useState<RoleRow>(rolesData[0])
+  const [roles, setRoles] = useState<Role[]>([])
+  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  function loadData() {
+    setIsLoading(true)
+    setError(null)
+
+    getRoles()
+      .then((data) => {
+        setRoles(data)
+        if (data.length > 0 && !selectedRoleId) {
+          setSelectedRoleId(data[0].role_id)
+        }
+        toast.success("Data role & permission berhasil dimuat.")
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data role dari API."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    getRoles()
+      .then((data) => {
+        setRoles(data)
+        if (data.length > 0) {
+          setSelectedRoleId(data[0].role_id)
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data role dari API."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }, [])
+
+  const selectedRole = useMemo(() => {
+    return roles.find((r) => r.role_id === selectedRoleId) ?? roles[0] ?? null
+  }, [roles, selectedRoleId])
+
+  const activePermissions = useMemo(() => {
+    if (!selectedRole?.permissions) return new Set<string>()
+    return new Set(selectedRole.permissions.map((p) => p.permission_code))
+  }, [selectedRole])
+
+  const totalDistinctPermissions = 17
 
   return (
     <div className="space-y-6">
-      {/* REST API Status Alert */}
-      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
-        <Info className="size-5 text-sky-600 dark:text-sky-400" />
-        <div>
-          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
-            Status Integrasi API: Mock Data Mode
-          </AlertTitle>
-          <AlertDescription className="text-sky-800 dark:text-sky-300">
-            REST API untuk Master Role & Matriks Permission (<code className="font-mono text-xs">/api/backoffice/roles</code>) belum disediakan oleh backend Golang. Halaman ini menyajikan matriks role berdasarkan Dokumen Spesifikasi Teknis TSD v0.1 (Section 3.3).
-          </AlertDescription>
-        </div>
-      </Alert>
-
       {/* Hero Header */}
       <div className={sectionHeroClass}>
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-          <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Role & Hak Akses</h1>
-          <p className="text-muted-foreground">
-            Kelola matriks wewenang keamanan berbasis Role-Based Access Control (RBAC) untuk seluruh staf operasional.
-          </p>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Role & Hak Akses</h1>
+            <p className="text-muted-foreground">
+              Kelola matriks wewenang keamanan berbasis Role-Based Access Control (RBAC) untuk seluruh staf operasional.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
         </div>
       </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Data Role</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -183,8 +156,10 @@ export default function RolesPage() {
           <CardContent className="flex items-center justify-between p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">Total Role Terdaftar</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">{rolesData.length}</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Tingkatan wewenang</p>
+              <h3 className="mt-1 text-2xl font-bold text-foreground">
+                {isLoading ? "..." : roles.length}
+              </h3>
+              <p className="mt-1 text-[11px] text-muted-foreground">Tingkatan wewenang sistem</p>
             </div>
             <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
               <ShieldCheck className="size-6" weight="duotone" />
@@ -196,7 +171,7 @@ export default function RolesPage() {
           <CardContent className="flex items-center justify-between p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">Hak Akses Granular</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">17</h3>
+              <h3 className="mt-1 text-2xl font-bold text-foreground">{totalDistinctPermissions}</h3>
               <p className="mt-1 text-[11px] text-muted-foreground">Permissions keys</p>
             </div>
             <div className="flex size-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
@@ -210,7 +185,7 @@ export default function RolesPage() {
             <div>
               <p className="text-xs font-medium text-muted-foreground">Enforcement Keamanan</p>
               <h3 className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">JWT Strict</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Checked in API & UI</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Checked in API & UI Gate</p>
             </div>
             <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
               <LockSimple className="size-6" weight="duotone" />
@@ -226,48 +201,53 @@ export default function RolesPage() {
             Pilih Tingkat Role
           </h3>
           <div className="space-y-3">
-            {rolesData.map((role) => {
-              const isSelected = selectedRole.role_id === role.role_id
-              return (
-                <div
-                  key={role.role_id}
-                  onClick={() => setSelectedRole(role)}
-                  className={cn(
-                    "cursor-pointer rounded-2xl border p-5 transition-all duration-200",
-                    isSelected
-                      ? "border-orange-500 bg-orange-500/5 ring-2 ring-orange-500/20 shadow-sm"
-                      : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={cn(
-                          "flex size-8 items-center justify-center rounded-lg font-mono text-xs font-bold",
-                          isSelected
-                            ? "bg-orange-500 text-white"
-                            : "bg-muted text-foreground"
-                        )}
-                      >
-                        {role.role_code}
-                      </span>
-                      <div>
-                        <h4 className="font-semibold text-foreground">{role.role_name}</h4>
-                        <p className="text-xs text-muted-foreground">{role.total_users} Pengguna Aktif</p>
-                      </div>
-                    </div>
-                    {role.is_system && (
-                      <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                        Sistem
-                      </span>
+            {isLoading && roles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Memuat daftar role...</p>
+            ) : (
+              roles.map((role) => {
+                const isSelected = selectedRole?.role_id === role.role_id
+                const permsCount = role.permissions?.length ?? 0
+                return (
+                  <div
+                    key={role.role_id}
+                    onClick={() => setSelectedRoleId(role.role_id)}
+                    className={cn(
+                      "cursor-pointer rounded-2xl border p-5 transition-all duration-200",
+                      isSelected
+                        ? "border-orange-500 bg-orange-500/5 ring-2 ring-orange-500/20 shadow-sm"
+                        : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
                     )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "flex size-8 items-center justify-center rounded-lg font-mono text-xs font-bold",
+                            isSelected
+                              ? "bg-orange-500 text-white"
+                              : "bg-muted text-foreground"
+                          )}
+                        >
+                          {role.role_code}
+                        </span>
+                        <div>
+                          <h4 className="font-semibold text-foreground">{role.role_name}</h4>
+                          <p className="text-xs text-muted-foreground">
+                            {permsCount} Permission Aktif
+                          </p>
+                        </div>
+                      </div>
+                      <span className={cn(
+                        "rounded-md px-2 py-0.5 text-[11px] font-medium",
+                        role.is_active ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"
+                      )}>
+                        {role.is_active ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </div>
                   </div>
-                  <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                    {role.description}
-                  </p>
-                </div>
-              )
-            })}
+                )
+              })
+            )}
           </div>
         </div>
 
@@ -278,15 +258,17 @@ export default function RolesPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-lg font-semibold text-foreground">
-                    Matriks Hak Akses: {selectedRole.role_name}
+                    Matriks Hak Akses: {selectedRole?.role_name ?? "Pilih Role"}
                   </CardTitle>
                   <p className="text-xs text-muted-foreground">
-                    Memiliki {selectedRole.permissions.length} dari 17 hak akses yang aktif.
+                    Memiliki {activePermissions.size} dari {totalDistinctPermissions} hak akses yang aktif.
                   </p>
                 </div>
-                <span className="rounded-full bg-orange-500/10 px-3 py-1 font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                  {selectedRole.role_code}
-                </span>
+                {selectedRole ? (
+                  <span className="rounded-full bg-orange-500/10 px-3 py-1 font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                    {selectedRole.role_code}
+                  </span>
+                ) : null}
               </div>
             </CardHeader>
 
@@ -298,7 +280,7 @@ export default function RolesPage() {
                   </h4>
                   <div className="space-y-2">
                     {category.perms.map((perm) => {
-                      const hasPerm = selectedRole.permissions.includes(perm.key)
+                      const hasPerm = activePermissions.has(perm.key)
                       return (
                         <div
                           key={perm.key}

@@ -1,18 +1,20 @@
 "use client"
 
 import {
+  ArrowClockwise,
   CaretDown,
   CaretUp,
   CheckCircle,
-  Info,
   Lifebuoy,
   MagnifyingGlass,
   Plus,
   Tag,
+  WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
@@ -34,63 +36,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  ApiError,
+  getEquipments,
+  type Equipment,
+} from "@/lib/api-client"
 import { metricCardClass, sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
-import { formatRupiah } from "@/lib/utils"
-
-export type Equipment = {
-  equipment_id: number
-  equipment_code: string
-  equipment_name: string
-  equipment_type: string | null
-  price: number
-  uom: string
-  status: "ACTIVE" | "INACTIVE"
-  created_at: string
-}
-
-// Initial demo dataset based on TSD specs
-const mockEquipments: Equipment[] = [
-  {
-    equipment_id: 1,
-    equipment_code: "EQ-001",
-    equipment_name: "Life Jacket Pelampung Sea-Doo Adult (L)",
-    equipment_type: "VEST",
-    price: 35000,
-    uom: "PCS",
-    status: "ACTIVE",
-    created_at: "2026-08-18T10:00:00Z",
-  },
-  {
-    equipment_id: 2,
-    equipment_code: "EQ-002",
-    equipment_name: "Kacamata Air / Goggles Polarized",
-    equipment_type: "GOGGLES",
-    price: 25000,
-    uom: "PCS",
-    status: "ACTIVE",
-    created_at: "2026-08-18T10:05:00Z",
-  },
-  {
-    equipment_id: 3,
-    equipment_code: "EQ-003",
-    equipment_name: "Action Cam Mount & Case Waterproof",
-    equipment_type: "ACC",
-    price: 50000,
-    uom: "SET",
-    status: "ACTIVE",
-    created_at: "2026-08-18T10:10:00Z",
-  },
-  {
-    equipment_id: 4,
-    equipment_code: "EQ-004",
-    equipment_name: "Wetsuit Neoprene Full Body",
-    equipment_type: "SUIT",
-    price: 75000,
-    uom: "PCS",
-    status: "INACTIVE",
-    created_at: "2026-08-18T10:15:00Z",
-  },
-]
+import { cn, formatRupiah } from "@/lib/utils"
 
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
@@ -98,31 +50,55 @@ const statusFilterOptions = [
   { value: "INACTIVE", label: "Nonaktif" },
 ] as const
 
-type SortKey = "equipment_code" | "equipment_name" | "price" | "status"
+type SortKey = "equipment_code" | "equipment_name" | "rental_price" | "status"
 type SortDirection = "asc" | "desc"
 
 export default function EquipmentPage() {
   const [equipments, setEquipments] = useState<Equipment[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [searchInput, setSearchInput] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
   const [sortKey, setSortKey] = useState<SortKey>("equipment_code")
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
 
+  function loadData() {
+    setIsLoading(true)
+    setError(null)
+
+    getEquipments()
+      .then((data) => {
+        setEquipments(data)
+        toast.success("Data equipment berhasil dimuat.")
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data equipment."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
   useEffect(() => {
-    // Simulated load from mock dataset until backend REST API is available
-    const timer = setTimeout(() => {
-      setEquipments(mockEquipments)
-      setIsLoading(false)
-    }, 200)
-    return () => clearTimeout(timer)
+    getEquipments()
+      .then(setEquipments)
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data equipment."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
   }, [])
 
   const stats = useMemo(() => {
     const total = equipments.length
     const active = equipments.filter((e) => e.status === "ACTIVE").length
-    const inactive = equipments.filter((e) => e.status === "INACTIVE").length
+    const inactive = equipments.filter((e) => e.status === "INACTIVE" || e.status === "MAINTENANCE").length
     return { total, active, inactive }
   }, [equipments])
 
@@ -130,19 +106,20 @@ export default function EquipmentPage() {
     const keyword = searchTerm.trim().toLowerCase()
 
     const filtered = equipments.filter((item) => {
+      const typeName = item.equipment_type?.type_name ?? ""
       const matchesKeyword =
         keyword.length === 0 ||
         item.equipment_name.toLowerCase().includes(keyword) ||
         item.equipment_code.toLowerCase().includes(keyword) ||
-        (item.equipment_type?.toLowerCase().includes(keyword) ?? false)
+        typeName.toLowerCase().includes(keyword)
       const matchesStatus = statusFilter === "ALL" || item.status === statusFilter
       return matchesKeyword && matchesStatus
     })
 
     return [...filtered].sort((a, b) => {
       let result = 0
-      if (sortKey === "price") {
-        result = a.price - b.price
+      if (sortKey === "rental_price") {
+        result = a.rental_price - b.rental_price
       } else {
         result = String(a[sortKey] ?? "").localeCompare(String(b[sortKey] ?? ""))
       }
@@ -175,29 +152,38 @@ export default function EquipmentPage() {
 
   return (
     <div className="space-y-6">
-      {/* REST API Status Alert */}
-      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
-        <Info className="size-5 text-sky-600 dark:text-sky-400" />
-        <div>
-          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
-            Status Integrasi API: Mock Data Mode
-          </AlertTitle>
-          <AlertDescription className="text-sky-800 dark:text-sky-300">
-            REST API untuk Master Equipment (<code className="font-mono text-xs">/api/backoffice/equipment</code>) belum dibuat di server backend Golang. Halaman ini menggunakan skema dan spesifikasi teknis TSD v0.1 (Section 3.1).
-          </AlertDescription>
-        </div>
-      </Alert>
-
       {/* Hero Header */}
       <div className={sectionHeroClass}>
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-          <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Equipment & Aksesoris</h1>
-          <p className="text-muted-foreground">
-            Kelola perlengkapan sewa pendukung seperti life jacket, kacamata goggle, dan aksesoris keselamatan.
-          </p>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Equipment & Aksesoris</h1>
+            <p className="text-muted-foreground">
+              Kelola perlengkapan sewa pendukung seperti life jacket, kacamata goggle, dan aksesoris keselamatan.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
         </div>
       </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Data Equipment</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -205,7 +191,9 @@ export default function EquipmentPage() {
           <CardContent className="flex items-center justify-between p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">Total Equipment</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">{stats.total}</h3>
+              <h3 className="mt-1 text-2xl font-bold text-foreground">
+                {isLoading ? "..." : stats.total}
+              </h3>
               <p className="mt-1 text-[11px] text-muted-foreground">Item terdaftar</p>
             </div>
             <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
@@ -218,7 +206,9 @@ export default function EquipmentPage() {
           <CardContent className="flex items-center justify-between p-5">
             <div>
               <p className="text-xs font-medium text-muted-foreground">Status Aktif</p>
-              <h3 className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{stats.active}</h3>
+              <h3 className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                {isLoading ? "..." : stats.active}
+              </h3>
               <p className="mt-1 text-[11px] text-muted-foreground">Siap disewakan / add-on</p>
             </div>
             <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
@@ -230,8 +220,10 @@ export default function EquipmentPage() {
         <Card className={metricCardClass}>
           <CardContent className="flex items-center justify-between p-5">
             <div>
-              <p className="text-xs font-medium text-muted-foreground">Nonaktif / Rusak</p>
-              <h3 className="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">{stats.inactive}</h3>
+              <p className="text-xs font-medium text-muted-foreground">Nonaktif / Perawatan</p>
+              <h3 className="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">
+                {isLoading ? "..." : stats.inactive}
+              </h3>
               <p className="mt-1 text-[11px] text-muted-foreground">Tidak disewakan</p>
             </div>
             <div className="flex size-11 items-center justify-center rounded-xl bg-rose-500/10 text-rose-500">
@@ -278,7 +270,9 @@ export default function EquipmentPage() {
             <div className="w-full md:w-52 shrink-0">
               <Select
                 value={statusFilter}
-                onValueChange={(val) => setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])}
+                onValueChange={(val) => {
+                  if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih status" />
@@ -307,8 +301,8 @@ export default function EquipmentPage() {
                     Nama Equipment {renderSortIcon("equipment_name")}
                   </TableHead>
                   <TableHead>Tipe</TableHead>
-                  <TableHead className="cursor-pointer text-right" onClick={() => handleSort("price")}>
-                    Harga Sewa / Beli {renderSortIcon("price")}
+                  <TableHead className="cursor-pointer text-right" onClick={() => handleSort("rental_price")}>
+                    Harga Sewa / Add-on {renderSortIcon("rental_price")}
                   </TableHead>
                   <TableHead>Satuan (UOM)</TableHead>
                   <TableHead className="cursor-pointer text-center" onClick={() => handleSort("status")}>
@@ -331,7 +325,7 @@ export default function EquipmentPage() {
                   </TableRow>
                 ) : (
                   visibleEquipments.map((item, index) => (
-                    <TableRow key={item.equipment_id} className="hover:bg-muted/40">
+                    <TableRow key={item.equipment_id}>
                       <TableCell className="text-center text-xs text-muted-foreground">{index + 1}</TableCell>
                       <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
                         {item.equipment_code}
@@ -344,14 +338,14 @@ export default function EquipmentPage() {
                       </TableCell>
                       <TableCell>
                         <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                          {item.equipment_type ?? "-"}
+                          {item.equipment_type?.type_name ?? item.equipment_type?.type_code ?? "-"}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-medium text-foreground">
-                        {formatRupiah(item.price)}
+                        {formatRupiah(item.rental_price)}
                       </TableCell>
                       <TableCell className="text-xs uppercase text-muted-foreground">
-                        {item.uom}
+                        {item.uom?.uom_name ?? item.uom?.uom_code ?? "PCS"}
                       </TableCell>
                       <TableCell className="text-center">
                         <StatusBadge status={item.status} />

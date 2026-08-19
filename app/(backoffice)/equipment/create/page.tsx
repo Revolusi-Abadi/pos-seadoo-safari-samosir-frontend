@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Check, Info, WarningCircle } from "@phosphor-icons/react"
+import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -19,25 +19,17 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import { getOutlets, type Outlet } from "@/lib/api-client"
+import {
+  ApiError,
+  createEquipment,
+  getEquipmentTypes,
+  getUOMs,
+  type EquipmentType,
+  type UOM,
+} from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
-const equipmentTypeOptions = [
-  { value: "VEST", label: "Life Jacket / Rompi Pelampung" },
-  { value: "GOGGLES", label: "Kacamata / Goggles Air" },
-  { value: "SUIT", label: "Wetsuit / Pakaian Selam" },
-  { value: "HELMET", label: "Helm Pengaman" },
-  { value: "ACC", label: "Aksesoris & Action Cam Mount" },
-  { value: "OTHER", label: "Lainnya" },
-] as const
-
-const uomOptions = [
-  { value: "PCS", label: "PCS (Satuan Buah)" },
-  { value: "SET", label: "SET (Perangkat Komplit)" },
-  { value: "PAIR", label: "PAIR (Pasang)" },
-] as const
-
-const statusOptions = [
+const defaultStatusOptions = [
   { value: "ACTIVE", label: "ACTIVE - Siap Disewakan" },
   { value: "INACTIVE", label: "INACTIVE - Tidak Aktif" },
 ] as const
@@ -46,26 +38,38 @@ export default function CreateEquipmentPage() {
   const router = useRouter()
   const [equipmentCode, setEquipmentCode] = useState("")
   const [equipmentName, setEquipmentName] = useState("")
-  const [equipmentType, setEquipmentType] = useState<string>("VEST")
+  const [equipmentTypeId, setEquipmentTypeId] = useState<string>("")
   const [price, setPrice] = useState<string>("0")
-  const [uom, setUom] = useState<string>("PCS")
-  const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE")
-  const [outletId, setOutletId] = useState<string>("")
-  const [outlets, setOutlets] = useState<Outlet[]>([])
+  const [uomId, setUomId] = useState<string>("")
+  const [status, setStatus] = useState<string>("ACTIVE")
 
+  const [equipmentTypes, setEquipmentTypes] = useState<EquipmentType[]>([])
+  const [uoms, setUoms] = useState<UOM[]>([])
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    getOutlets()
-      .then(setOutlets)
-      .catch(() => {
-        // Fallback for outlets
+    getEquipmentTypes()
+      .then((data) => {
+        setEquipmentTypes(data)
+        if (data.length > 0) {
+          setEquipmentTypeId(String(data[0].equipment_type_id))
+        }
       })
+      .catch(() => {})
+
+    getUOMs()
+      .then((data) => {
+        setUoms(data)
+        if (data.length > 0) {
+          setUomId(String(data[0].uom_id))
+        }
+      })
+      .catch(() => {})
   }, [])
 
-  const isDirty = Boolean(equipmentCode || equipmentName || price !== "0" || outletId)
+  const isDirty = Boolean(equipmentCode || equipmentName || price !== "0")
 
   function handleCancel() {
     if (isDirty) {
@@ -94,30 +98,39 @@ export default function CreateEquipmentPage() {
       return
     }
 
+    const selectedUomId = Number(uomId)
+    if (!selectedUomId || isNaN(selectedUomId)) {
+      const msg = "Satuan (UOM) wajib dipilih."
+      setError(msg)
+      toast.error(msg)
+      return
+    }
+
     setIsSubmitting(true)
 
-    // Simulate API submission
-    setTimeout(() => {
-      setIsSubmitting(false)
-      toast.success("Equipment baru berhasil disimpan (Simulasi Mode)!")
+    try {
+      await createEquipment({
+        equipment_code: equipmentCode.trim() || undefined,
+        equipment_name: equipmentName.trim(),
+        equipment_type_id: equipmentTypeId ? Number(equipmentTypeId) : undefined,
+        rental_price: numPrice,
+        uom_id: selectedUomId,
+        status: status,
+      })
+
+      toast.success("Equipment baru berhasil disimpan ke database!")
       router.push("/equipment")
-    }, 600)
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal menyimpan data equipment."
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
     <div className="space-y-5">
-      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
-        <Info className="size-5 text-sky-600 dark:text-sky-400" />
-        <div>
-          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
-            Endpoint API Backend Sedang Disiapkan
-          </AlertTitle>
-          <AlertDescription className="text-sky-800 dark:text-sky-300">
-            Form ini telah disesuaikan dengan skema PostgreSQL <code className="font-mono text-xs">app.mst_equipment</code> sesuai Dokumen Teknis TSD v0.1 (Section 3.1).
-          </AlertDescription>
-        </div>
-      </Alert>
-
       <div className={sectionHeroClass}>
         <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Tambah Equipment</h1>
@@ -180,17 +193,17 @@ export default function CreateEquipmentPage() {
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="equipment_type">
+                <FieldLabel htmlFor="equipment_type_id">
                   Tipe / Kategori Equipment <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
                 </FieldLabel>
-                <Select value={equipmentType} onValueChange={(val) => setEquipmentType(val ?? "VEST")}>
-                  <SelectTrigger id="equipment_type">
+                <Select value={equipmentTypeId} onValueChange={(val) => setEquipmentTypeId(val ?? "")}>
+                  <SelectTrigger id="equipment_type_id">
                     <SelectValue placeholder="Pilih tipe equipment" />
                   </SelectTrigger>
                   <SelectContent>
-                    {equipmentTypeOptions.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
+                    {equipmentTypes.map((opt) => (
+                      <SelectItem key={opt.equipment_type_id} value={String(opt.equipment_type_id)}>
+                        {opt.type_name} ({opt.type_code})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -215,17 +228,17 @@ export default function CreateEquipmentPage() {
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="uom">
+                <FieldLabel htmlFor="uom_id">
                   Satuan (UOM) <span className="text-rose-500">*</span>
                 </FieldLabel>
-                <Select value={uom} onValueChange={(val) => setUom(val ?? "PCS")}>
-                  <SelectTrigger id="uom">
-                    <SelectValue placeholder="Pilih satuan" />
+                <Select value={uomId} onValueChange={(val) => setUomId(val ?? "")}>
+                  <SelectTrigger id="uom_id">
+                    <SelectValue placeholder="Pilih satuan UOM" />
                   </SelectTrigger>
                   <SelectContent>
-                    {uomOptions.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
+                    {uoms.map((opt) => (
+                      <SelectItem key={opt.uom_id} value={String(opt.uom_id)}>
+                        {opt.uom_name} ({opt.uom_code})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -236,33 +249,14 @@ export default function CreateEquipmentPage() {
                 <FieldLabel htmlFor="status">
                   Status Ketersediaan <span className="text-rose-500">*</span>
                 </FieldLabel>
-                <Select value={status} onValueChange={(val) => setStatus((val as "ACTIVE" | "INACTIVE") ?? "ACTIVE")}>
+                <Select value={status} onValueChange={(val) => setStatus(val ?? "ACTIVE")}>
                   <SelectTrigger id="status">
                     <SelectValue placeholder="Pilih status" />
                   </SelectTrigger>
                   <SelectContent>
-                    {statusOptions.map((opt) => (
+                    {defaultStatusOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              <Field className="md:col-span-2">
-                <FieldLabel htmlFor="outlet_id">
-                  Penempatan Outlet <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
-                </FieldLabel>
-                <Select value={outletId} onValueChange={(val) => setOutletId(val ?? "")}>
-                  <SelectTrigger id="outlet_id">
-                    <SelectValue placeholder="Pilih outlet penempatan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Outlet / Sentral</SelectItem>
-                    {outlets.map((o) => (
-                      <SelectItem key={o.outlet_id} value={String(o.outlet_id)}>
-                        {o.outlet_name} ({o.outlet_code})
                       </SelectItem>
                     ))}
                   </SelectContent>

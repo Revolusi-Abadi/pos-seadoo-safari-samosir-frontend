@@ -1,161 +1,495 @@
-import { Fragment } from "react"
-import { Info } from "@phosphor-icons/react"
+"use client"
+
+import {
+  ArrowClockwise,
+  CalendarCheck,
+  CheckCircle,
+  Plus,
+  Waves,
+  WarningCircle,
+} from "@phosphor-icons/react"
+import { Fragment, type FormEvent, useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { PermissionGate } from "@/components/permission-gate"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { getReservationResponse } from "@/lib/mock-api"
+import { PermissionGate } from "@/components/permission-gate"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
+import {
+  ApiError,
+  createBooking,
+  getCustomers,
+  getJetskis,
+  getScheduler,
+  type Customer,
+  type Jetski,
+  type SchedulerResponse,
+} from "@/lib/api-client"
 import {
   getStatusBadgeClass,
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn } from "@/lib/utils"
+import { cn, formatRupiah } from "@/lib/utils"
 
-const scheduleHours = [8, 9, 10, 11, 12, 13, 14, 15]
+const scheduleHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+
+const durationOptions = [
+  { value: 15, label: "15 Menit (Quick Experience)", price: 450000 },
+  { value: 30, label: "30 Menit (Standard Ride)", price: 750000 },
+  { value: 60, label: "1 Jam (Safari Tour Samosir)", price: 1300000 },
+  { value: 120, label: "2 Jam (Full Island Cruise)", price: 2400000 },
+]
 
 export default function ReservasiPage() {
-  const response = getReservationResponse()
-  const { data } = response
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    return new Date().toISOString().split("T")[0]
+  })
+  const [schedulerData, setSchedulerData] = useState<SchedulerResponse | null>(null)
+  const [jetskis, setJetskis] = useState<Jetski[]>([])
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<string>("")
+
+  // Form State
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("")
+  const [selectedJetskiId, setSelectedJetskiId] = useState<string>("")
+  const [startTime, setStartTime] = useState<string>("09:00")
+  const [durationMinutes, setDurationMinutes] = useState<number>(30)
+  const [downPayment, setDownPayment] = useState<string>("0")
+  const [notes, setNotes] = useState<string>("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  function loadScheduler(date: string) {
+    setIsLoading(true)
+    setError(null)
+
+    getScheduler(date)
+      .then((data) => {
+        setSchedulerData(data)
+        setLastUpdated(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })
+        )
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat jadwal scheduler."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    loadScheduler(selectedDate)
+
+    getJetskis()
+      .then((data) => {
+        setJetskis(data)
+        if (data.length > 0) {
+          const available = data.find((j) => j.status === "AVAILABLE") ?? data[0]
+          setSelectedJetskiId(String(available.jetski_id))
+        }
+      })
+      .catch(() => {})
+
+    getCustomers()
+      .then((data) => {
+        setCustomers(data)
+        if (data.length > 0) {
+          setSelectedCustomerId(String(data[0].customer_id))
+        }
+      })
+      .catch(() => {})
+  }, [selectedDate])
+
+  const selectedDurationObj = useMemo(() => {
+    return durationOptions.find((d) => d.value === durationMinutes) ?? durationOptions[1]
+  }, [durationMinutes])
+
+  const priceEstimate = selectedDurationObj.price
+
+  // Calculate start and end ISO strings
+  const calculatedTimes = useMemo(() => {
+    try {
+      const [hours, minutes] = startTime.split(":").map(Number)
+      const start = new Date(`${selectedDate}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`)
+      const end = new Date(start.getTime() + durationMinutes * 60 * 1000)
+      return {
+        startIso: start.toISOString(),
+        endIso: end.toISOString(),
+        endTimeStr: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`,
+      }
+    } catch {
+      return { startIso: "", endIso: "", endTimeStr: "-" }
+    }
+  }, [selectedDate, startTime, durationMinutes])
+
+  async function handleCreateBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!selectedCustomerId) {
+      toast.error("Pilih customer terlebih dahulu.")
+      return
+    }
+    if (!selectedJetskiId) {
+      toast.error("Pilih unit jetski terlebih dahulu.")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await createBooking({
+        customer_id: Number(selectedCustomerId),
+        booking_date: selectedDate,
+        start_time: calculatedTimes.startIso,
+        end_time: calculatedTimes.endIso,
+        duration_minutes: durationMinutes,
+        status: "CONFIRMED",
+        notes: notes || undefined,
+        details: [
+          {
+            jetski_id: Number(selectedJetskiId),
+            unit_price: priceEstimate,
+            price: priceEstimate,
+            duration_minutes: durationMinutes,
+          },
+        ],
+      })
+
+      toast.success("Reservasi baru berhasil dibuat dan slot terkunci!")
+      setNotes("")
+      loadScheduler(selectedDate)
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal menyimpan reservasi."
+      toast.error(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Generate weekday strip around selectedDate
+  const weekDays = useMemo(() => {
+    const curr = new Date(selectedDate)
+    const dayNames = ["MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB"]
+    const list = []
+    for (let i = -3; i <= 3; i++) {
+      const d = new Date(curr)
+      d.setDate(curr.getDate() + i)
+      const dateStr = d.toISOString().split("T")[0]
+      list.push({
+        dateStr,
+        dayName: dayNames[d.getDay()],
+        dateNumber: d.getDate(),
+        isActive: dateStr === selectedDate,
+      })
+    }
+    return list
+  }, [selectedDate])
 
   return (
     <div className="space-y-5">
-      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
-        <Info className="size-5 text-sky-600 dark:text-sky-400" />
-        <div>
-          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
-            Status Integrasi API: Mock Data Mode
-          </AlertTitle>
-          <AlertDescription className="text-sky-800 dark:text-sky-300">
-            REST API untuk Booking & Time Table Jadwal Jetski (<code className="font-mono text-xs">/api/backoffice/bookings</code>) belum dibuat di server backend. Halaman ini menggunakan skema transaksi TSD v0.1 (Section 4.1 & 4.2).
-          </AlertDescription>
-        </div>
-      </Alert>
-
+      {/* Hero Header */}
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">TRANSAKSI</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Reservasi & Jadwal Jetski</h1>
-        <p className="text-muted-foreground">Kelola jadwal sewa armada dan pemesanan slot waktu pelanggan.</p>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">TRANSAKSI POS</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Reservasi & Jadwal Jetski</h1>
+            <p className="text-muted-foreground">Kelola jadwal sewa armada dan pemesanan slot waktu pelanggan.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadScheduler(selectedDate)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Jadwal
+            </Button>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_1.85fr]">
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Scheduler</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="grid gap-4 xl:grid-cols-[1.1fr_1.9fr]">
+        {/* Form Create Booking */}
         <PermissionGate permission="BOOKING_MANAGE">
           <Card className={cn(sectionCardClass, "border-orange-500/60")}>
             <CardHeader>
-              <CardTitle>Buat Reservasi Baru</CardTitle>
-              <p className="text-sm text-muted-foreground">Isi detail pelanggan dan perjalanan</p>
+              <CardTitle className="flex items-center gap-2">
+                <CalendarCheck className="size-5 text-orange-500" />
+                <span>Buat Reservasi Baru</span>
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">Input pemesanan sewa jetski untuk mengunci slot armada.</p>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <Input placeholder="Nama Pelanggan" />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Input defaultValue={data.formDefaults.phone} />
-                <Input defaultValue="2" />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Input defaultValue={data.formDefaults.date} />
-                <Input defaultValue="08:00" />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Input defaultValue={data.formDefaults.duration} />
-                <Input defaultValue={data.formDefaults.packageName} />
-              </div>
-              <Input defaultValue="SD-01 — Seadoo GTX 130 (Tersedia)" />
-              <Input defaultValue={String(data.formDefaults.downPayment)} />
-              <p className="text-sm text-emerald-600 dark:text-emerald-400">• Unit tersedia untuk jadwal ini</p>
-              <Button className="w-full bg-orange-500 text-white hover:bg-orange-600">
-                Simpan Reservasi
-              </Button>
+
+            <CardContent>
+              <form onSubmit={handleCreateBooking} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground">Pilih Customer *</label>
+                  <Select value={selectedCustomerId} onValueChange={(val) => setSelectedCustomerId(val ?? "")}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="Pilih Pelanggan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customers.map((c) => (
+                        <SelectItem key={c.customer_id} value={String(c.customer_id)}>
+                          {c.customer_name} ({c.customer_code} - {c.phone_number ?? "No HP -"})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Tanggal Sewa *</label>
+                    <Input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Jam Mulai *</label>
+                    <Input
+                      type="time"
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Paket / Durasi *</label>
+                    <Select
+                      value={String(durationMinutes)}
+                      onValueChange={(val) => setDurationMinutes(Number(val))}
+                    >
+                      <SelectTrigger className="mt-1">
+                        <SelectValue placeholder="Pilih Durasi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {durationOptions.map((opt) => (
+                          <SelectItem key={opt.value} value={String(opt.value)}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Estimasi Selesai</label>
+                    <div className="mt-1 flex h-9 items-center rounded-md border border-input bg-muted px-3 text-sm font-semibold text-foreground">
+                      {calculatedTimes.endTimeStr} WIB
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground">Pilih Unit Jetski *</label>
+                  <Select value={selectedJetskiId} onValueChange={(val) => setSelectedJetskiId(val ?? "")}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder="Pilih Armada Jetski" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {jetskis.map((j) => (
+                        <SelectItem key={j.jetski_id} value={String(j.jetski_id)}>
+                          {j.jetski_code} — {j.jetski_name} ({j.status})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="rounded-xl border border-orange-500/20 bg-orange-500/5 p-3.5 space-y-1">
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Estimasi Biaya Sewa:</span>
+                    <span className="font-bold text-foreground">{formatRupiah(priceEstimate)}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-emerald-600 dark:text-emerald-400">
+                    <span>• Status Booking Langsung:</span>
+                    <span className="font-semibold">CONFIRMED</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground">Catatan / Keterangan</label>
+                  <Input
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="misal: Permintaan instruktur pendamping"
+                    className="mt-1"
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full bg-orange-500 text-white hover:bg-orange-600 gap-2"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Spinner className="size-4" /> Menyimpan Booking...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="size-4" weight="bold" /> Simpan & Kunci Jadwal
+                    </>
+                  )}
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </PermissionGate>
 
+        {/* Timetable Scheduler Grid */}
         <Card className={cn(sectionCardClass, "border-blue-500/50")}>
           <CardHeader className="flex flex-row items-start justify-between gap-4">
             <div>
-              <CardTitle>Jadwal Hari Ini</CardTitle>
-              <p className="text-sm text-muted-foreground">Rabu, 16 Oktober 2024 · 8 unit terdaftar</p>
+              <CardTitle>Jadwal Timetable Armada</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Tanggal {selectedDate} · {schedulerData?.total_jetskis ?? jetskis.length} unit terdaftar
+              </p>
             </div>
-            <Badge
-              className={cn(
-                "border-none",
-                getStatusBadgeClass(
-                  data.activeSystem.active ? "Sistem aktif" : "Sistem nonaktif"
-                )
-              )}
-            >
-              {data.activeSystem.active ? "Sistem aktif" : "Sistem nonaktif"} · diperbarui {data.activeSystem.updatedAt}
+            <Badge className="bg-muted text-foreground">
+              {lastUpdated ? `Diperbarui ${lastUpdated}` : "Sinkronisasi Live"}
             </Badge>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-7 gap-2">
-              {data.weekDays.map((day) => (
-                <div
-                  key={`${day.dayName}-${day.date}`}
+
+          <CardContent className="space-y-4">
+            {/* Weekday Switcher Strip */}
+            <div className="grid grid-cols-7 gap-1.5">
+              {weekDays.map((day) => (
+                <button
+                  type="button"
+                  key={day.dateStr}
+                  onClick={() => setSelectedDate(day.dateStr)}
                   className={cn(
-                    "rounded-lg border px-3 py-2 text-center",
-                    day.active
-                      ? "border-orange-400 bg-orange-50 text-orange-700 dark:border-orange-700 dark:bg-orange-950/40 dark:text-orange-300"
-                      : "border-border bg-secondary"
+                    "rounded-xl border p-2 text-center transition-all",
+                    day.isActive
+                      ? "border-orange-500 bg-orange-50 text-orange-700 font-bold dark:border-orange-700 dark:bg-orange-950/40 dark:text-orange-300 ring-2 ring-orange-500/20"
+                      : "border-border bg-card hover:bg-muted/40 text-foreground"
                   )}
                 >
-                  <p className="text-xs font-semibold text-muted-foreground">{day.dayName}</p>
-                  <p className="text-lg font-semibold">{day.date}</p>
-                </div>
+                  <p className="text-[10px] font-semibold text-muted-foreground">{day.dayName}</p>
+                  <p className="text-base font-bold">{day.dateNumber}</p>
+                </button>
               ))}
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <div className="grid min-w-220 grid-cols-[160px_repeat(8,minmax(80px,1fr))]">
-                <div className="border-r border-b border-border p-2 text-xs font-semibold text-muted-foreground">UNIT JETSKI</div>
+            {/* Time Table Grid */}
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="grid min-w-220 grid-cols-[160px_repeat(10,minmax(75px,1fr))]">
+                <div className="border-r border-b border-border bg-muted/60 p-2.5 text-xs font-bold text-muted-foreground">
+                  ARMADA JETSKI
+                </div>
                 {scheduleHours.map((hour) => (
-                  <div key={hour} className="border-r border-b border-border p-2 text-center text-xs font-semibold text-muted-foreground">
+                  <div
+                    key={hour}
+                    className="border-r border-b border-border bg-muted/60 p-2 text-center text-xs font-bold text-muted-foreground"
+                  >
                     {String(hour).padStart(2, "0")}:00
                   </div>
                 ))}
 
-                {data.units.map((unit) => (
-                  <Fragment key={unit.id}>
-                    <div key={`${unit.id}-meta`} className="border-r border-border p-2">
-                      <p className="text-sm font-semibold text-foreground">{unit.id}</p>
-                      <p className="text-xs text-muted-foreground">{unit.model}</p>
-                    </div>
-                    {scheduleHours.map((hour) => {
-                      const booking = data.schedule.find(
-                        (item) =>
-                          item.unitId === unit.id &&
-                          hour >= item.startHour &&
-                          hour < item.startHour + item.durationHours
-                      )
-
-                      return (
-                        <div
-                          key={`${unit.id}-${hour}`}
-                          className="flex min-h-16 items-center border-t border-r border-border px-1 py-1"
-                        >
-                          {booking && hour === booking.startHour ? (
-                            <div
-                              className={cn(
-                                "w-full rounded-lg p-2 text-xs font-semibold",
-                                booking.level === "strong" && "bg-orange-500 text-white",
-                                booking.level === "soft" && "bg-orange-200 text-orange-900",
-                                booking.level === "muted" && "bg-secondary text-secondary-foreground"
-                              )}
-                              style={{
-                                width: `calc(${booking.durationHours * 100}% + ${(booking.durationHours - 1) * 1}px)`,
-                              }}
-                            >
-                              <p>{booking.customer}</p>
-                              <p className="text-[10px] opacity-80">{booking.durationHours} jam</p>
-                            </div>
-                          ) : null}
+                {isLoading && !schedulerData ? (
+                  <div className="col-span-11 p-8 text-center text-sm text-muted-foreground">
+                    Memuat jadwal armada...
+                  </div>
+                ) : (schedulerData?.jetski_rows ?? []).length === 0 ? (
+                  <div className="col-span-11 p-8 text-center text-sm text-muted-foreground">
+                    Belum ada unit jetski yang terdaftar di database.
+                  </div>
+                ) : (
+                  (schedulerData?.jetski_rows ?? []).map((row) => (
+                    <Fragment key={row.jetski_id}>
+                      <div className="border-r border-t border-border p-2.5 bg-card">
+                        <div className="flex items-center gap-1.5">
+                          <Waves className="size-4 text-orange-500 shrink-0" />
+                          <p className="font-semibold text-xs text-foreground truncate">{row.jetski_code}</p>
                         </div>
-                      )
-                    })}
-                  </Fragment>
-                ))}
+                        <p className="text-[10px] text-muted-foreground truncate">{row.jetski_name}</p>
+                        <span className={cn(
+                          "mt-1 inline-block text-[9px] font-semibold px-1.5 py-0.5 rounded",
+                          getStatusBadgeClass(row.status)
+                        )}>
+                          {row.status}
+                        </span>
+                      </div>
+
+                      {scheduleHours.map((hour) => {
+                        const slot = row.slots.find((s) => {
+                          try {
+                            const sDate = new Date(s.start_time)
+                            const eDate = new Date(s.end_time)
+                            const sHour = sDate.getHours()
+                            const eHour = eDate.getHours()
+                            return hour >= sHour && (hour < eHour || (hour === eHour && eDate.getMinutes() > 0))
+                          } catch {
+                            return false
+                          }
+                        })
+
+                        const isStartHour = slot && new Date(slot.start_time).getHours() === hour
+
+                        return (
+                          <div
+                            key={`${row.jetski_id}-${hour}`}
+                            className="flex min-h-16 items-center border-t border-r border-border px-1 py-1 relative"
+                          >
+                            {slot && isStartHour ? (
+                              <div
+                                className={cn(
+                                  "w-full rounded-lg p-2 text-xs font-semibold z-10 shadow-xs",
+                                  slot.status === "COMPLETED"
+                                    ? "bg-emerald-500 text-white"
+                                    : slot.status === "CHECKED_IN"
+                                    ? "bg-blue-600 text-white"
+                                    : "bg-orange-500 text-white"
+                                )}
+                              >
+                                <p className="truncate text-[11px] leading-tight">{slot.customer_name || "Pelanggan"}</p>
+                                <p className="text-[9px] opacity-90 mt-0.5">{slot.duration_minutes} Menit</p>
+                              </div>
+                            ) : null}
+                          </div>
+                        )
+                      })}
+                    </Fragment>
+                  ))
+                )}
               </div>
             </div>
           </CardContent>

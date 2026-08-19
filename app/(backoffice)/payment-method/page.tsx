@@ -356,7 +356,7 @@ export default function PaymentMethodPage() {
                   </TableRow>
                 ) : (
                   visibleMethods.map((item) => (
-                    <TableRow key={item.payment_method_id} className="transition-colors hover:bg-muted/30">
+                    <TableRow key={item.payment_method_id}>
                       <TableCell className="font-mono font-semibold text-orange-600 dark:text-orange-400">
                         {item.payment_method_code}
                       </TableCell>
