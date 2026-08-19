@@ -4,9 +4,14 @@ import {
   ArrowClockwise,
   CaretDown,
   CaretUp,
+  CreditCard,
+  Key,
   MagnifyingGlass,
   Plus,
+  ShieldCheck,
   UserGear,
+  Users,
+  Waves,
   WarningCircle,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
@@ -18,6 +23,7 @@ import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import {
   Select,
   SelectContent,
@@ -79,6 +85,16 @@ export default function UsersPage() {
       .finally(() => setIsLoading(false))
   }, [])
 
+  const counts = useMemo(() => {
+    return {
+      total: users.length,
+      admin: users.filter((u) => u.role_id === 1).length,
+      spv: users.filter((u) => u.role_id === 2).length,
+      kasir: users.filter((u) => u.role_id === 3).length,
+      opr: users.filter((u) => u.role_id === 4).length,
+    }
+  }, [users])
+
   const visibleUsers = useMemo(() => {
     const keyword = searchTerm.trim().toLowerCase()
 
@@ -118,7 +134,7 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Hero Header */}
       <div className={sectionHeroClass}>
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
@@ -150,8 +166,52 @@ export default function UsersPage() {
         </Alert>
       ) : null}
 
+      {/* Role Summary Metric Cards */}
+      <MetricCardGrid cols={5}>
+        <MetricCard
+          title="Total Pengguna"
+          value={counts.total}
+          description="Semua akun terdaftar"
+          tone="neutral"
+          icon={<Users className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Administrator"
+          value={counts.admin}
+          description="Akses penuh sistem"
+          tone="orange"
+          icon={<ShieldCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Supervisor"
+          value={counts.spv}
+          description="Otorisasi & pengawas"
+          tone="sky"
+          icon={<Key className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Kasir / Front Desk"
+          value={counts.kasir}
+          description="POS & transaksi kasir"
+          tone="emerald"
+          icon={<CreditCard className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Operator Lapangan"
+          value={counts.opr}
+          description="Check-in/out armada"
+          tone="amber"
+          icon={<Waves className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
+
       <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
           <div className="flex items-center gap-2">
             <UserGear className="size-5 text-orange-500" />
             <CardTitle>Daftar Pengguna</CardTitle>
@@ -162,7 +222,7 @@ export default function UsersPage() {
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 pt-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
               <Input
@@ -197,7 +257,7 @@ export default function UsersPage() {
           </div>
 
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">Memuat pengguna...</p>
+            <p className="text-sm text-muted-foreground py-4">Memuat pengguna...</p>
           ) : (
             <Table>
               <TableHeader>
@@ -224,15 +284,15 @@ export default function UsersPage() {
               <TableBody>
                 {visibleUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
                       Tidak ada pengguna yang cocok.
                     </TableCell>
                   </TableRow>
                 ) : (
                   visibleUsers.map((user) => (
                     <TableRow key={user.user_id}>
-                      <TableCell className="font-semibold text-orange-600">{user.user_code}</TableCell>
-                      <TableCell>{user.user_name}</TableCell>
+                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">{user.user_code}</TableCell>
+                      <TableCell className="font-medium text-foreground">{user.user_name}</TableCell>
                       <TableCell>{user.username}</TableCell>
                       <TableCell>{getRoleLabel(user.role_id)}</TableCell>
                       <TableCell><StatusBadge active={user.is_active} /></TableCell>

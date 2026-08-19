@@ -23,6 +23,7 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
 import { useSessionUser } from "@/hooks/use-session-user"
 import {
@@ -140,87 +141,40 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Row 1: Key Financial & Booking KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Pendapatan Hari Ini */}
-        <Card className={cn(metricCardClass, "border-l-4 border-l-emerald-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pendapatan Hari Ini
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <CurrencyCircleDollar className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground sm:text-3xl">
-              {isLoading && !data ? "..." : formatRupiah(data?.revenue_today ?? 0)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Bulan ini (MTD): {formatRupiah(data?.revenue_mtd ?? 0)}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Pendapatan Bulan Ini (MTD) */}
-        <Card className={cn(metricCardClass, "border-l-4 border-l-orange-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pendapatan Bulan Ini (MTD)
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400">
-              <TrendUp className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground sm:text-3xl">
-              {isLoading && !data ? "..." : formatRupiah(data?.revenue_mtd ?? 0)}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Tahun ini (YTD): {formatRupiah(data?.revenue_ytd ?? 0)}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Booking Hari Ini */}
-        <Card className={cn(metricCardClass, "border-l-4 border-l-blue-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Booking Hari Ini
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <CalendarCheck className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground sm:text-3xl">
-              {isLoading && !data ? "..." : `${data?.booking_today ?? 0} Booking`}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Total reservasi terjadwal hari ini
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Rental Aktif */}
-        <Card className={cn(metricCardClass, "border-l-4 border-l-amber-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Rental Aktif
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <Clock className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-foreground sm:text-3xl">
-              {isLoading && !data ? "..." : `${data?.active_rental ?? 0} Unit`}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Armada yang sedang aktif berlayar
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricCardGrid cols={4}>
+        <MetricCard
+          title="Pendapatan Hari Ini"
+          value={formatRupiah(data?.revenue_today ?? 0)}
+          description={`Bulan ini (MTD): ${formatRupiah(data?.revenue_mtd ?? 0)}`}
+          tone="emerald"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+        <MetricCard
+          title="Pendapatan Bulan Ini (MTD)"
+          value={formatRupiah(data?.revenue_mtd ?? 0)}
+          description={`Tahun ini (YTD): ${formatRupiah(data?.revenue_ytd ?? 0)}`}
+          tone="orange"
+          icon={<TrendUp className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+        <MetricCard
+          title="Booking Hari Ini"
+          value={`${data?.booking_today ?? 0} Booking`}
+          description="Total reservasi terjadwal hari ini"
+          tone="blue"
+          icon={<CalendarCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+        <MetricCard
+          title="Rental Aktif"
+          value={`${data?.active_rental ?? 0} Unit`}
+          description="Armada yang sedang aktif berlayar"
+          tone="amber"
+          icon={<Clock className="size-5" weight="duotone" />}
+          isLoading={isLoading && !data}
+        />
+      </MetricCardGrid>
 
       {/* Row 2: Status Armada Jetski & Quick Actions */}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -245,63 +199,40 @@ export default function DashboardPage() {
           </CardHeader>
 
           <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Tersedia */}
-              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 transition-all hover:bg-emerald-500/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    Tersedia
-                  </span>
-                  <CheckCircle className="size-4 text-emerald-600 dark:text-emerald-400" weight="duotone" />
-                </div>
-                <div className="mt-2 text-2xl font-bold text-foreground">
-                  {data?.available_jetski ?? 0}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">Siap disewa</p>
-              </div>
-
-              {/* Dipesan / Reserved */}
-              <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-4 transition-all hover:bg-sky-500/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">
-                    Dipesan
-                  </span>
-                  <CalendarCheck className="size-4 text-sky-600 dark:text-sky-400" weight="duotone" />
-                </div>
-                <div className="mt-2 text-2xl font-bold text-foreground">
-                  {data?.reserved_jetski ?? 0}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">Sudah dibooking</p>
-              </div>
-
-              {/* Digunakan */}
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 transition-all hover:bg-amber-500/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                    Digunakan
-                  </span>
-                  <Clock className="size-4 text-amber-600 dark:text-amber-400" weight="duotone" />
-                </div>
-                <div className="mt-2 text-2xl font-bold text-foreground">
-                  {data?.in_use_jetski ?? 0}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">Sedang berlayar</p>
-              </div>
-
-              {/* Maintenance */}
-              <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 transition-all hover:bg-rose-500/10">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-                    Maintenance
-                  </span>
-                  <Wrench className="size-4 text-rose-600 dark:text-rose-400" weight="duotone" />
-                </div>
-                <div className="mt-2 text-2xl font-bold text-foreground">
-                  {data?.maintenance_jetski ?? 0}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">Dalam perbaikan</p>
-              </div>
-            </div>
+            <MetricCardGrid cols={4}>
+              <MetricCard
+                title="Tersedia"
+                value={data?.available_jetski ?? 0}
+                description="Siap disewa"
+                tone="emerald"
+                icon={<CheckCircle className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+              <MetricCard
+                title="Dipesan"
+                value={data?.reserved_jetski ?? 0}
+                description="Sudah dibooking"
+                tone="sky"
+                icon={<CalendarCheck className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+              <MetricCard
+                title="Digunakan"
+                value={data?.in_use_jetski ?? 0}
+                description="Sedang berlayar"
+                tone="amber"
+                icon={<Clock className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+              <MetricCard
+                title="Maintenance"
+                value={data?.maintenance_jetski ?? 0}
+                description="Dalam perbaikan"
+                tone="rose"
+                icon={<Wrench className="size-5" weight="duotone" />}
+                isLoading={isLoading && !data}
+              />
+            </MetricCardGrid>
 
             {/* Total Armada Banner */}
             <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-muted/40 p-3.5">

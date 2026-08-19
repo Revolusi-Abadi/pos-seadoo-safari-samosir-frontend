@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { PermissionGate } from "@/components/permission-gate"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import {
   Select,
   SelectContent,
@@ -410,7 +411,7 @@ export default function ReservasiPage() {
             </div>
 
             {/* Time Table Grid */}
-            <div className="overflow-x-auto rounded-xl border border-border">
+            <ScrollArea className="w-full rounded-xl border border-border pb-2">
               <div className="grid min-w-220 grid-cols-[160px_repeat(10,minmax(75px,1fr))]">
                 <div className="border-r border-b border-border bg-muted/60 p-2.5 text-xs font-bold text-muted-foreground">
                   ARMADA JETSKI
@@ -491,7 +492,8 @@ export default function ReservasiPage() {
                   ))
                 )}
               </div>
-            </div>
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
           </CardContent>
         </Card>
       </div>

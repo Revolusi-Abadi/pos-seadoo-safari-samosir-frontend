@@ -23,6 +23,7 @@ import { PermissionGate } from "@/components/permission-gate"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -215,62 +216,48 @@ export default function JetskiPage() {
       ) : null}
 
       {/* 5 Status Metric Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <Card className={cn(metricCardClass, "border-l-4 border-l-emerald-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tersedia</CardTitle>
-            <CheckCircle className="size-5 text-emerald-500" weight="duotone" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{counts.AVAILABLE}</p>
-            <p className="text-xs text-muted-foreground">Siap disewakan</p>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(metricCardClass, "border-l-4 border-l-amber-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Dipesan</CardTitle>
-            <Clock className="size-5 text-amber-500" weight="duotone" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{counts.RESERVED}</p>
-            <p className="text-xs text-muted-foreground">Ada jadwal booking</p>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(metricCardClass, "border-l-4 border-l-sky-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Digunakan</CardTitle>
-            <Waves className="size-5 text-sky-500" weight="duotone" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{counts.IN_USE}</p>
-            <p className="text-xs text-muted-foreground">Sedang jalan</p>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(metricCardClass, "border-l-4 border-l-orange-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Maintenance</CardTitle>
-            <Wrench className="size-5 text-orange-500" weight="duotone" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{counts.MAINTENANCE}</p>
-            <p className="text-xs text-muted-foreground">Perawatan rutin</p>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(metricCardClass, "border-l-4 border-l-rose-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Out of Service</CardTitle>
-            <XCircle className="size-5 text-rose-500" weight="duotone" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{counts.OUT_OF_SERVICE}</p>
-            <p className="text-xs text-muted-foreground">Rusak/tidak beroperasi</p>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricCardGrid cols={5}>
+        <MetricCard
+          title="Tersedia"
+          value={counts.AVAILABLE}
+          description="Siap disewakan"
+          tone="emerald"
+          icon={<CheckCircle className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Dipesan"
+          value={counts.RESERVED}
+          description="Ada jadwal booking"
+          tone="amber"
+          icon={<Clock className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Digunakan"
+          value={counts.IN_USE}
+          description="Sedang jalan"
+          tone="sky"
+          icon={<Waves className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Maintenance"
+          value={counts.MAINTENANCE}
+          description="Perawatan rutin"
+          tone="orange"
+          icon={<Wrench className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Out of Service"
+          value={counts.OUT_OF_SERVICE}
+          description="Rusak/tidak beroperasi"
+          tone="rose"
+          icon={<XCircle className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
 
       {/* Main Table Card */}
       <Card className={sectionCardClass}>

@@ -19,6 +19,7 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import {
   Dialog,
   DialogContent,
@@ -237,65 +238,40 @@ export default function FuelInventoryPage() {
       ) : null}
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Total Pengisian</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">
-                {isLoading ? "..." : `${stats.totalLiters.toFixed(1)} L`}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">{stats.totalTrx} kali pengisian</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
-              <Drop className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Total Biaya BBM</p>
-              <h3 className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                {isLoading ? "..." : formatRupiah(stats.totalCost)}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Pengeluaran bahan bakar</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-              <CurrencyCircleDollar className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Rata-rata Isi / Sesi</p>
-              <h3 className="mt-1 text-2xl font-bold text-sky-600 dark:text-sky-400">
-                {isLoading ? "..." : `${stats.avgConsumption} L`}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Volume per pengisian</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
-              <GasPump className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Jenis BBM Standar</p>
-              <h3 className="mt-1 text-xl font-bold text-foreground">RON 98</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Pertamax Turbo</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
-              <Clock className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricCardGrid cols={4}>
+        <MetricCard
+          title="Total Pengisian"
+          value={`${stats.totalLiters.toFixed(1)} L`}
+          description={`${stats.totalTrx} kali pengisian`}
+          tone="orange"
+          icon={<Drop className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Total Biaya BBM"
+          value={formatRupiah(stats.totalCost)}
+          description="Pengeluaran bahan bakar"
+          tone="emerald"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Rata-rata Isi / Sesi"
+          value={`${stats.avgConsumption} L`}
+          description="Volume per pengisian"
+          tone="sky"
+          icon={<GasPump className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Jenis BBM Standar"
+          value="RON 98"
+          description="Pertamax Turbo Recommended"
+          tone="purple"
+          icon={<Clock className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
 
       {/* Main Table Card */}
       <Card className={sectionCardClass}>

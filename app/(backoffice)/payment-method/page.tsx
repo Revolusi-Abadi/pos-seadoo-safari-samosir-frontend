@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -205,56 +206,32 @@ export default function PaymentMethodPage() {
       ) : null}
 
       {/* Summary Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className={cn(metricCardClass, "border-l-4 border-l-orange-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Kanal Pembayaran
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400">
-              <Wallet className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-foreground">{summary.total}</div>
-            <p className="mt-1 text-xs text-muted-foreground">Metode terdaftar di sistem</p>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(metricCardClass, "border-l-4 border-l-emerald-500")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Metode Aktif
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-              {summary.active}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">Dapat digunakan saat checkout</p>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(metricCardClass, "border-l-4 border-l-zinc-500 dark:border-l-zinc-400")}>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Metode Nonaktif
-            </CardTitle>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-zinc-500/10 text-zinc-600 dark:text-zinc-400">
-              <XCircle className="size-4" weight="duotone" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-zinc-600 dark:text-zinc-400">
-              {summary.inactive}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">Dinonaktifkan sementara</p>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricCardGrid cols={3}>
+        <MetricCard
+          title="Total Kanal Pembayaran"
+          value={summary.total}
+          description="Metode terdaftar di sistem"
+          tone="orange"
+          icon={<Wallet className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Metode Aktif"
+          value={summary.active}
+          description="Dapat digunakan saat checkout"
+          tone="emerald"
+          icon={<CheckCircle className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Metode Nonaktif"
+          value={summary.inactive}
+          description="Dinonaktifkan sementara"
+          tone="neutral"
+          icon={<XCircle className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
 
       {/* Main Table Card */}
       <Card className={sectionCardClass}>

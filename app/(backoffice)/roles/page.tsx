@@ -15,6 +15,8 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import {
   ApiError,
   getRoles,
@@ -151,48 +153,32 @@ export default function RolesPage() {
       ) : null}
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Total Role Terdaftar</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">
-                {isLoading ? "..." : roles.length}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Tingkatan wewenang sistem</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
-              <ShieldCheck className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Hak Akses Granular</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">{totalDistinctPermissions}</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Permissions keys</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
-              <Key className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Enforcement Keamanan</p>
-              <h3 className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">JWT Strict</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Checked in API & UI Gate</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-              <LockSimple className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricCardGrid cols={3}>
+        <MetricCard
+          title="Total Role Terdaftar"
+          value={roles.length}
+          description="Tingkatan wewenang sistem"
+          tone="orange"
+          icon={<ShieldCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Hak Akses Granular"
+          value={totalDistinctPermissions}
+          description="Permissions keys"
+          tone="sky"
+          icon={<Key className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Enforcement Keamanan"
+          value="JWT Strict"
+          description="Checked in API & UI Gate"
+          tone="emerald"
+          icon={<LockSimple className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Roles List */}
@@ -200,55 +186,58 @@ export default function RolesPage() {
           <h3 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
             Pilih Tingkat Role
           </h3>
-          <div className="space-y-3">
-            {isLoading && roles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Memuat daftar role...</p>
-            ) : (
-              roles.map((role) => {
-                const isSelected = selectedRole?.role_id === role.role_id
-                const permsCount = role.permissions?.length ?? 0
-                return (
-                  <div
-                    key={role.role_id}
-                    onClick={() => setSelectedRoleId(role.role_id)}
-                    className={cn(
-                      "cursor-pointer rounded-2xl border p-5 transition-all duration-200",
-                      isSelected
-                        ? "border-orange-500 bg-orange-500/5 ring-2 ring-orange-500/20 shadow-sm"
-                        : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
-                    )}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={cn(
-                            "flex size-8 items-center justify-center rounded-lg font-mono text-xs font-bold",
-                            isSelected
-                              ? "bg-orange-500 text-white"
-                              : "bg-muted text-foreground"
-                          )}
-                        >
-                          {role.role_code}
-                        </span>
-                        <div>
-                          <h4 className="font-semibold text-foreground">{role.role_name}</h4>
-                          <p className="text-xs text-muted-foreground">
-                            {permsCount} Permission Aktif
-                          </p>
+          <ScrollArea className="h-[560px] pr-2">
+            <div className="space-y-3">
+              {isLoading && roles.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Memuat daftar role...</p>
+              ) : (
+                roles.map((role) => {
+                  const isSelected = selectedRole?.role_id === role.role_id
+                  const permsCount = role.permissions?.length ?? 0
+                  return (
+                    <div
+                      key={role.role_id}
+                      onClick={() => setSelectedRoleId(role.role_id)}
+                      className={cn(
+                        "cursor-pointer rounded-2xl border p-5 transition-all duration-200",
+                        isSelected
+                          ? "border-orange-500 bg-orange-500/5 ring-2 ring-orange-500/20 shadow-sm"
+                          : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={cn(
+                              "flex size-8 items-center justify-center rounded-lg font-mono text-xs font-bold",
+                              isSelected
+                                ? "bg-orange-500 text-white"
+                                : "bg-muted text-foreground"
+                            )}
+                          >
+                            {role.role_code}
+                          </span>
+                          <div>
+                            <h4 className="font-semibold text-foreground">{role.role_name}</h4>
+                            <p className="text-xs text-muted-foreground">
+                              {permsCount} Permission Aktif
+                            </p>
+                          </div>
                         </div>
+                        <span className={cn(
+                          "rounded-md px-2 py-0.5 text-[11px] font-medium",
+                          role.is_active ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"
+                        )}>
+                          {role.is_active ? "Aktif" : "Nonaktif"}
+                        </span>
                       </div>
-                      <span className={cn(
-                        "rounded-md px-2 py-0.5 text-[11px] font-medium",
-                        role.is_active ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"
-                      )}>
-                        {role.is_active ? "Aktif" : "Nonaktif"}
-                      </span>
                     </div>
-                  </div>
-                )
-              })
-            )}
-          </div>
+                  )
+                })
+              )}
+            </div>
+            <ScrollBar orientation="vertical" />
+          </ScrollArea>
         </div>
 
         {/* Permission Matrix for Selected Role */}
@@ -272,41 +261,46 @@ export default function RolesPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-6 pt-5">
-              {allPermissionCategories.map((category) => (
-                <div key={category.category} className="space-y-3">
-                  <h4 className="border-b border-border/60 pb-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">
-                    {category.category}
-                  </h4>
-                  <div className="space-y-2">
-                    {category.perms.map((perm) => {
-                      const hasPerm = activePermissions.has(perm.key)
-                      return (
-                        <div
-                          key={perm.key}
-                          className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-sm"
-                        >
-                          <div>
-                            <p className="font-medium text-foreground">{perm.label}</p>
-                            <p className="font-mono text-[11px] text-muted-foreground">{perm.key}</p>
-                          </div>
-                          <div>
-                            {hasPerm ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                                <Check className="size-3.5" weight="bold" /> Diizinkan
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                                <X className="size-3.5" /> Ditolak
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
+            <CardContent className="pt-5">
+              <ScrollArea className="h-[480px] pr-3">
+                <div className="space-y-6">
+                  {allPermissionCategories.map((category) => (
+                    <div key={category.category} className="space-y-3">
+                      <h4 className="border-b border-border/60 pb-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                        {category.category}
+                      </h4>
+                      <div className="space-y-2">
+                        {category.perms.map((perm) => {
+                          const hasPerm = activePermissions.has(perm.key)
+                          return (
+                            <div
+                              key={perm.key}
+                              className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-sm"
+                            >
+                              <div>
+                                <p className="font-medium text-foreground">{perm.label}</p>
+                                <p className="font-mono text-[11px] text-muted-foreground">{perm.key}</p>
+                              </div>
+                              <div>
+                                {hasPerm ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <Check className="size-3.5" weight="bold" /> Diizinkan
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                                    <X className="size-3.5" /> Ditolak
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+                <ScrollBar orientation="vertical" />
+              </ScrollArea>
             </CardContent>
           </Card>
         </div>

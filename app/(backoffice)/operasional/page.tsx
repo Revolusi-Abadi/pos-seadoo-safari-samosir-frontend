@@ -97,7 +97,7 @@ export default function OperasionalPage() {
     Promise.all([
       getJetskis(),
       getOperations({ status: "IN_USE" }),
-      getBookings({ status: "CONFIRMED" }),
+      getBookings(),
     ])
       .then(([jetskiList, opList, bookingList]) => {
         setJetskis(jetskiList)
@@ -112,7 +112,7 @@ export default function OperasionalPage() {
         )
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat status operasional."
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data operasional dari API."
         setError(msg)
         toast.error(msg)
       })
@@ -132,8 +132,10 @@ export default function OperasionalPage() {
     setCheckInKmStart("0")
     setCheckInFuelStart("100")
 
-    // Find any booking that matches this jetski
+    // Find any active booking that matches this jetski
     const matchBooking = activeBookings.find((b) =>
+      b.status !== "COMPLETED" &&
+      b.status !== "CANCELLED" &&
       b.details?.some((d) => d.jetski_id === jetski.jetski_id)
     )
     if (matchBooking) {
@@ -267,8 +269,9 @@ export default function OperasionalPage() {
     const total = jetskis.length
     const inUse = jetskis.filter((j) => j.status === "IN_USE").length
     const available = jetskis.filter((j) => j.status === "AVAILABLE").length
+    const reserved = jetskis.filter((j) => j.status === "RESERVED").length
     const maintenance = jetskis.filter((j) => j.status === "MAINTENANCE" || j.status === "OUT_OF_SERVICE").length
-    return { total, inUse, available, maintenance }
+    return { total, inUse, available, reserved, maintenance }
   }, [jetskis])
 
   return (
@@ -314,7 +317,7 @@ export default function OperasionalPage() {
           <div>
             <CardTitle>Status Seluruh Armada Jetski</CardTitle>
             <p className="text-sm text-muted-foreground">
-              {summary.total} unit terdaftar · {summary.inUse} sedang berlayar · {summary.available} siap disewa
+              {summary.total} unit terdaftar · {summary.inUse} sedang berlayar · {summary.available} siap disewa · {summary.reserved} dipesan
             </p>
           </div>
           <Badge className="bg-muted text-foreground">
@@ -334,9 +337,31 @@ export default function OperasionalPage() {
           ) : (
             jetskis.map((unit) => {
               const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
-              const canCheckin = unit.status === "AVAILABLE"
+              const isAvailable = unit.status === "AVAILABLE"
+              const isReserved = unit.status === "RESERVED"
+              const isInUse = unit.status === "IN_USE"
               const isMaintenance = unit.status === "MAINTENANCE" || unit.status === "OUT_OF_SERVICE"
-              const customerName = op?.customer?.customer_name || op?.booking?.customer?.customer_name || (canCheckin ? "Siap Digunakan" : isMaintenance ? "Dalam Perawatan" : "Customer Walk-in")
+              const canCheckin = isAvailable || isReserved
+
+              const matchBooking = activeBookings.find((b) =>
+                b.status !== "COMPLETED" &&
+                b.status !== "CANCELLED" &&
+                b.details?.some((d) => d.jetski_id === unit.jetski_id)
+              )
+
+              const customerName =
+                op?.customer?.customer_name ||
+                op?.booking?.customer?.customer_name ||
+                matchBooking?.customer?.customer_name ||
+                (isAvailable
+                  ? "Siap Digunakan"
+                  : isReserved
+                  ? matchBooking?.customer?.customer_name
+                    ? `Booking: ${matchBooking.customer.customer_name}`
+                    : "Dipesan (Reserved)"
+                  : isMaintenance
+                  ? "Dalam Perawatan"
+                  : "Customer Walk-in")
 
               return (
                 <div
@@ -355,7 +380,16 @@ export default function OperasionalPage() {
 
                   <div>
                     <p className="text-xs text-muted-foreground truncate">{unit.jetski_name}</p>
-                    <p className={cn("mt-1 text-sm font-semibold truncate", canCheckin ? "text-emerald-600 dark:text-emerald-400" : isMaintenance ? "text-rose-500" : "text-foreground")}>
+                    <p className={cn(
+                      "mt-1 text-sm font-semibold truncate",
+                      isAvailable
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : isReserved
+                        ? "text-amber-600 dark:text-amber-400"
+                        : isMaintenance
+                        ? "text-rose-500"
+                        : "text-foreground"
+                    )}>
                       {customerName}
                     </p>
                     <div className="mt-2 flex justify-between text-xs text-muted-foreground">
@@ -372,11 +406,16 @@ export default function OperasionalPage() {
                         <Button
                           size="sm"
                           onClick={() => handleOpenCheckIn(unit)}
-                          className="col-span-2 bg-emerald-600 text-white hover:bg-emerald-700 gap-1.5"
+                          className={cn(
+                            "col-span-2 text-white gap-1.5 font-semibold",
+                            isReserved
+                              ? "bg-amber-600 hover:bg-amber-700"
+                              : "bg-emerald-600 hover:bg-emerald-700"
+                          )}
                         >
-                          <NavigationArrow className="size-3.5" /> Check-In (Start)
+                          <NavigationArrow className="size-3.5" /> {isReserved ? "Check-In (Start Booking)" : "Check-In (Start)"}
                         </Button>
-                      ) : unit.status === "IN_USE" ? (
+                      ) : isInUse ? (
                         <>
                           <Button
                             size="sm"

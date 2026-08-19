@@ -20,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -186,52 +187,32 @@ export default function EquipmentPage() {
       ) : null}
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Total Equipment</p>
-              <h3 className="mt-1 text-2xl font-bold text-foreground">
-                {isLoading ? "..." : stats.total}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Item terdaftar</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
-              <Lifebuoy className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Status Aktif</p>
-              <h3 className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                {isLoading ? "..." : stats.active}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Siap disewakan / add-on</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-              <CheckCircle className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className={metricCardClass}>
-          <CardContent className="flex items-center justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Nonaktif / Perawatan</p>
-              <h3 className="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">
-                {isLoading ? "..." : stats.inactive}
-              </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">Tidak disewakan</p>
-            </div>
-            <div className="flex size-11 items-center justify-center rounded-xl bg-rose-500/10 text-rose-500">
-              <XCircle className="size-6" weight="duotone" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricCardGrid cols={3}>
+        <MetricCard
+          title="Total Equipment"
+          value={stats.total}
+          description="Item terdaftar"
+          tone="orange"
+          icon={<Lifebuoy className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Status Aktif"
+          value={stats.active}
+          description="Siap disewakan / add-on"
+          tone="emerald"
+          icon={<CheckCircle className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Nonaktif / Perawatan"
+          value={stats.inactive}
+          description="Tidak disewakan"
+          tone="rose"
+          icon={<XCircle className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
 
       {/* Main Table Card */}
       <Card className={sectionCardClass}>
