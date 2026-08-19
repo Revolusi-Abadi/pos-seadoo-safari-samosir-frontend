@@ -2,29 +2,24 @@
 
 import {
   ArrowClockwise,
-  CaretDown,
-  CaretUp,
   CheckCircle,
   Clock,
-  MagnifyingGlass,
+  Prohibit,
   Plus,
-  Warning,
-  WarningCircle,
   Waves,
+  WarningCircle,
   Wrench,
-  XCircle,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { PermissionGate } from "@/components/permission-gate"
-import { StatusBadge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
-import { Input } from "@/components/ui/input"
+import { PermissionGate } from "@/components/permission-gate"
 import {
   Select,
   SelectContent,
@@ -33,23 +28,22 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
   ApiError,
   getJetskis,
   getOutlets,
   type Jetski,
-  type JetskiStatus,
   type Outlet,
 } from "@/lib/api-client"
-import { metricCardClass, sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { getStatusBadgeClass, sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
+
+const statusLabels: Record<string, string> = {
+  AVAILABLE: "Tersedia",
+  RESERVED: "Dipesan",
+  IN_USE: "Digunakan",
+  MAINTENANCE: "Maintenance",
+  OUT_OF_SERVICE: "Tidak Aktif",
+}
 
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
@@ -57,130 +51,110 @@ const statusFilterOptions = [
   { value: "RESERVED", label: "Dipesan" },
   { value: "IN_USE", label: "Digunakan" },
   { value: "MAINTENANCE", label: "Maintenance" },
-  { value: "OUT_OF_SERVICE", label: "Out of Service" },
+  { value: "OUT_OF_SERVICE", label: "Tidak Aktif" },
 ] as const
-
-const statusLabels: Record<JetskiStatus, string> = {
-  AVAILABLE: "Tersedia",
-  RESERVED: "Dipesan",
-  IN_USE: "Digunakan",
-  MAINTENANCE: "Maintenance",
-  OUT_OF_SERVICE: "Out of Service",
-}
-
-type SortKey = "jetski_code" | "jetski_name" | "registration_number" | "hour_meter" | "status"
-type SortDirection = "asc" | "desc"
 
 export default function JetskiPage() {
   const [units, setUnits] = useState<Jetski[]>([])
   const [outlets, setOutlets] = useState<Outlet[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [searchInput, setSearchInput] = useState("")
-  const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
-  const [sortKey, setSortKey] = useState<SortKey>("jetski_code")
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
 
   function loadData() {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([getJetskis(), getOutlets().catch(() => [])])
+    Promise.all([getJetskis(), getOutlets()])
       .then(([jetskiData, outletData]) => {
         setUnits(jetskiData)
         setOutlets(outletData)
-        toast.success("Data armada jetski berhasil diperbarui.")
       })
       .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data jetski."
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data armada jetski."
         setError(msg)
         toast.error(msg)
       })
-      .finally(() => {
-        setIsLoading(false)
-      })
+      .finally(() => setIsLoading(false))
   }
 
   useEffect(() => {
-    Promise.all([getJetskis(), getOutlets().catch(() => [])])
-      .then(([jetskiData, outletData]) => {
-        setUnits(jetskiData)
-        setOutlets(outletData)
-      })
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data jetski."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+    loadData()
   }, [])
 
   const outletMap = useMemo(() => {
-    return new Map(outlets.map((o) => [o.outlet_id, o.outlet_name]))
+    const map = new Map<number, string>()
+    outlets.forEach((o) => map.set(o.outlet_id, o.outlet_name))
+    return map
   }, [outlets])
 
-  // Count per status
   const counts = useMemo(() => {
-    return {
-      AVAILABLE: units.filter((u) => u.status === "AVAILABLE").length,
-      RESERVED: units.filter((u) => u.status === "RESERVED").length,
-      IN_USE: units.filter((u) => u.status === "IN_USE").length,
-      MAINTENANCE: units.filter((u) => u.status === "MAINTENANCE").length,
-      OUT_OF_SERVICE: units.filter((u) => u.status === "OUT_OF_SERVICE").length,
+    const map: Record<string, number> = {
+      AVAILABLE: 0,
+      RESERVED: 0,
+      IN_USE: 0,
+      MAINTENANCE: 0,
+      OUT_OF_SERVICE: 0,
     }
+    units.forEach((u) => {
+      if (map[u.status] !== undefined) map[u.status]++
+    })
+    return map
   }, [units])
 
-  const visibleUnits = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase()
+  const filteredUnits = useMemo(() => {
+    if (statusFilter === "ALL") return units
+    return units.filter((unit) => unit.status === statusFilter)
+  }, [units, statusFilter])
 
-    const filtered = units.filter((unit) => {
-      const outletName = unit.outlet_id ? (outletMap.get(unit.outlet_id) ?? "") : ""
-      const matchesKeyword =
-        keyword.length === 0 ||
-        unit.jetski_name.toLowerCase().includes(keyword) ||
-        unit.jetski_code.toLowerCase().includes(keyword) ||
-        (unit.registration_number?.toLowerCase().includes(keyword) ?? false) ||
-        outletName.toLowerCase().includes(keyword)
-
-      const matchesStatus = statusFilter === "ALL" || unit.status === statusFilter
-      return matchesKeyword && matchesStatus
-    })
-
-    return [...filtered].sort((a, b) => {
-      if (sortKey === "hour_meter") {
-        const valA = a.hour_meter ?? 0
-        const valB = b.hour_meter ?? 0
-        return sortDirection === "asc" ? valA - valB : valB - valA
-      }
-
-      const valA = a[sortKey] ?? ""
-      const valB = b[sortKey] ?? ""
-      const result = valA.localeCompare(valB)
-      return sortDirection === "asc" ? result : -result
-    })
-  }, [units, searchTerm, statusFilter, sortKey, sortDirection, outletMap])
-
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSearchTerm(searchInput)
-  }
-
-  function toggleSort(key: SortKey) {
-    if (key === sortKey) {
-      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))
-      return
-    }
-    setSortKey(key)
-    setSortDirection("asc")
-  }
-
-  function renderSortIcon(key: SortKey) {
-    if (key !== sortKey) return null
-    return sortDirection === "asc" ? <CaretUp className="size-3" /> : <CaretDown className="size-3" />
-  }
+  const columns: ColumnDef<Jetski>[] = [
+    {
+      key: "jetski_code",
+      header: "Kode Unit",
+      accessorKey: "jetski_code",
+      sortable: true,
+      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+    },
+    {
+      key: "jetski_name",
+      header: "Nama Unit / Model",
+      accessorKey: "jetski_name",
+      sortable: true,
+      className: "font-medium text-foreground",
+    },
+    {
+      key: "registration_number",
+      header: "No. Registrasi / Lambung",
+      accessorKey: "registration_number",
+      sortable: true,
+      className: "font-mono text-muted-foreground",
+      cell: (j) => j.registration_number || "-",
+    },
+    {
+      key: "hour_meter",
+      header: "Jam Mesin (HM)",
+      accessorKey: "hour_meter",
+      sortable: true,
+      align: "right",
+      className: "font-mono text-foreground font-semibold",
+      cell: (j) => (j.hour_meter != null ? `${Number(j.hour_meter)} jam` : "-"),
+    },
+    {
+      key: "outlet_id",
+      header: "Pos Dermaga / Outlet",
+      cell: (j) => (j.outlet_id ? outletMap.get(j.outlet_id) ?? `Outlet #${j.outlet_id}` : "-"),
+    },
+    {
+      key: "status",
+      header: "Status Kesiapan",
+      align: "center",
+      cell: (j) => (
+        <Badge className={getStatusBadgeClass(j.status)}>
+          {statusLabels[j.status] ?? j.status}
+        </Badge>
+      ),
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -203,6 +177,11 @@ export default function JetskiPage() {
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan Data
             </Button>
+            <PermissionGate permission="OPERATION_EXECUTE">
+              <Button render={<Link href="/jetski/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+                <Plus className="size-4" /> Tambah Jetski
+              </Button>
+            </PermissionGate>
           </div>
         </div>
       </div>
@@ -250,132 +229,50 @@ export default function JetskiPage() {
           isLoading={isLoading}
         />
         <MetricCard
-          title="Out of Service"
+          title="Tidak Aktif"
           value={counts.OUT_OF_SERVICE}
-          description="Rusak/tidak beroperasi"
+          description="Nonaktif / Rusak"
           tone="rose"
-          icon={<XCircle className="size-5" weight="duotone" />}
+          icon={<Prohibit className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
       </MetricCardGrid>
 
-      {/* Main Table Card */}
-      <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Waves className="size-5 text-orange-500" />
-            <CardTitle>Daftar Armada Jetski</CardTitle>
-          </div>
-          <PermissionGate permission="MASTER_MANAGE">
-            <CardAction>
-              <Button render={<Link href="/jetski/create" />} nativeButton={false} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Plus className="size-4" /> Tambah Jetski
-              </Button>
-            </CardAction>
+      <DataTable
+        title="Daftar Armada Jetski"
+        description="Monitoring ketersediaan unit, status servis, dan jam mesin operasi."
+        icon={<Waves className="size-5 text-orange-500" />}
+        columns={columns}
+        data={filteredUnits}
+        isLoading={isLoading}
+        searchPlaceholder="Cari kode, nama model, atau no. lambung..."
+        filterSlot={
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
+            }}
+          >
+            <SelectTrigger className="w-full md:w-48" aria-label="Filter status jetski">
+              <SelectValue placeholder="Pilih status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusFilterOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+        actionSlot={
+          <PermissionGate permission="OPERATION_EXECUTE">
+            <Button render={<Link href="/jetski/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Plus className="size-4" /> Tambah Jetski
+            </Button>
           </PermissionGate>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {/* Search & Filter */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
-              <Input
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari nama, kode unit, atau outlet..."
-                aria-label="Cari armada jetski"
-              />
-              <Button type="submit" variant="outline">
-                <MagnifyingGlass className="size-4" /> Cari
-              </Button>
-            </form>
-
-            <Select
-              items={statusFilterOptions}
-              value={statusFilter}
-              onValueChange={(val) => {
-                if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-              }}
-            >
-              <SelectTrigger className="w-full md:w-48" aria-label="Filter status jetski">
-                <SelectValue placeholder="Pilih status" />
-              </SelectTrigger>
-              <SelectContent>
-                {statusFilterOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Memuat armada jetski...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("jetski_code")} className="flex items-center gap-1">
-                      Kode {renderSortIcon("jetski_code")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("jetski_name")} className="flex items-center gap-1">
-                      Nama Unit {renderSortIcon("jetski_name")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("registration_number")} className="flex items-center gap-1">
-                      No. Registrasi {renderSortIcon("registration_number")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("hour_meter")} className="flex items-center gap-1">
-                      Jam Mesin {renderSortIcon("hour_meter")}
-                    </button>
-                  </TableHead>
-                  <TableHead>Outlet</TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("status")} className="flex items-center gap-1">
-                      Status {renderSortIcon("status")}
-                    </button>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleUnits.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground">
-                      Tidak ada data jetski yang cocok.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  visibleUnits.map((unit) => {
-                    const outletName = unit.outlet_id
-                      ? (outletMap.get(unit.outlet_id) ?? `Outlet #${unit.outlet_id}`)
-                      : "-"
-
-                    return (
-                      <TableRow key={unit.jetski_id}>
-                        <TableCell className="font-semibold text-orange-600">{unit.jetski_code}</TableCell>
-                        <TableCell>{unit.jetski_name}</TableCell>
-                        <TableCell>{unit.registration_number || "-"}</TableCell>
-                        <TableCell>{unit.hour_meter != null ? `${Number(unit.hour_meter)} jam` : "-"}</TableCell>
-                        <TableCell>{outletName}</TableCell>
-                        <TableCell>
-                          <StatusBadge status={statusLabels[unit.status] ?? unit.status} />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+        }
+      />
     </div>
   )
 }

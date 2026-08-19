@@ -200,8 +200,8 @@ export function DataTable<T extends Record<string, any>>({
 
         {/* Standardized Table View */}
         <Table>
-          <TableHeader>
-            <TableRow>
+          <TableHeader className="bg-muted/80 dark:bg-muted/50 border-y border-border/80">
+            <TableRow className="hover:bg-transparent border-b-0">
               {columns.map((col) => {
                 const isSorted = sortKey === col.key
                 return (
@@ -209,7 +209,8 @@ export function DataTable<T extends Record<string, any>>({
                     key={col.key}
                     onClick={() => handleSort(col.key, col.sortable)}
                     className={cn(
-                      col.sortable && "cursor-pointer select-none hover:text-foreground transition-colors",
+                      "h-11 py-2.5 font-semibold text-xs text-foreground/80 select-none",
+                      col.sortable && "cursor-pointer hover:text-foreground transition-colors",
                       col.align === "center" && "text-center",
                       col.align === "right" && "text-right",
                       col.headClassName

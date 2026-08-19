@@ -2,24 +2,19 @@
 
 import {
   ArrowClockwise,
-  CaretDown,
-  CaretUp,
   CheckCircle,
   CreditCard,
-  MagnifyingGlass,
   Wallet,
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -27,40 +22,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  ApiError,
-  getPaymentMethods,
-  type PaymentMethod,
-} from "@/lib/api-client"
-import { metricCardClass, sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { StatusBadge } from "@/components/ui/status-badge"
+import { ApiError, getPaymentMethods, type PaymentMethod } from "@/lib/api-client"
+import { sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
-const statusFilterOptions = [
+const statusOptions = [
   { value: "ALL", label: "Semua Status" },
   { value: "ACTIVE", label: "Aktif" },
   { value: "INACTIVE", label: "Nonaktif" },
 ] as const
 
-type SortKey = "payment_method_code" | "payment_method_name" | "is_active" | "created_at"
-type SortDirection = "asc" | "desc"
-
-export default function PaymentMethodPage() {
+export default function PaymentMethodsPage() {
   const [methods, setMethods] = useState<PaymentMethod[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [searchInput, setSearchInput] = useState("")
-  const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
-  const [sortKey, setSortKey] = useState<SortKey>("payment_method_code")
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
+  const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]["value"]>("ALL")
 
   function loadData() {
     setIsLoading(true)
@@ -69,102 +46,61 @@ export default function PaymentMethodPage() {
     getPaymentMethods()
       .then((data) => {
         setMethods(data)
-        toast.success("Data metode pembayaran berhasil diperbarui.")
       })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data metode pembayaran."
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat metode pembayaran."
         setError(msg)
         toast.error(msg)
       })
-      .finally(() => {
-        setIsLoading(false)
-      })
+      .finally(() => setIsLoading(false))
   }
 
   useEffect(() => {
-    getPaymentMethods()
-      .then(setMethods)
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data metode pembayaran."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+    loadData()
   }, [])
 
   const summary = useMemo(() => {
-    return {
-      total: methods.length,
-      active: methods.filter((m) => m.is_active).length,
-      inactive: methods.filter((m) => !m.is_active).length,
-    }
+    const total = methods.length
+    const active = methods.filter((m) => m.is_active).length
+    const inactive = methods.filter((m) => !m.is_active).length
+    return { total, active, inactive }
   }, [methods])
 
-  const visibleMethods = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase()
+  const filteredMethods = useMemo(() => {
+    if (statusFilter === "ALL") return methods
+    if (statusFilter === "ACTIVE") return methods.filter((m) => m.is_active)
+    return methods.filter((m) => !m.is_active)
+  }, [methods, statusFilter])
 
-    const filtered = methods.filter((item) => {
-      const matchesKeyword =
-        keyword.length === 0 ||
-        item.payment_method_name.toLowerCase().includes(keyword) ||
-        item.payment_method_code.toLowerCase().includes(keyword)
-
-      const matchesStatus =
-        statusFilter === "ALL" ||
-        (statusFilter === "ACTIVE" ? item.is_active : !item.is_active)
-
-      return matchesKeyword && matchesStatus
-    })
-
-    return [...filtered].sort((a, b) => {
-      if (sortKey === "is_active") {
-        const valA = a.is_active ? 1 : 0
-        const valB = b.is_active ? 1 : 0
-        return sortDirection === "asc" ? valA - valB : valB - valA
-      }
-
-      const valA = String(a[sortKey] ?? "").toLowerCase()
-      const valB = String(b[sortKey] ?? "").toLowerCase()
-      const result = valA.localeCompare(valB)
-      return sortDirection === "asc" ? result : -result
-    })
-  }, [methods, searchTerm, statusFilter, sortKey, sortDirection])
-
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSearchTerm(searchInput)
-  }
-
-  function toggleSort(key: SortKey) {
-    if (key === sortKey) {
-      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))
-      return
-    }
-    setSortKey(key)
-    setSortDirection("asc")
-  }
-
-  function renderSortIcon(key: SortKey) {
-    if (key !== sortKey) return null
-    return sortDirection === "asc" ? <CaretUp className="size-3" /> : <CaretDown className="size-3" />
-  }
-
-  function formatDate(dateString?: string) {
-    if (!dateString) return "-"
-    try {
-      return new Date(dateString).toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    } catch {
-      return dateString
-    }
-  }
+  const columns: ColumnDef<PaymentMethod>[] = [
+    {
+      key: "payment_method_code",
+      header: "Kode Metode",
+      accessorKey: "payment_method_code",
+      sortable: true,
+      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+    },
+    {
+      key: "payment_method_name",
+      header: "Nama Channel / Bank",
+      accessorKey: "payment_method_name",
+      sortable: true,
+      className: "font-medium text-foreground",
+    },
+    {
+      key: "created_at",
+      header: "Didaftarkan Pada",
+      sortable: true,
+      className: "text-muted-foreground font-mono text-xs",
+      cell: (m) => (m.created_at ? new Date(m.created_at).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }) : "-"),
+    },
+    {
+      key: "is_active",
+      header: "Status Kasir",
+      align: "center",
+      cell: (m) => <StatusBadge active={m.is_active} />,
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -233,127 +169,34 @@ export default function PaymentMethodPage() {
         />
       </MetricCardGrid>
 
-      {/* Main Table Card */}
-      <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CreditCard className="size-5 text-orange-500" />
-            <CardTitle>Daftar Metode Pembayaran</CardTitle>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
-              <Input
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari kode atau nama metode pembayaran..."
-                aria-label="Cari metode pembayaran"
-              />
-              <Button type="submit" variant="outline">
-                <MagnifyingGlass className="size-4" /> Cari
-              </Button>
-            </form>
-
-            <Select
-              items={statusFilterOptions}
-              value={statusFilter}
-              onValueChange={(val) => {
-                if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-              }}
-            >
-              <SelectTrigger className="w-full md:w-48" aria-label="Filter status metode">
-                <SelectValue placeholder="Pilih status" />
-              </SelectTrigger>
-              <SelectContent>
-                {statusFilterOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Memuat metode pembayaran...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("payment_method_code")}
-                      className="flex items-center gap-1 font-semibold"
-                    >
-                      Kode Metode {renderSortIcon("payment_method_code")}
-                    </button>
-                  </TableHead>
-
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("payment_method_name")}
-                      className="flex items-center gap-1 font-semibold"
-                    >
-                      Nama Metode {renderSortIcon("payment_method_name")}
-                    </button>
-                  </TableHead>
-
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("created_at")}
-                      className="flex items-center gap-1 font-semibold"
-                    >
-                      Dibuat Pada {renderSortIcon("created_at")}
-                    </button>
-                  </TableHead>
-
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("is_active")}
-                      className="flex items-center gap-1 font-semibold"
-                    >
-                      Status {renderSortIcon("is_active")}
-                    </button>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-
-              <TableBody>
-                {visibleMethods.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center text-sm text-muted-foreground">
-                      Tidak ada data metode pembayaran yang cocok.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  visibleMethods.map((item) => (
-                    <TableRow key={item.payment_method_id}>
-                      <TableCell className="font-mono font-semibold text-orange-600 dark:text-orange-400">
-                        {item.payment_method_code}
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">
-                        {item.payment_method_name}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-xs">
-                        {formatDate(item.created_at)}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge active={item.is_active} />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <DataTable
+        title="Daftar Metode Pembayaran"
+        description="Kelola channel pembayaran tunai, QRIS, transfer bank, dan EDC kasir."
+        icon={<CreditCard className="size-5 text-orange-500" />}
+        columns={columns}
+        data={filteredMethods}
+        isLoading={isLoading}
+        searchPlaceholder="Cari kode atau nama metode pembayaran..."
+        filterSlot={
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              if (val) setStatusFilter(val as (typeof statusOptions)[number]["value"])
+            }}
+          >
+            <SelectTrigger className="w-full md:w-48" aria-label="Filter status metode bayar">
+              <SelectValue placeholder="Pilih status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
     </div>
   )
 }
