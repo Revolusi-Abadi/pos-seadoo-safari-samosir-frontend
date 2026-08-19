@@ -9,12 +9,15 @@ import {
   MagnifyingGlass,
   Plus,
   Waves,
+  WarningCircle,
   Wrench,
   XCircle,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -83,7 +86,9 @@ export default function JetskiPage() {
         setOutlets(outletData)
       })
       .catch((requestError) => {
-        setError(requestError instanceof ApiError ? requestError.message : "Gagal memuat data jetski.")
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data jetski."
+        setError(msg)
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
@@ -165,7 +170,13 @@ export default function JetskiPage() {
         <p className="text-muted-foreground">Kelola armada jetski, status ketersediaan, dan jam mesin operasi.</p>
       </div>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Data Jetski</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* 5 Status Metric Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

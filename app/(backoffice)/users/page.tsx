@@ -1,9 +1,11 @@
 "use client"
 
-import { CaretDown, CaretUp, MagnifyingGlass, Plus, UserGear } from "@phosphor-icons/react"
+import { CaretDown, CaretUp, MagnifyingGlass, Plus, UserGear, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -43,7 +45,11 @@ export default function UsersPage() {
   useEffect(() => {
     getUsers()
       .then(setUsers)
-      .catch((requestError) => setError(requestError instanceof ApiError ? requestError.message : "Gagal memuat pengguna."))
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pengguna."
+        setError(msg)
+        toast.error(msg)
+      })
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -93,7 +99,13 @@ export default function UsersPage() {
         <p className="text-muted-foreground">Atur akun operator dan role akses untuk setiap outlet.</p>
       </div>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Data Pengguna</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card className={sectionCardClass}>
         <CardHeader className="flex flex-row items-center justify-between gap-2">

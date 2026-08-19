@@ -1,14 +1,17 @@
 "use client"
 
-import { ArrowLeft, Check } from "@phosphor-icons/react"
+import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { ApiError, createOutlet } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
@@ -37,7 +40,9 @@ export default function CreateOutletPage() {
     setError(null)
 
     if (!outletName.trim()) {
-      setError("Nama outlet wajib diisi.")
+      const msg = "Nama outlet wajib diisi."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
@@ -49,9 +54,12 @@ export default function CreateOutletPage() {
         phone_number: phoneNumber.trim() || undefined,
         address: address.trim() || undefined,
       })
+      toast.success("Outlet baru berhasil ditambahkan!")
       router.push("/outlets")
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "Gagal menambahkan outlet.")
+      const msg = requestError instanceof ApiError ? requestError.message : "Gagal menambahkan outlet."
+      setError(msg)
+      toast.error(msg)
       setIsSubmitting(false)
     }
   }
@@ -68,7 +76,13 @@ export default function CreateOutletPage() {
         <ArrowLeft className="size-4" /> Kembali ke Daftar Outlet
       </Button>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Menyimpan Data</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card className={sectionCardClass}>
         <CardHeader>
@@ -126,7 +140,15 @@ export default function CreateOutletPage() {
                 Batal
               </Button>
               <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Check className="size-4" weight="bold" /> {isSubmitting ? "Menyimpan..." : "Tambah Outlet"}
+                {isSubmitting ? (
+                  <>
+                    <Spinner className="size-4" /> Menyimpan...
+                  </>
+                ) : (
+                  <>
+                    <Check className="size-4" weight="bold" /> Tambah Outlet
+                  </>
+                )}
               </Button>
             </div>
           </form>

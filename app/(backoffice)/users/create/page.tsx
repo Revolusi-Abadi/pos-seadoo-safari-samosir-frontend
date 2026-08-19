@@ -1,9 +1,11 @@
 "use client"
 
-import { ArrowLeft, Check, Eye, EyeSlash } from "@phosphor-icons/react"
+import { ArrowLeft, Check, Eye, EyeSlash, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { ApiError, createUser, getOutlets, type Outlet } from "@/lib/api-client"
 import { ROLES } from "@/lib/rbac"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
@@ -46,7 +49,8 @@ export default function CreateUserPage() {
     getOutlets()
       .then(setOutlets)
       .catch((requestError) => {
-        console.error("Gagal memuat outlet:", requestError)
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat daftar outlet."
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoadingOutlets(false)
@@ -91,27 +95,37 @@ export default function CreateUserPage() {
     setError(null)
 
     if (!roleId) {
-      setError("Silakan pilih role terlebih dahulu.")
+      const msg = "Silakan pilih role terlebih dahulu."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (!outletId) {
-      setError("Silakan pilih outlet terlebih dahulu.")
+      const msg = "Silakan pilih outlet terlebih dahulu."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (!username.trim() || !userName.trim() || !password || !confirmPassword) {
-      setError("Semua kolom yang bertanda * wajib diisi.")
+      const msg = "Semua kolom yang bertanda * wajib diisi."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (password.length < 8) {
-      setError("Password minimal harus 8 karakter.")
+      const msg = "Password minimal harus 8 karakter."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (password !== confirmPassword) {
-      setError("Konfirmasi password tidak cocok dengan password.")
+      const msg = "Konfirmasi password tidak cocok dengan password."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
@@ -127,9 +141,12 @@ export default function CreateUserPage() {
         outlet_id: Number(outletId),
         password,
       })
+      toast.success("Pengguna baru berhasil ditambahkan!")
       router.push("/users")
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "Gagal menambahkan pengguna.")
+      const msg = requestError instanceof ApiError ? requestError.message : "Gagal menambahkan pengguna."
+      setError(msg)
+      toast.error(msg)
       setIsSubmitting(false)
     }
   }
@@ -146,7 +163,13 @@ export default function CreateUserPage() {
         <ArrowLeft className="size-4" /> Kembali ke Daftar Pengguna
       </Button>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Menyimpan Data</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card className={sectionCardClass}>
         <CardHeader>
@@ -319,7 +342,15 @@ export default function CreateUserPage() {
                 Batal
               </Button>
               <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Check className="size-4" weight="bold" /> {isSubmitting ? "Menyimpan..." : "Tambah Pengguna"}
+                {isSubmitting ? (
+                  <>
+                    <Spinner className="size-4" /> Menyimpan...
+                  </>
+                ) : (
+                  <>
+                    <Check className="size-4" weight="bold" /> Tambah Pengguna
+                  </>
+                )}
               </Button>
             </div>
           </form>

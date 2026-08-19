@@ -77,13 +77,17 @@ export const routePermissions: Record<string, Permission> = {
   "/operasional": "OPERATION_VIEW",
   "/jetski": "OPERATION_VIEW",
   "/jetski/create": "OPERATION_VIEW",
+  "/equipment": "MASTER_MANAGE",
+  "/equipment/create": "MASTER_MANAGE",
   "/pembayaran": "PAYMENT_VIEW",
   "/payment-method": "PAYMENT_VIEW",
   "/customers": "CUSTOMER_VIEW",
   "/customers/create": "CUSTOMER_MANAGE",
   "/users": "USER_MANAGE",
   "/users/create": "USER_MANAGE",
+  "/roles": "USER_MANAGE",
   "/outlets": "MASTER_MANAGE",
+  "/inventory/fuel": "FUEL_VIEW",
   "/reports": "REPORT_VIEW",
 }
 

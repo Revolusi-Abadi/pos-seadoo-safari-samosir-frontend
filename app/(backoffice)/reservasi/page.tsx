@@ -1,5 +1,7 @@
 import { Fragment } from "react"
+import { Info } from "@phosphor-icons/react"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { PermissionGate } from "@/components/permission-gate"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -21,10 +23,22 @@ export default function ReservasiPage() {
 
   return (
     <div className="space-y-5">
+      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
+        <Info className="size-5 text-sky-600 dark:text-sky-400" />
+        <div>
+          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
+            Status Integrasi API: Mock Data Mode
+          </AlertTitle>
+          <AlertDescription className="text-sky-800 dark:text-sky-300">
+            REST API untuk Booking & Time Table Jadwal Jetski (<code className="font-mono text-xs">/api/backoffice/bookings</code>) belum dibuat di server backend. Halaman ini menggunakan skema transaksi TSD v0.1 (Section 4.1 & 4.2).
+          </AlertDescription>
+        </div>
+      </Alert>
+
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">OPERASIONAL</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">{data.header}</h1>
-        <p className="text-muted-foreground">{data.subtitle}</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">TRANSAKSI</p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Reservasi & Jadwal Jetski</h1>
+        <p className="text-muted-foreground">Kelola jadwal sewa armada dan pemesanan slot waktu pelanggan.</p>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_1.85fr]">

@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { ApiError, login, setSession } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 
@@ -199,7 +200,13 @@ export default function LoginPage() {
                   className="h-11 w-full justify-between bg-primary text-primary-foreground hover:bg-primary/90"
                   disabled={isSubmitting}
                 >
-                  {isSubmitting ? "Memproses..." : "Masuk ke Dashboard"}
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <Spinner className="size-4" /> Memproses...
+                    </span>
+                  ) : (
+                    <span>Masuk ke Dashboard</span>
+                  )}
                   <ArrowRight className="size-4" />
                 </Button>
               </form>

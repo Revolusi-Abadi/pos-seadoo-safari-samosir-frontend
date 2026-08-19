@@ -8,10 +8,13 @@ import {
   CreditCard,
   MagnifyingGlass,
   Wallet,
+  WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -63,9 +66,14 @@ export default function PaymentMethodPage() {
     setError(null)
 
     getPaymentMethods()
-      .then(setMethods)
+      .then((data) => {
+        setMethods(data)
+        toast.success("Data metode pembayaran berhasil diperbarui.")
+      })
       .catch((err) => {
-        setError(err instanceof ApiError ? err.message : "Gagal memuat data metode pembayaran.")
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data metode pembayaran."
+        setError(msg)
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
@@ -76,7 +84,9 @@ export default function PaymentMethodPage() {
     getPaymentMethods()
       .then(setMethods)
       .catch((err) => {
-        setError(err instanceof ApiError ? err.message : "Gagal memuat data metode pembayaran.")
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data metode pembayaran."
+        setError(msg)
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
@@ -187,9 +197,11 @@ export default function PaymentMethodPage() {
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Metode Pembayaran</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
 
       {/* Summary Metric Cards */}

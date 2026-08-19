@@ -1,9 +1,11 @@
 "use client"
 
-import { CaretDown, CaretUp, MagnifyingGlass, Plus, Users } from "@phosphor-icons/react"
+import { CaretDown, CaretUp, MagnifyingGlass, Plus, Users, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { PermissionGate } from "@/components/permission-gate"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -49,7 +51,11 @@ export default function CustomersPage() {
   useEffect(() => {
     getCustomers()
       .then(setCustomers)
-      .catch((requestError) => setError(requestError instanceof ApiError ? requestError.message : "Gagal memuat pelanggan."))
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pelanggan."
+        setError(msg)
+        toast.error(msg)
+      })
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -112,7 +118,13 @@ export default function CustomersPage() {
         <p className="text-muted-foreground">Kelola informasi pelanggan untuk proses reservasi dan transaksi.</p>
       </div>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Data Pelanggan</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card className={sectionCardClass}>
         <CardHeader className="flex flex-row items-center justify-between gap-2">

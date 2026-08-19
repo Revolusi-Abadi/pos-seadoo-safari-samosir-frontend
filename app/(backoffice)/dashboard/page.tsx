@@ -13,11 +13,14 @@ import {
   Plus,
   TrendUp,
   Waves,
+  WarningCircle,
   Wrench,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { PermissionGate } from "@/components/permission-gate"
@@ -56,9 +59,12 @@ export default function DashboardPage() {
             second: "2-digit",
           })
         )
+        toast.success("Data KPI Dashboard berhasil disegarkan.")
       })
       .catch((err) => {
-        setError(err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard.")
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard."
+        setError(msg)
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
@@ -78,7 +84,9 @@ export default function DashboardPage() {
         )
       })
       .catch((err) => {
-        setError(err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard.")
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard."
+        setError(msg)
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
@@ -124,9 +132,11 @@ export default function DashboardPage() {
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat KPI Dashboard</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
 
       {/* Row 1: Key Financial & Booking KPI Cards */}

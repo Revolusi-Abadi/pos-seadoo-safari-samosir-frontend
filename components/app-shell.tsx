@@ -1,7 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -9,22 +9,39 @@ import {
   Buildings,
   CalendarBlank,
   CreditCard,
-  Gear,
-  House,
-  List,
+  Drop,
+  Lifebuoy,
   Pulse,
+  ShieldCheck,
   SignOut,
   SquaresFour,
+  UserGear,
+  Users,
   Wallet,
   Waves,
-  X,
 } from "@phosphor-icons/react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
 import { useSessionUser } from "@/hooks/use-session-user"
-import { clearSession, getSessionUser, getToken, type AuthUser } from "@/lib/api-client"
+import { clearSession, getSessionUser, getToken } from "@/lib/api-client"
 import { getDefaultRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
@@ -42,123 +59,87 @@ const ThemeToggle = dynamic(
   { ssr: false, loading: () => <ThemeToggleSkeleton /> }
 )
 
-const menus = [
-  { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
-  { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
-  { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
-  { href: "/jetski", label: "Jetski", icon: Waves, permission: "OPERATION_VIEW" },
-  { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
-  { href: "/payment-method", label: "Metode Pembayaran", icon: Wallet, permission: "PAYMENT_VIEW" },
-  { href: "/customers", label: "Pelanggan", icon: House, permission: "CUSTOMER_VIEW" },
-  { href: "/users", label: "Pengguna", icon: Gear, permission: "USER_MANAGE" },
-  { href: "/outlets", label: "Outlet", icon: Buildings, permission: "MASTER_MANAGE" },
-  { href: "/reports", label: "Laporan", icon: Bell, permission: "REPORT_VIEW" },
-] as const satisfies ReadonlyArray<{
+type MenuItem = {
   href: string
   label: string
-  icon: typeof House
+  icon: typeof SquaresFour
   permission: Permission
-}>
+}
+
+type MenuGroup = {
+  groupLabel: string
+  items: MenuItem[]
+}
+
+const menuGroups: MenuGroup[] = [
+  {
+    groupLabel: "Operasional & Transaksi",
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
+      { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+      { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
+      { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Master Data",
+    items: [
+      { href: "/jetski", label: "Armada Jetski", icon: Waves, permission: "OPERATION_VIEW" },
+      { href: "/equipment", label: "Equipment", icon: Lifebuoy, permission: "MASTER_MANAGE" },
+      { href: "/customers", label: "Pelanggan", icon: Users, permission: "CUSTOMER_VIEW" },
+      { href: "/payment-method", label: "Metode Bayar", icon: Wallet, permission: "PAYMENT_VIEW" },
+      { href: "/outlets", label: "Outlet", icon: Buildings, permission: "MASTER_MANAGE" },
+      { href: "/users", label: "Pengguna", icon: UserGear, permission: "USER_MANAGE" },
+      { href: "/roles", label: "Role & Akses", icon: ShieldCheck, permission: "USER_MANAGE" },
+    ],
+  },
+  {
+    groupLabel: "Inventory",
+    items: [
+      { href: "/inventory/fuel", label: "Transaksi BBM", icon: Drop, permission: "FUEL_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Reporting",
+    items: [
+      { href: "/reports", label: "Laporan & Audit", icon: Bell, permission: "REPORT_VIEW" },
+    ],
+  },
+]
+
 const breadcrumbLabels: Record<string, string[]> = {
   "/dashboard": ["Dashboard"],
   "/reservasi": ["Reservasi & Penjadwalan"],
-  "/operasional": ["Operasional"],
-  "/jetski": ["Jetski"],
-  "/jetski/create": ["Jetski", "Tambah Jetski"],
-  "/pembayaran": ["Pembayaran"],
-  "/payment-method": ["Metode Pembayaran"],
-  "/customers": ["Pelanggan"],
-  "/customers/create": ["Pelanggan", "Tambah Pelanggan"],
-  "/users": ["Pengguna"],
-  "/users/create": ["Pengguna", "Tambah Pengguna"],
-  "/outlets": ["Outlet"],
-  "/reports": ["Laporan"],
+  "/operasional": ["Operasional Rental"],
+  "/pembayaran": ["Pembayaran POS"],
+  "/jetski": ["Master Data", "Armada Jetski"],
+  "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
+  "/equipment": ["Master Data", "Equipment"],
+  "/equipment/create": ["Master Data", "Equipment", "Tambah Equipment"],
+  "/payment-method": ["Master Data", "Metode Pembayaran"],
+  "/customers": ["Master Data", "Pelanggan"],
+  "/customers/create": ["Master Data", "Pelanggan", "Tambah Pelanggan"],
+  "/users": ["Master Data", "Pengguna"],
+  "/users/create": ["Master Data", "Pengguna", "Tambah Pengguna"],
+  "/roles": ["Master Data", "Role & Hak Akses"],
+  "/outlets": ["Master Data", "Outlet"],
+  "/outlets/create": ["Master Data", "Outlet", "Tambah Outlet"],
+  "/inventory/fuel": ["Inventory", "Transaksi BBM"],
+  "/reports": ["Laporan & Rekapan"],
 }
 
 type AppShellProps = {
   children: React.ReactNode
 }
 
-type SidebarContentProps = {
-  pathname: string
-  user: AuthUser
-  onNavigate?: () => void
-  onLogout?: () => void
-}
-
-function SidebarContent({ pathname, user, onNavigate, onLogout }: SidebarContentProps) {
-  return (
-    <>
-      <div className="border-b border-sidebar-border px-6 py-7">
-        <div className="flex items-center gap-2 text-lg font-bold tracking-wide text-sidebar-foreground">
-          <House weight="duotone" className="size-5" />
-          Seadoo Safari
-        </div>
-        <p className="mt-2 text-xs uppercase tracking-wider text-sidebar-foreground/55">
-          Sistem Manajemen Operasional
-        </p>
-      </div>
-      <nav className="space-y-1 px-3 py-4">
-        {menus.filter((menu) => hasPermission(user, menu.permission)).map((menu) => {
-          const active = pathname === menu.href || (menu.href !== "/dashboard" && pathname.startsWith(menu.href + "/"))
-          const Icon = menu.icon
-
-          return (
-            <Link
-              key={menu.href}
-              href={menu.href}
-              onClick={onNavigate}
-              className={cn(
-                "relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150",
-                active
-                  ? "bg-orange-500/15 font-semibold text-orange-600 shadow-xs ring-1 ring-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30"
-                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              )}
-            >
-              {active && (
-                <span className="absolute -left-1 top-2 bottom-2 w-1.5 rounded-r-full bg-orange-500 shadow-sm" />
-              )}
-              <Icon className={cn("size-4 shrink-0", active ? "text-orange-600 dark:text-orange-400" : "text-muted-foreground")} weight={active ? "fill" : "regular"} />
-              {menu.label}
-            </Link>
-          )
-        })}
-      </nav>
-      <div className="mt-6 border-t border-sidebar-border px-3 py-4">
-        <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
-          <Gear className="size-4" />
-          Pengaturan
-        </button>
-        <button
-          onClick={onLogout}
-          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground/60 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-        >
-          <SignOut className="size-4" />
-          Keluar
-        </button>
-      </div>
-    </>
-  )
-}
-
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
   const router = useRouter()
   const breadcrumbTrail = breadcrumbLabels[pathname] ?? ["Dashboard"]
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const user = useSessionUser()
 
   useEffect(() => {
-    document.body.style.overflow = mobileNavOpen ? "hidden" : ""
-    return () => {
-      document.body.style.overflow = ""
-    }
-  }, [mobileNavOpen])
-
-  useEffect(() => {
     const requiredPermission = routePermissions[pathname]
-    // Re-read live session state instead of the closured `user`, which is still
-    // null on the very first mount before useSyncExternalStore resyncs from localStorage.
     const token = getToken()
     const sessionUser = getSessionUser()
 
@@ -182,88 +163,135 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-svh bg-background">
-      <div
-        className={cn(
-          "fixed inset-0 z-40 bg-black/45 transition-opacity duration-200 lg:hidden",
-          mobileNavOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
-        )}
-        onClick={() => setMobileNavOpen(false)}
-        aria-hidden="true"
-      />
-
-      <aside
-        className={cn(
-          "fixed top-0 left-0 z-50 h-svh w-72 border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl transition-transform duration-200 lg:hidden",
-          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-        aria-label="Mobile Navigation"
-      >
-        <div className="flex items-center justify-end px-3 pt-3">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Tutup menu"
-            onClick={() => setMobileNavOpen(false)}
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
-        <SidebarContent pathname={pathname} user={user} onNavigate={() => setMobileNavOpen(false)} onLogout={handleLogout} />
-      </aside>
-
-      <div className="flex min-h-svh flex-col lg:flex-row">
-        <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:block lg:h-svh">
-          <SidebarContent pathname={pathname} user={user} onLogout={handleLogout} />
-        </aside>
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur">
-            <div className="flex h-16 items-center justify-between gap-4 px-4 md:px-6">
-              <div className="flex min-w-0 items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  className="lg:hidden"
-                  aria-label="Buka menu"
-                  onClick={() => setMobileNavOpen(true)}
-                >
-                  <List className="size-4" />
-                </Button>
-                <p className="truncate text-sm text-muted-foreground">
-                  Seadoo Safari
-                  {breadcrumbTrail.map((segment, index) => (
-                    <span key={segment}>
-                      <span className="mx-1">/</span>
-                      <span className={index === breadcrumbTrail.length - 1 ? "font-semibold text-foreground" : undefined}>
-                        {segment}
-                      </span>
-                    </span>
-                  ))}
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <ThemeToggle />
-                <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
-                  <Bell className="size-4" />
-                </Button>
-                <Avatar size="sm" className="bg-primary/15">
-                  <AvatarFallback className="bg-orange-500 font-semibold text-white">
-                    {user.username.slice(0, 1).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="text-sm font-medium text-foreground">{user.username}</span>
-                <Badge variant="active" className="ml-2">
-                  {user.role_name}
-                </Badge>
-              </div>
+    <SidebarProvider defaultOpen>
+      <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+        <SidebarHeader className="border-b border-sidebar-border px-4 py-5">
+          <div className="flex items-center gap-2.5 font-bold tracking-wide text-sidebar-foreground">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-orange-500 text-white shadow-xs">
+              <Waves weight="bold" className="size-4.5" />
             </div>
-          </header>
+            <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden">
+              <span className="text-base font-semibold leading-none">Seadoo Safari</span>
+              <span className="mt-1 text-[11px] font-normal text-muted-foreground uppercase tracking-wider">
+                Operasional POS
+              </span>
+            </div>
+          </div>
+        </SidebarHeader>
 
-          <main className="flex-1 p-4 md:p-6">{children}</main>
-        </div>
-      </div>
-    </div>
+        <SidebarContent>
+          {menuGroups.map((group) => {
+            const authorizedItems = group.items.filter((item) =>
+              hasPermission(user, item.permission)
+            )
+            if (authorizedItems.length === 0) return null
+
+            return (
+              <SidebarGroup key={group.groupLabel}>
+                <SidebarGroupLabel>{group.groupLabel}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {authorizedItems.map((menu) => {
+                      const active =
+                        pathname === menu.href ||
+                        (menu.href !== "/dashboard" && pathname.startsWith(menu.href + "/"))
+                      const Icon = menu.icon
+
+                      return (
+                        <SidebarMenuItem key={menu.href}>
+                          <SidebarMenuButton
+                            render={<Link href={menu.href} />}
+                            isActive={active}
+                            tooltip={menu.label}
+                            className={cn(
+                              "relative rounded-xl transition-all duration-150",
+                              active
+                                ? "bg-orange-500/15 font-semibold text-orange-600 shadow-xs ring-1 ring-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30"
+                                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            )}
+                          >
+                            <Icon
+                              className={cn(
+                                "size-4 shrink-0",
+                                active ? "text-orange-600 dark:text-orange-400" : "text-muted-foreground"
+                              )}
+                              weight={active ? "fill" : "regular"}
+                            />
+                            <span>{menu.label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      )
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )
+          })}
+        </SidebarContent>
+
+        <SidebarFooter className="border-t border-sidebar-border p-3">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={handleLogout}
+                tooltip="Keluar"
+                className="text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+              >
+                <SignOut className="size-4" />
+                <span>Keluar</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+
+        <SidebarRail />
+      </Sidebar>
+
+      <SidebarInset>
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-card/90 px-4 backdrop-blur md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <SidebarTrigger />
+            <p className="truncate text-sm text-muted-foreground">
+              Seadoo Safari
+              {breadcrumbTrail.map((segment, index) => (
+                <span key={segment}>
+                  <span className="mx-1">/</span>
+                  <span
+                    className={
+                      index === breadcrumbTrail.length - 1
+                        ? "font-semibold text-foreground"
+                        : undefined
+                    }
+                  >
+                    {segment}
+                  </span>
+                </span>
+              ))}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
+              <Bell className="size-4" />
+            </Button>
+            <Avatar size="sm" className="bg-primary/15">
+              <AvatarFallback className="bg-orange-500 font-semibold text-white">
+                {user.username.slice(0, 1).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span className="hidden text-sm font-medium text-foreground sm:inline-block">
+              {user.username}
+            </span>
+            <Badge variant="active" className="ml-1 hidden sm:inline-flex">
+              {user.role_name}
+            </Badge>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 md:p-6">{children}</main>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
+

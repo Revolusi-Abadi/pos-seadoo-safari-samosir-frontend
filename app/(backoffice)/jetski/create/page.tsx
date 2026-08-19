@@ -1,9 +1,11 @@
 "use client"
 
-import { ArrowLeft, Check } from "@phosphor-icons/react"
+import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import {
   ApiError,
   createJetski,
@@ -54,7 +57,8 @@ export default function CreateJetskiPage() {
     getOutlets()
       .then(setOutlets)
       .catch((requestError) => {
-        console.error("Gagal memuat outlet:", requestError)
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat daftar outlet."
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoadingOutlets(false)
@@ -89,18 +93,24 @@ export default function CreateJetskiPage() {
     setError(null)
 
     if (!jetskiName.trim()) {
-      setError("Nama unit jetski wajib diisi.")
+      const msg = "Nama unit jetski wajib diisi."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (!outletId) {
-      setError("Silakan pilih outlet penempatan jetski.")
+      const msg = "Silakan pilih outlet penempatan jetski."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     const parsedHourMeter = Number(hourMeter)
     if (isNaN(parsedHourMeter) || parsedHourMeter < 0) {
-      setError("Jam mesin (hour meter) harus berupa angka positif.")
+      const msg = "Jam mesin (hour meter) harus berupa angka positif."
+      setError(msg)
+      toast.error(msg)
       return
     }
 
@@ -114,9 +124,12 @@ export default function CreateJetskiPage() {
         status,
         hour_meter: parsedHourMeter,
       })
+      toast.success("Unit jetski baru berhasil ditambahkan!")
       router.push("/jetski")
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "Gagal menambahkan jetski.")
+      const msg = requestError instanceof ApiError ? requestError.message : "Gagal menambahkan jetski."
+      setError(msg)
+      toast.error(msg)
       setIsSubmitting(false)
     }
   }
@@ -133,7 +146,13 @@ export default function CreateJetskiPage() {
         <ArrowLeft className="size-4" /> Kembali ke Daftar Jetski
       </Button>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Menyimpan Data</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card className={sectionCardClass}>
         <CardHeader>
@@ -248,7 +267,15 @@ export default function CreateJetskiPage() {
                 Batal
               </Button>
               <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Check className="size-4" weight="bold" /> {isSubmitting ? "Menyimpan..." : "Tambah Jetski"}
+                {isSubmitting ? (
+                  <>
+                    <Spinner className="size-4" /> Menyimpan...
+                  </>
+                ) : (
+                  <>
+                    <Check className="size-4" weight="bold" /> Tambah Jetski
+                  </>
+                )}
               </Button>
             </div>
           </form>

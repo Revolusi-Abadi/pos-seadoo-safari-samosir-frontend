@@ -1,3 +1,6 @@
+import { Info } from "@phosphor-icons/react"
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,6 +21,18 @@ export default function OperasionalPage() {
 
   return (
     <div className="space-y-5">
+      <Alert variant="info" className="border-sky-500/30 bg-sky-500/10 text-sky-950 dark:text-sky-200">
+        <Info className="size-5 text-sky-600 dark:text-sky-400" />
+        <div>
+          <AlertTitle className="font-semibold text-sky-900 dark:text-sky-100">
+            Status Integrasi API: Mock Data Mode
+          </AlertTitle>
+          <AlertDescription className="text-sky-800 dark:text-sky-300">
+            REST API untuk Kontrol Operasional Lapangan (Start, Finish, Check-in/out & Ekstensi Sewa) belum dibuat di server backend. Halaman ini dibangun mengacu pada alur TSD v0.1 (Section 4.6 & 4.7).
+          </AlertDescription>
+        </div>
+      </Alert>
+
       <div className={sectionHeroClass}>
         <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">{data.dateLabel}</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">{data.title}</h1>

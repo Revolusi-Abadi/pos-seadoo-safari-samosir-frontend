@@ -1,9 +1,11 @@
 "use client"
 
-import { Buildings, CaretDown, CaretUp, MagnifyingGlass, Plus } from "@phosphor-icons/react"
+import { Buildings, CaretDown, CaretUp, MagnifyingGlass, Plus, WarningCircle } from "@phosphor-icons/react"
 import Link from "next/link"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { PermissionGate } from "@/components/permission-gate"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -49,7 +51,11 @@ export default function OutletsPage() {
   useEffect(() => {
     getOutlets()
       .then(setOutlets)
-      .catch((requestError) => setError(requestError instanceof ApiError ? requestError.message : "Gagal memuat outlet."))
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data outlet."
+        setError(msg)
+        toast.error(msg)
+      })
       .finally(() => setIsLoading(false))
   }, [])
 
@@ -111,7 +117,13 @@ export default function OutletsPage() {
         <p className="text-muted-foreground">Kelola daftar outlet Seadoo Safari Samosir.</p>
       </div>
 
-      {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Data Outlet</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Card className={sectionCardClass}>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
