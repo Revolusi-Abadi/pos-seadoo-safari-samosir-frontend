@@ -451,40 +451,54 @@ export default function ReservasiPage() {
                       </div>
 
                       {scheduleHours.map((hour) => {
-                        const slot = row.slots.find((s) => {
+                        const startingSlots = row.slots.filter((s) => {
                           try {
                             const sDate = new Date(s.start_time)
-                            const eDate = new Date(s.end_time)
-                            const sHour = sDate.getHours()
-                            const eHour = eDate.getHours()
-                            return hour >= sHour && (hour < eHour || (hour === eHour && eDate.getMinutes() > 0))
+                            return sDate.getHours() === hour
                           } catch {
                             return false
                           }
                         })
 
-                        const isStartHour = slot && new Date(slot.start_time).getHours() === hour
-
                         return (
                           <div
                             key={`${row.jetski_id}-${hour}`}
-                            className="flex min-h-16 items-center border-t border-r border-border px-1 py-1 relative"
+                            className="flex min-h-16 items-center border-t border-r border-border p-1 relative"
                           >
-                            {slot && isStartHour ? (
-                              <div
-                                className={cn(
-                                  "w-full rounded-lg p-2 text-xs font-semibold z-10 shadow-xs",
-                                  slot.status === "COMPLETED"
-                                    ? "bg-emerald-500 text-white"
-                                    : slot.status === "CHECKED_IN"
-                                    ? "bg-blue-600 text-white"
-                                    : "bg-orange-500 text-white"
-                                )}
-                              >
-                                <p className="truncate text-[11px] leading-tight">{slot.customer_name || "Pelanggan"}</p>
-                                <p className="text-[9px] opacity-90 mt-0.5">{slot.duration_minutes} Menit</p>
-                              </div>
-                            ) : null}
+                            {startingSlots.map((slot) => {
+                              const sDate = new Date(slot.start_time)
+                              const eDate = new Date(slot.end_time)
+                              const startMinute = sDate.getMinutes()
+                              const durationMinutes = slot.duration_minutes || Math.max(15, Math.round((eDate.getTime() - sDate.getTime()) / 60000))
+                              const leftPercent = (startMinute / 60) * 100
+                              const widthPercent = (durationMinutes / 60) * 100
+
+                              return (
+                                <div
+                                  key={slot.booking_id || slot.start_time}
+                                  style={{
+                                    left: `calc(${leftPercent}% + 4px)`,
+                                    width: `calc(${widthPercent}% - 8px)`,
+                                  }}
+                                  className={cn(
+                                    "absolute top-2 bottom-2 z-20 rounded-lg p-2 text-xs font-semibold shadow-md flex flex-col justify-center overflow-hidden transition-all pointer-events-auto",
+                                    slot.status === "COMPLETED"
+                                      ? "bg-emerald-500 text-white"
+                                      : slot.status === "CHECKED_IN"
+                                      ? "bg-blue-600 text-white"
+                                      : "bg-orange-500 text-white"
+                                  )}
+                                >
+                                  <p className="truncate text-xs font-bold leading-tight">
+                                    {slot.customer_name || "Pelanggan"}
+                                  </p>
+                                  <p className="text-[10px] opacity-95 font-mono mt-0.5 font-medium truncate">
+                                    {new Date(slot.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
+                                    {new Date(slot.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} · {slot.duration_minutes} Menit
+                                  </p>
+                                </div>
+                              )
+                            })}
                           </div>
                         )
                       })}
