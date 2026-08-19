@@ -8,7 +8,6 @@ import {
   Lifebuoy,
   MagnifyingGlass,
   Plus,
-  Tag,
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
@@ -20,8 +19,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { Input } from "@/components/ui/input"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import {
   Select,
   SelectContent,
@@ -42,13 +41,14 @@ import {
   getEquipments,
   type Equipment,
 } from "@/lib/api-client"
-import { metricCardClass, sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah } from "@/lib/utils"
 
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
-  { value: "ACTIVE", label: "Aktif" },
+  { value: "ACTIVE", label: "Aktif (Tersedia)" },
   { value: "INACTIVE", label: "Nonaktif" },
+  { value: "MAINTENANCE", label: "Dalam Perawatan" },
 ] as const
 
 type SortKey = "equipment_code" | "equipment_name" | "rental_price" | "status"
@@ -71,10 +71,10 @@ export default function EquipmentPage() {
     getEquipments()
       .then((data) => {
         setEquipments(data)
-        toast.success("Data equipment berhasil dimuat.")
+        toast.success("Data equipment berhasil diperbarui.")
       })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data equipment."
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data equipment."
         setError(msg)
         toast.error(msg)
       })
@@ -86,8 +86,8 @@ export default function EquipmentPage() {
   useEffect(() => {
     getEquipments()
       .then(setEquipments)
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data equipment."
+      .catch((requestError) => {
+        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data equipment."
         setError(msg)
         toast.error(msg)
       })
@@ -107,12 +107,12 @@ export default function EquipmentPage() {
     const keyword = searchTerm.trim().toLowerCase()
 
     const filtered = equipments.filter((item) => {
-      const typeName = item.equipment_type?.type_name ?? ""
       const matchesKeyword =
         keyword.length === 0 ||
         item.equipment_name.toLowerCase().includes(keyword) ||
-        item.equipment_code.toLowerCase().includes(keyword) ||
-        typeName.toLowerCase().includes(keyword)
+        (item.equipment_code && item.equipment_code.toLowerCase().includes(keyword)) ||
+        (item.equipment_type?.type_name && item.equipment_type.type_name.toLowerCase().includes(keyword))
+
       const matchesStatus = statusFilter === "ALL" || item.status === statusFilter
       return matchesKeyword && matchesStatus
     })
@@ -122,7 +122,9 @@ export default function EquipmentPage() {
       if (sortKey === "rental_price") {
         result = a.rental_price - b.rental_price
       } else {
-        result = String(a[sortKey] ?? "").localeCompare(String(b[sortKey] ?? ""))
+        const valA = a[sortKey] || ""
+        const valB = b[sortKey] || ""
+        result = String(valA).localeCompare(String(valB))
       }
       return sortDirection === "asc" ? result : -result
     })
@@ -133,7 +135,7 @@ export default function EquipmentPage() {
     setSearchTerm(searchInput)
   }
 
-  function handleSort(column: SortKey) {
+  function toggleSort(column: SortKey) {
     if (sortKey === column) {
       setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"))
     } else {
@@ -144,11 +146,7 @@ export default function EquipmentPage() {
 
   function renderSortIcon(column: SortKey) {
     if (sortKey !== column) return null
-    return sortDirection === "asc" ? (
-      <CaretUp className="inline size-3.5 ml-1" />
-    ) : (
-      <CaretDown className="inline size-3.5 ml-1" />
-    )
+    return sortDirection === "asc" ? <CaretUp className="size-3" /> : <CaretDown className="size-3" />
   }
 
   return (
@@ -216,119 +214,109 @@ export default function EquipmentPage() {
 
       {/* Main Table Card */}
       <Card className={sectionCardClass}>
-        <CardHeader className="gap-3 border-b border-border/80">
-          <div>
-            <CardTitle className="text-lg font-semibold text-foreground">Daftar Equipment</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Total {visibleEquipments.length} item ditemukan
-            </p>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/80">
+          <div className="flex items-center gap-2">
+            <Lifebuoy className="size-5 text-orange-500" />
+            <CardTitle>Daftar Equipment</CardTitle>
           </div>
           <CardAction>
             <Button render={<Link href="/equipment/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-              <Plus className="size-4" weight="bold" /> Tambah Equipment
+              <Plus className="size-4" /> Tambah Equipment
             </Button>
           </CardAction>
         </CardHeader>
 
         <CardContent className="space-y-4 pt-5">
           {/* Filter Bar */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <form onSubmit={handleSearchSubmit} className="flex flex-1 items-center gap-2">
-              <div className="relative flex-1">
-                <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Cari kode, nama, atau tipe equipment..."
-                  className="pl-9"
-                />
-              </div>
-              <Button type="submit" variant="secondary" className="shrink-0">
-                Cari
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Cari kode, nama, atau tipe equipment..."
+                aria-label="Cari equipment"
+              />
+              <Button type="submit" variant="outline">
+                <MagnifyingGlass className="size-4" /> Cari
               </Button>
             </form>
 
-            <div className="w-full md:w-52 shrink-0">
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Pilih status" />
-                </SelectTrigger>
-                <SelectContent>
-                  {statusFilterOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <Select
+              items={statusFilterOptions}
+              value={statusFilter}
+              onValueChange={(val) => {
+                if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
+              }}
+            >
+              <SelectTrigger className="w-full md:w-56" aria-label="Filter status equipment">
+                <SelectValue placeholder="Pilih status" />
+              </SelectTrigger>
+              <SelectContent>
+                {statusFilterOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          {/* Table */}
-          <div className="rounded-xl border border-border overflow-hidden">
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground py-4">Memuat data equipment...</p>
+          ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12 text-center">#</TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => handleSort("equipment_code")}>
-                    Kode {renderSortIcon("equipment_code")}
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("equipment_code")} className="flex items-center gap-1">
+                      Kode {renderSortIcon("equipment_code")}
+                    </button>
                   </TableHead>
-                  <TableHead className="cursor-pointer" onClick={() => handleSort("equipment_name")}>
-                    Nama Equipment {renderSortIcon("equipment_name")}
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("equipment_name")} className="flex items-center gap-1">
+                      Nama Equipment {renderSortIcon("equipment_name")}
+                    </button>
                   </TableHead>
                   <TableHead>Tipe</TableHead>
-                  <TableHead className="cursor-pointer text-right" onClick={() => handleSort("rental_price")}>
-                    Harga Sewa / Add-on {renderSortIcon("rental_price")}
+                  <TableHead className="text-right">
+                    <button type="button" onClick={() => toggleSort("rental_price")} className="flex items-center gap-1 ml-auto">
+                      Harga Sewa {renderSortIcon("rental_price")}
+                    </button>
                   </TableHead>
-                  <TableHead>Satuan (UOM)</TableHead>
-                  <TableHead className="cursor-pointer text-center" onClick={() => handleSort("status")}>
-                    Status {renderSortIcon("status")}
+                  <TableHead>Satuan</TableHead>
+                  <TableHead>
+                    <button type="button" onClick={() => toggleSort("status")} className="flex items-center gap-1">
+                      Status {renderSortIcon("status")}
+                    </button>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
+                {visibleEquipments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
-                      Memuat data equipment...
-                    </TableCell>
-                  </TableRow>
-                ) : visibleEquipments.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
-                      Tidak ada equipment yang sesuai kriteria filter.
+                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
+                      Tidak ada equipment yang cocok.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  visibleEquipments.map((item, index) => (
+                  visibleEquipments.map((item) => (
                     <TableRow key={item.equipment_id}>
-                      <TableCell className="text-center text-xs text-muted-foreground">{index + 1}</TableCell>
-                      <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
+                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                         {item.equipment_code}
                       </TableCell>
                       <TableCell className="font-medium text-foreground">
-                        <div className="flex items-center gap-2">
-                          <Tag className="size-4 text-muted-foreground shrink-0" />
-                          <span>{item.equipment_name}</span>
-                        </div>
+                        {item.equipment_name}
                       </TableCell>
                       <TableCell>
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                          {item.equipment_type?.type_name ?? item.equipment_type?.type_code ?? "-"}
-                        </span>
+                        {item.equipment_type?.type_name ?? item.equipment_type?.type_code ?? "-"}
                       </TableCell>
-                      <TableCell className="text-right font-medium text-foreground">
+                      <TableCell className="text-right font-medium font-mono text-foreground">
                         {formatRupiah(item.rental_price)}
                       </TableCell>
                       <TableCell className="text-xs uppercase text-muted-foreground">
                         {item.uom?.uom_name ?? item.uom?.uom_code ?? "PCS"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell>
                         <StatusBadge status={item.status} />
                       </TableCell>
                     </TableRow>
@@ -336,7 +324,7 @@ export default function EquipmentPage() {
                 )}
               </TableBody>
             </Table>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>
