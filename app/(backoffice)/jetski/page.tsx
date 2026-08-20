@@ -61,7 +61,7 @@ export default function JetskiPage() {
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
 
-  function loadData() {
+  function loadData(isManual = false) {
     setIsLoading(true)
     setError(null)
 
@@ -69,6 +69,9 @@ export default function JetskiPage() {
       .then(([jetskiData, outletData]) => {
         setUnits(jetskiData)
         setOutlets(outletData)
+        if (isManual) {
+          toast.success("Data armada jetski berhasil diperbarui.")
+        }
       })
       .catch((requestError) => {
         const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data armada jetski."
@@ -170,18 +173,13 @@ export default function JetskiPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={isLoading}
               className="gap-1.5"
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan Data
             </Button>
-            <PermissionGate permission="OPERATION_EXECUTE">
-              <Button render={<Link href="/jetski/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Plus className="size-4" /> Tambah Jetski
-              </Button>
-            </PermissionGate>
           </div>
         </div>
       </div>

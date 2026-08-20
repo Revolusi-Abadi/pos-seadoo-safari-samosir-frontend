@@ -38,13 +38,16 @@ export default function CustomersPage() {
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
 
-  function loadData() {
+  function loadData(isManual = false) {
     setIsLoading(true)
     setError(null)
 
     getCustomers()
       .then((data) => {
         setCustomers(data)
+        if (isManual) {
+          toast.success("Data pelanggan berhasil diperbarui.")
+        }
       })
       .catch((requestError) => {
         const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pelanggan."
@@ -135,18 +138,13 @@ export default function CustomersPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={isLoading}
               className="gap-1.5"
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan Data
             </Button>
-            <PermissionGate permission="CUSTOMER_MANAGE">
-              <Button render={<Link href="/customers/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Plus className="size-4" /> Tambah Pelanggan
-              </Button>
-            </PermissionGate>
           </div>
         </div>
       </div>

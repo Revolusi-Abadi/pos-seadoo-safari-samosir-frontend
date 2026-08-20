@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  ArrowClockwise,
   Buildings,
   CheckCircle,
   Plus,
@@ -8,6 +9,7 @@ import {
 } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
@@ -21,8 +23,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { getOutlets, type Outlet } from "@/lib/api-client"
+import { ApiError, getOutlets, type Outlet } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
 
 const statusOptions = [
   { value: "ALL", label: "Semua Status" },
@@ -35,17 +38,26 @@ export default function OutletsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]["value"]>("ALL")
 
-  useEffect(() => {
+  function loadData(isManual = false) {
+    setIsLoading(true)
     getOutlets()
       .then((data) => {
         setOutlets(data)
+        if (isManual) {
+          toast.success("Data outlet berhasil diperbarui.")
+        }
       })
       .catch((err) => {
-        console.error("Gagal memuat outlet:", err)
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat outlet."
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
       })
+  }
+
+  useEffect(() => {
+    loadData()
   }, [])
 
   const counts = useMemo(() => {
@@ -111,11 +123,18 @@ export default function OutletsPage() {
               Kelola cabang operasional, pos dermaga, dan lokasi rental Seadoo Safari Samosir.
             </p>
           </div>
-          <PermissionGate permission="MASTER_MANAGE">
-            <Button render={<Link href="/outlets/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-              <Plus className="size-4" /> Tambah Outlet
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadData(true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
             </Button>
-          </PermissionGate>
+          </div>
         </div>
       </div>
 

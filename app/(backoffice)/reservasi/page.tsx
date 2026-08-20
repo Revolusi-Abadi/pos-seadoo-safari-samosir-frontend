@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { PermissionGate } from "@/components/permission-gate"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -72,7 +73,7 @@ export default function ReservasiPage() {
   const [notes, setNotes] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function loadScheduler(date: string) {
+  function loadScheduler(date: string, isManual = false) {
     setIsLoading(true)
     setError(null)
 
@@ -86,6 +87,9 @@ export default function ReservasiPage() {
             second: "2-digit",
           })
         )
+        if (isManual) {
+          toast.success("Jadwal reservasi berhasil diperbarui.")
+        }
       })
       .catch((err) => {
         const msg = err instanceof ApiError ? err.message : "Gagal memuat jadwal scheduler."
@@ -98,8 +102,6 @@ export default function ReservasiPage() {
   }
 
   useEffect(() => {
-    loadScheduler(selectedDate)
-
     getJetskis()
       .then((data) => {
         setJetskis(data)
@@ -118,6 +120,10 @@ export default function ReservasiPage() {
         }
       })
       .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    loadScheduler(selectedDate)
   }, [selectedDate])
 
   const selectedDurationObj = useMemo(() => {
@@ -218,7 +224,7 @@ export default function ReservasiPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadScheduler(selectedDate)}
+              onClick={() => loadScheduler(selectedDate, true)}
               disabled={isLoading}
               className="gap-1.5"
             >
@@ -270,13 +276,19 @@ export default function ReservasiPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground">Tanggal Sewa *</label>
-                    <Input
-                      type="date"
-                      value={selectedDate}
-                      onChange={(e) => setSelectedDate(e.target.value)}
-                      className="mt-1"
-                      required
-                    />
+                    <div className="mt-1">
+                      <DatePicker
+                        value={selectedDate ? new Date(selectedDate + "T00:00:00") : undefined}
+                        onChange={(d) => {
+                          if (d) {
+                            const year = d.getFullYear()
+                            const month = String(d.getMonth() + 1).padStart(2, "0")
+                            const day = String(d.getDate()).padStart(2, "0")
+                            setSelectedDate(`${year}-${month}-${day}`)
+                          }
+                        }}
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-muted-foreground">Jam Mulai *</label>
@@ -348,9 +360,9 @@ export default function ReservasiPage() {
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground">Catatan / Keterangan</label>
                   <Input
+                    placeholder="Contoh: Permintaan pelampung ukuran XL"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="misal: Permintaan instruktur pendamping"
                     className="mt-1"
                   />
                 </div>
@@ -377,16 +389,30 @@ export default function ReservasiPage() {
 
         {/* Timetable Scheduler Grid */}
         <Card className={cn(sectionCardClass, "border-blue-500/50")}>
-          <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <CardTitle>Jadwal Timetable Armada</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Tanggal {selectedDate} · {schedulerData?.total_jetskis ?? jetskis.length} unit terdaftar
+                Monitoring slot sewa armada jetski harian
               </p>
             </div>
-            <Badge className="bg-muted text-foreground">
-              {lastUpdated ? `Diperbarui ${lastUpdated}` : "Sinkronisasi Live"}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <DatePicker
+                value={selectedDate ? new Date(selectedDate + "T00:00:00") : undefined}
+                onChange={(d) => {
+                  if (d) {
+                    const year = d.getFullYear()
+                    const month = String(d.getMonth() + 1).padStart(2, "0")
+                    const day = String(d.getDate()).padStart(2, "0")
+                    setSelectedDate(`${year}-${month}-${day}`)
+                  }
+                }}
+                className="w-48"
+              />
+              <Badge className="bg-muted text-foreground shrink-0 hidden md:inline-flex">
+                {lastUpdated ? `Diperbarui ${lastUpdated}` : "Live"}
+              </Badge>
+            </div>
           </CardHeader>
 
           <CardContent className="space-y-4">

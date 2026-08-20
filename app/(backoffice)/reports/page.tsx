@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -65,7 +66,7 @@ export default function ReportsPage() {
   const [fuelReport, setFuelReport] = useState<FuelJetskiSummary[]>([])
   const [auditLogs, setAuditLogs] = useState<SystemActivityLog[]>([])
 
-  function loadAllReports(sDate: string, eDate: string) {
+  function loadAllReports(sDate: string, eDate: string, isManual = false) {
     setIsLoading(true)
     setError(null)
 
@@ -82,6 +83,9 @@ export default function ReportsPage() {
         setUtilizationReport(uReport)
         setFuelReport(fReport)
         setAuditLogs(aLogs)
+        if (isManual) {
+          toast.success("Data laporan berhasil diperbarui.")
+        }
       })
       .catch((err) => {
         const msg = err instanceof ApiError ? err.message : "Gagal memuat laporan eksekutif dari API."
@@ -98,8 +102,7 @@ export default function ReportsPage() {
   }, [])
 
   function handleFilterSubmit() {
-    loadAllReports(startDate, endDate)
-    toast.success("Filter periode laporan berhasil diterapkan.")
+    loadAllReports(startDate, endDate, true)
   }
 
   return (
@@ -118,7 +121,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadAllReports(startDate, endDate)}
+              onClick={() => loadAllReports(startDate, endDate, true)}
               disabled={isLoading}
               className="gap-1.5"
             >
@@ -154,24 +157,36 @@ export default function ReportsPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <label className="text-xs text-muted-foreground">Dari:</label>
-              <Input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-auto text-xs"
+              <label className="text-xs font-medium text-muted-foreground whitespace-nowrap">Dari:</label>
+              <DatePicker
+                value={startDate ? new Date(startDate + "T00:00:00") : undefined}
+                onChange={(d) => {
+                  if (d) {
+                    const year = d.getFullYear()
+                    const month = String(d.getMonth() + 1).padStart(2, "0")
+                    const day = String(d.getDate()).padStart(2, "0")
+                    setStartDate(`${year}-${month}-${day}`)
+                  }
+                }}
+                className="w-44"
               />
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs text-muted-foreground">Sampai:</label>
-              <Input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-auto text-xs"
+              <label className="text-xs font-medium text-muted-foreground whitespace-nowrap">Sampai:</label>
+              <DatePicker
+                value={endDate ? new Date(endDate + "T00:00:00") : undefined}
+                onChange={(d) => {
+                  if (d) {
+                    const year = d.getFullYear()
+                    const month = String(d.getMonth() + 1).padStart(2, "0")
+                    const day = String(d.getDate()).padStart(2, "0")
+                    setEndDate(`${year}-${month}-${day}`)
+                  }
+                }}
+                className="w-44"
               />
             </div>
-            <Button onClick={handleFilterSubmit} variant="outline" size="sm">
+            <Button onClick={handleFilterSubmit} variant="default" size="sm" className="bg-orange-500 text-white hover:bg-orange-600">
               Terapkan Filter
             </Button>
           </div>

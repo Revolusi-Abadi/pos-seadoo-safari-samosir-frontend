@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  ArrowClockwise,
   CreditCard,
   Key,
   Plus,
@@ -11,6 +12,7 @@ import {
 } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
@@ -23,8 +25,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { getUsers, type BackofficeUser } from "@/lib/api-client"
+import { ApiError, getUsers, type BackofficeUser } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
 
 const roleFilterOptions = [
   { value: "ALL", label: "Semua Role" },
@@ -54,17 +57,26 @@ export default function UsersPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [roleFilter, setRoleFilter] = useState<(typeof roleFilterOptions)[number]["value"]>("ALL")
 
-  useEffect(() => {
+  function loadData(isManual = false) {
+    setIsLoading(true)
     getUsers()
       .then((data) => {
         setUsers(data)
+        if (isManual) {
+          toast.success("Data pengguna berhasil diperbarui.")
+        }
       })
       .catch((err) => {
-        console.error("Gagal memuat pengguna:", err)
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat pengguna."
+        toast.error(msg)
       })
       .finally(() => {
         setIsLoading(false)
       })
+  }
+
+  useEffect(() => {
+    loadData()
   }, [])
 
   // Calculate Metric Counts
@@ -134,9 +146,18 @@ export default function UsersPage() {
               Kelola akun staf, hak akses, dan perizinan sistem POS Seadoo Safari Samosir.
             </p>
           </div>
-          <Button render={<Link href="/users/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-            <Plus className="size-4" /> Tambah Pengguna
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadData(true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
         </div>
       </div>
 

@@ -39,13 +39,16 @@ export default function PaymentMethodsPage() {
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]["value"]>("ALL")
 
-  function loadData() {
+  function loadData(isManual = false) {
     setIsLoading(true)
     setError(null)
 
     getPaymentMethods()
       .then((data) => {
         setMethods(data)
+        if (isManual) {
+          toast.success("Data metode pembayaran berhasil diperbarui.")
+        }
       })
       .catch((requestError) => {
         const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat metode pembayaran."
@@ -122,7 +125,7 @@ export default function PaymentMethodsPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={isLoading}
               className="gap-1.5"
             >

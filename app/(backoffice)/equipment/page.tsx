@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  ArrowClockwise,
   CheckCircle,
   Lifebuoy,
   Plus,
@@ -27,7 +28,7 @@ import {
 import { StatusBadge } from "@/components/ui/status-badge"
 import { ApiError, getEquipments, type Equipment } from "@/lib/api-client"
 import { getStatusBadgeClass, sectionHeroClass } from "@/lib/ui-style"
-import { formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah } from "@/lib/utils"
 
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
@@ -42,12 +43,15 @@ export default function EquipmentPage() {
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
 
-  function loadEquipments() {
+  function loadEquipments(isManual = false) {
     setIsLoading(true)
     setError(null)
     getEquipments()
       .then((data) => {
         setEquipments(data)
+        if (isManual) {
+          toast.success("Data equipment berhasil diperbarui.")
+        }
       })
       .catch((err) => {
         const msg = err instanceof ApiError ? err.message : "Gagal memuat data equipment."
@@ -146,9 +150,18 @@ export default function EquipmentPage() {
               Kelola katalog perlengkapan pelampung, helm, add-on, dan peralatan pendukung penyewaan jetski.
             </p>
           </div>
-          <Button render={<Link href="/equipment/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
-            <Plus className="size-4" /> Tambah Equipment
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadEquipments(true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
+            </Button>
+          </div>
         </div>
       </div>
 

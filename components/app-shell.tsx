@@ -206,14 +206,14 @@ export function AppShell({ children }: AppShellProps) {
                             className={cn(
                               "relative rounded-xl transition-all duration-150",
                               active
-                                ? "bg-orange-500/15 font-semibold text-orange-600 shadow-xs ring-1 ring-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30"
+                                ? "!bg-orange-100/90 !text-orange-700 font-semibold shadow-xs ring-1 ring-orange-400/50 data-active:!bg-orange-100/90 data-active:!text-orange-700 dark:!bg-orange-500/20 dark:!text-orange-400 dark:ring-orange-500/30 dark:data-active:!bg-orange-500/20 dark:data-active:!text-orange-400"
                                 : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                           >
                             <Icon
                               className={cn(
                                 "size-4 shrink-0",
-                                active ? "text-orange-600 dark:text-orange-400" : "text-muted-foreground"
+                                active ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground"
                               )}
                               weight={active ? "fill" : "regular"}
                             />
