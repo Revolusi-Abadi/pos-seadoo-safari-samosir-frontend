@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 export type MetricCardTone =
@@ -80,14 +81,23 @@ export function MetricCard({
         )}
       >
         <div className="flex items-center justify-between">
-          <div className="space-y-1">
+          <div className="space-y-1 flex-1">
             <p className="text-xs font-medium text-muted-foreground">{title}</p>
-            <h3 className="text-2xl font-bold font-heading text-foreground">
-              {isLoading ? "..." : value}
-            </h3>
-            {description ? (
-              <p className="text-[11px] text-muted-foreground">{description}</p>
-            ) : null}
+            {isLoading ? (
+              <div className="py-1 space-y-1">
+                <Skeleton className="h-7 w-20 rounded" />
+                <Skeleton className="h-3 w-28 rounded" />
+              </div>
+            ) : (
+              <>
+                <h3 className="text-2xl font-bold font-heading text-foreground">
+                  {value}
+                </h3>
+                {description ? (
+                  <p className="text-[11px] text-muted-foreground">{description}</p>
+                ) : null}
+              </>
+            )}
           </div>
           {icon ? (
             <div
@@ -104,7 +114,7 @@ export function MetricCard({
     )
   }
 
-  // Default "accent-left" variant (matching standardized metric cards with left colored border)
+  // Default "accent-left" variant
   return (
     <div
       className={cn(
@@ -122,12 +132,21 @@ export function MetricCard({
         ) : null}
       </div>
       <div>
-        <h3 className="text-2xl font-bold font-heading text-foreground">
-          {isLoading ? "..." : value}
-        </h3>
-        {description ? (
-          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-        ) : null}
+        {isLoading ? (
+          <div className="space-y-1.5 py-0.5">
+            <Skeleton className="h-7 w-20 rounded" />
+            <Skeleton className="h-3 w-28 rounded" />
+          </div>
+        ) : (
+          <>
+            <h3 className="text-2xl font-bold font-heading text-foreground">
+              {value}
+            </h3>
+            {description ? (
+              <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   )

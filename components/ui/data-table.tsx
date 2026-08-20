@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
@@ -243,17 +244,35 @@ export function DataTable<T extends Record<string, any>>({
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-36 text-center text-sm text-muted-foreground"
-                >
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <Spinner className="size-6 text-orange-500" />
-                    <span>Memuat data tabel...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
+              Array.from({ length: 5 }).map((_, rowIndex) => (
+                <TableRow key={`skeleton-row-${rowIndex}`}>
+                  {columns.map((col, colIndex) => (
+                    <TableCell
+                      key={`skeleton-cell-${rowIndex}-${colIndex}`}
+                      className={cn(
+                        col.align === "center" && "text-center",
+                        col.align === "right" && "text-right",
+                        col.className
+                      )}
+                    >
+                      <Skeleton
+                        className={cn(
+                          "h-5 my-0.5 rounded",
+                          col.align === "center"
+                            ? "mx-auto w-16"
+                            : col.align === "right"
+                            ? "ml-auto w-20"
+                            : colIndex === 0
+                            ? "w-24"
+                            : colIndex === 1
+                            ? "w-36"
+                            : "w-full max-w-[85%]"
+                        )}
+                      />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
             ) : sortedData.length === 0 ? (
               <TableRow>
                 <TableCell
