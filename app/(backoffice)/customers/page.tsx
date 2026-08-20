@@ -159,7 +159,6 @@ export default function CustomersPage() {
 
       <DataTable
         title="Daftar Pelanggan"
-        description="Kelola data tamu dan wisatawan untuk transaksi rental."
         icon={<Users className="size-5 text-orange-500" />}
         columns={columns}
         data={filteredCustomers}

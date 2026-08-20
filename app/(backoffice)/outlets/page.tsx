@@ -167,7 +167,6 @@ export default function OutletsPage() {
 
       <DataTable
         title="Daftar Outlet"
-        description="Kelola pos dermaga dan cabang operasional rental."
         icon={<Buildings className="size-5 text-orange-500" />}
         columns={columns}
         data={filteredOutlets}

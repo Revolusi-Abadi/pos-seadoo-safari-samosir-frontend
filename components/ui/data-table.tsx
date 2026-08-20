@@ -41,6 +41,7 @@ export type ColumnDef<T> = {
 export type DataTableProps<T> = {
   title?: string
   description?: string
+  lastUpdated?: string | Date
   icon?: React.ReactNode
   columns: ColumnDef<T>[]
   data: T[]
@@ -60,6 +61,7 @@ export type DataTableProps<T> = {
 export function DataTable<T extends Record<string, any>>({
   title,
   description,
+  lastUpdated,
   icon,
   columns,
   data,
@@ -79,6 +81,31 @@ export function DataTable<T extends Record<string, any>>({
   const [sortKey, setSortKey] = React.useState<string | null>(null)
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("asc")
   const [currentPage, setCurrentPage] = React.useState(1)
+  const [internalLastUpdated, setInternalLastUpdated] = React.useState<string>("")
+
+  React.useEffect(() => {
+    if (!isLoading) {
+      setInternalLastUpdated(
+        new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      )
+    }
+  }, [data, isLoading])
+
+  const formattedLastUpdated = React.useMemo(() => {
+    if (lastUpdated) {
+      if (typeof lastUpdated === "string") return lastUpdated
+      return lastUpdated.toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    }
+    return internalLastUpdated
+  }, [lastUpdated, internalLastUpdated])
 
   // Filter Search
   const filteredData = React.useMemo(() => {
@@ -151,36 +178,38 @@ export function DataTable<T extends Record<string, any>>({
   }
 
   return (
-    <Card className={cn(sectionCardClass, className)}>
+    <Card className={cn(sectionCardClass, "gap-0 py-0 overflow-hidden", className)}>
       {title ? (
-        <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/80 pb-4">
+        <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/80 px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-2.5">
             {icon || <TableIcon className="size-5 text-orange-500" />}
             <div>
-              <CardTitle>{title}</CardTitle>
+              <CardTitle className="text-base">{title}</CardTitle>
               {description ? (
                 <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-              ) : null}
+              ) : formattedLastUpdated ? (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Terakhir diperbarui: {formattedLastUpdated}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground mt-0.5">Memuat data...</p>
+              )}
             </div>
           </div>
           <CardAction className="flex items-center gap-2">
-            {badgeCount !== undefined ? (
+            {badgeCount ? (
               <Badge className="bg-muted text-foreground font-mono">
                 {badgeCount}
               </Badge>
-            ) : (
-              <Badge className="bg-muted text-muted-foreground font-mono">
-                {data.length} Data
-              </Badge>
-            )}
+            ) : null}
             {actionSlot}
           </CardAction>
         </CardHeader>
       ) : null}
 
-      <CardContent className="space-y-4 pt-4">
+      <CardContent className="space-y-3 px-4 sm:px-6 py-3.5">
         {/* Toolbar: Search and Custom Filters */}
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
           <div className="relative flex-1 max-w-md">
             <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input
@@ -190,7 +219,7 @@ export function DataTable<T extends Record<string, any>>({
                 setCurrentPage(1)
               }}
               placeholder={searchPlaceholder}
-              className="pl-9 text-xs sm:text-sm"
+              className="pl-9 text-xs sm:text-sm h-9"
               aria-label="Cari data tabel"
             />
           </div>
@@ -210,7 +239,7 @@ export function DataTable<T extends Record<string, any>>({
                     key={col.key}
                     onClick={() => handleSort(col.key, col.sortable)}
                     className={cn(
-                      "h-11 py-2.5 font-semibold text-xs text-foreground/80 select-none",
+                      "h-9.5 py-2 font-semibold text-xs text-foreground/80 select-none",
                       col.sortable && "cursor-pointer hover:text-foreground transition-colors",
                       col.align === "center" && "text-center",
                       col.align === "right" && "text-right",

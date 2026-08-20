@@ -238,7 +238,6 @@ export default function JetskiPage() {
 
       <DataTable
         title="Daftar Armada Jetski"
-        description="Monitoring ketersediaan unit, status servis, dan jam mesin operasi."
         icon={<Waves className="size-5 text-orange-500" />}
         columns={columns}
         data={filteredUnits}

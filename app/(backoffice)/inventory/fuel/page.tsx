@@ -275,7 +275,6 @@ export default function FuelInventoryPage() {
 
       <DataTable
         title="Riwayat Pengisian BBM"
-        description="Pencatatan pengisian bahan bakar armada jetski di pos dermaga."
         icon={<Drop className="size-5 text-orange-500" />}
         columns={columns}
         data={transactions}

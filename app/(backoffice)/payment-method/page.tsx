@@ -174,7 +174,6 @@ export default function PaymentMethodsPage() {
 
       <DataTable
         title="Daftar Metode Pembayaran"
-        description="Kelola channel pembayaran tunai, QRIS, transfer bank, dan EDC kasir."
         icon={<CreditCard className="size-5 text-orange-500" />}
         columns={columns}
         data={filteredMethods}

@@ -212,7 +212,6 @@ export default function EquipmentPage() {
       {/* Standardized DataTable */}
       <DataTable
         title="Daftar Equipment"
-        description="Daftar seluruh perlengkapan dan item add-on yang tersedia di sistem."
         icon={<Lifebuoy className="size-5 text-orange-500" />}
         columns={columns}
         data={filteredEquipments}

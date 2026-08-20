@@ -206,7 +206,6 @@ export default function UsersPage() {
 
       <DataTable
         title="Daftar Pengguna"
-        description="Kelola akun pengguna, peran, dan status aktif staf operasional."
         icon={<UserGear className="size-5 text-orange-500" />}
         columns={columns}
         data={filteredUsers}
