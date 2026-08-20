@@ -116,21 +116,24 @@ export default function PembayaranPage() {
         setPayments(paymentList)
         const openBookings = bookingList.filter((b) => b.status !== "CANCELLED")
         setPendingBookings(openBookings)
-        setPaymentMethods(methodList)
+
+        const unpaidBookings = openBookings.filter((b) => !computeBookingPaymentBreakdown(b).isFullyPaid)
 
         // Check if there is a booking_id in URL params
         const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
         const paramBookingId = urlParams?.get("booking_id")
 
         if (paramBookingId) {
-          const match = openBookings.find((b) => String(b.booking_id) === paramBookingId)
+          const match = unpaidBookings.find((b) => String(b.booking_id) === paramBookingId)
           if (match) {
             setSelectedBookingId(paramBookingId)
           }
-        } else if (openBookings.length > 0 && !selectedBookingId) {
-          const first = openBookings[0]
+        } else if (unpaidBookings.length > 0 && !selectedBookingId) {
+          const first = unpaidBookings[0]
           setSelectedBookingId(String(first.booking_id))
         }
+
+        setPaymentMethods(methodList)
 
         if (methodList.length > 0 && !selectedMethodId) {
           const activeMethod = methodList.find((m) => m.is_active) ?? methodList[0]
@@ -336,13 +339,14 @@ export default function PembayaranPage() {
                   <SelectValue placeholder="Pilih Booking Aktif" />
                 </SelectTrigger>
                 <SelectContent>
-                  {pendingBookings.map((b) => {
-                    const pay = computeBookingPaymentBreakdown(b)
-                    return (
-                      <SelectItem key={b.booking_id} value={String(b.booking_id)}>
-                        {b.booking_number} — {b.customer?.customer_name || "Tamu"} [{pay.statusText}]
-                      </SelectItem>
-                    )
+                  {pendingBookings
+                    .filter((b) => !computeBookingPaymentBreakdown(b).isFullyPaid)
+                    .map((b) => {
+                      return (
+                        <SelectItem key={b.booking_id} value={String(b.booking_id)}>
+                          {b.booking_number} — {b.customer?.customer_name || "Tamu"}
+                        </SelectItem>
+                      )
                   })}
                 </SelectContent>
               </Select>
