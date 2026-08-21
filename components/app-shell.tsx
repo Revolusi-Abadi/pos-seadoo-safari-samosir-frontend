@@ -8,6 +8,7 @@ import {
   Bell,
   Buildings,
   CalendarBlank,
+  CalendarCheck,
   CreditCard,
   Drop,
   Lifebuoy,
@@ -77,6 +78,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+      { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "OPERATION_VIEW" },
       { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
       { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
     ],
@@ -110,6 +112,7 @@ const menuGroups: MenuGroup[] = [
 const breadcrumbLabels: Record<string, string[]> = {
   "/dashboard": ["Dashboard"],
   "/reservasi": ["Reservasi & Penjadwalan"],
+  "/antrean": ["Operasional & Transaksi", "Antrean Booking"],
   "/operasional": ["Operasional Rental"],
   "/pembayaran": ["Pembayaran POS"],
   "/jetski": ["Master Data", "Armada Jetski"],

@@ -183,11 +183,14 @@ export default function OperasionalPage() {
     loadAllData()
   }, [])
 
-  // Filter pending bookings that are ready or awaiting payment for Check-In
+  // Filter pending bookings that are ready or awaiting payment for Check-In (excluding expired bookings)
   const pendingCheckInBookings = useMemo(() => {
     return activeBookings.filter((b) => {
       // Must be in valid active status
       if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT") return false
+
+      // Exclude expired bookings from operational quick list (they are viewable in /antrean)
+      if (isBookingScheduleExpired(b)) return false
 
       // Check if this booking is currently in use
       const alreadyInUse = operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
@@ -204,10 +207,10 @@ export default function OperasionalPage() {
     })
   }, [activeBookings, operations, bookingSearch])
 
-  // Count ready bookings that are PAID or have DP and not expired
+  // Count ready bookings that are PAID or have DP
   const readyPaidBookingsCount = useMemo(() => {
     return pendingCheckInBookings.filter(
-      (b) => getBookingPaymentInfo(b).isEligibleForCheckIn && !isBookingScheduleExpired(b)
+      (b) => getBookingPaymentInfo(b).isEligibleForCheckIn
     ).length
   }, [pendingCheckInBookings])
 
@@ -638,10 +641,18 @@ export default function OperasionalPage() {
               </p>
             </div>
           </div>
-          <CardAction>
+          <CardAction className="flex items-center gap-2">
             <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
               {summary.readyBookings} Siap Berangkat · {pendingCheckInBookings.length - summary.readyBookings} Belum Bayar
             </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              render={<Link href="/antrean" />}
+              className="text-xs gap-1 h-7 border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30"
+            >
+              Lihat Semua Antrean →
+            </Button>
           </CardAction>
         </CardHeader>
 
@@ -686,10 +697,9 @@ export default function OperasionalPage() {
                 {pendingCheckInBookings.map((b) => {
                   const assignedJetski = b.details?.map((d) => d.jetski?.jetski_code).filter(Boolean).join(", ")
                   const payInfo = getBookingPaymentInfo(b)
-                  const isExpired = isBookingScheduleExpired(b)
 
                   return (
-                    <TableRow key={b.booking_id} className={cn(isExpired && "opacity-60 bg-muted/20")}>
+                    <TableRow key={b.booking_id}>
                       <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                         {b.booking_number}
                       </TableCell>
@@ -704,22 +714,15 @@ export default function OperasionalPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-xs">
-                          <Clock className={cn("size-3.5", isExpired ? "text-rose-500" : "text-muted-foreground")} />
-                          <span className={cn(isExpired && "text-rose-600 dark:text-rose-400 font-medium")}>
+                          <Clock className="size-3.5 text-muted-foreground" />
+                          <span>
                             {new Date(b.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
                             {new Date(b.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-xs text-muted-foreground font-semibold">
-                            {b.duration_minutes} Menit
-                          </span>
-                          {isExpired ? (
-                            <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] py-0 px-1.5">
-                              Lewat Jadwal
-                            </Badge>
-                          ) : null}
-                        </div>
+                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">
+                          {b.duration_minutes} Menit
+                        </p>
                       </TableCell>
                       <TableCell>
                         {assignedJetski ? (
@@ -740,17 +743,7 @@ export default function OperasionalPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <PermissionGate permission="OPERATION_EXECUTE">
-                          {isExpired ? (
-                            <Button
-                              size="sm"
-                              disabled
-                              variant="outline"
-                              className="border-rose-300 dark:border-rose-900 text-rose-500 opacity-60 cursor-not-allowed text-xs"
-                              title="Jadwal sewa telah berakhir"
-                            >
-                              Jadwal Berakhir
-                            </Button>
-                          ) : payInfo.isEligibleForCheckIn ? (
+                          {payInfo.isEligibleForCheckIn ? (
                             <Button
                               size="sm"
                               onClick={() => handleOpenCheckInBooking(b)}
