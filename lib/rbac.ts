@@ -88,8 +88,14 @@ export const routePermissions: Record<string, Permission> = {
   "/users/create": "USER_MANAGE",
   "/roles": "USER_MANAGE",
   "/outlets": "MASTER_MANAGE",
+  "/rental-rate": "MASTER_MANAGE",
+  "/rental-rate/create": "MASTER_MANAGE",
   "/inventory/fuel": "FUEL_VIEW",
-  "/reports": "REPORT_VIEW",
+  "/reports/reservasi": "REPORT_VIEW",
+  "/reports/pendapatan": "REPORT_VIEW",
+  "/reports/utilisasi": "REPORT_VIEW",
+  "/reports/bbm": "REPORT_VIEW",
+  "/reports/audit": "REPORT_VIEW",
 }
 
 export function hasPermission(user: AuthUser | null, permission: Permission) {

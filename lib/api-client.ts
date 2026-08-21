@@ -424,6 +424,54 @@ export function updatePaymentMethod(id: number, input: UpdatePaymentMethodInput)
   return apiPut<PaymentMethod>(`/backoffice/payment-methods/${id}`, input)
 }
 
+export type RentalRate = {
+  rental_rate_id: number
+  rate_code: string
+  jetski_id?: number | null
+  jetski?: Jetski | null
+  equipment_type_id?: number | null
+  duration_minutes: number
+  price: number
+  effective_from: string
+  effective_to?: string | null
+  status: "ACTIVE" | "INACTIVE"
+  created_at?: string
+  updated_at?: string
+}
+
+export type CreateRentalRateInput = {
+  rate_code?: string
+  jetski_id?: number | null
+  equipment_type_id?: number | null
+  duration_minutes: number
+  price: number
+  effective_from: string
+  effective_to?: string | null
+  status: "ACTIVE" | "INACTIVE"
+}
+
+export type UpdateRentalRateInput = {
+  jetski_id?: number | null
+  equipment_type_id?: number | null
+  duration_minutes: number
+  price: number
+  effective_from: string
+  effective_to?: string | null
+  status: "ACTIVE" | "INACTIVE"
+}
+
+export function getRentalRates() {
+  return apiGet<RentalRate[]>("/backoffice/rental-rates")
+}
+
+export function createRentalRate(input: CreateRentalRateInput) {
+  return apiPost<RentalRate>("/backoffice/rental-rates", input)
+}
+
+export function updateRentalRate(id: number, input: UpdateRentalRateInput) {
+  return apiPut<RentalRate>(`/backoffice/rental-rates/${id}`, input)
+}
+
 /* ==========================================
  * EQUIPMENT & MASTER
  * ========================================== */

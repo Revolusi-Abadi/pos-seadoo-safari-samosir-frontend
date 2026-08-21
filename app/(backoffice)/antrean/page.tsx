@@ -362,6 +362,8 @@ export default function AntreanPage() {
         data={filteredBookings}
         columns={columns}
         isLoading={isLoading}
+        showDateFilter
+        dateKey="booking_date"
         searchPlaceholder="Cari nomor booking, nama tamu, atau nomor telepon..."
         searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
         emptyTitle="Tidak Ada Data Antrean"

@@ -2,17 +2,20 @@
 
 import * as React from "react"
 import {
+  CalendarBlank,
   CaretDown,
   CaretUp,
   CaretUpDown,
   MagnifyingGlass,
   Plus,
   Table as TableIcon,
+  X,
 } from "@phosphor-icons/react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -56,6 +59,14 @@ export type DataTableProps<T> = {
   className?: string
   onRowClick?: (item: T) => void
   pageSize?: number
+
+  // Built-in Date Range Filter
+  showDateFilter?: boolean
+  dateFilterLabel?: string
+  dateKey?: keyof T | ((item: T) => string | Date | undefined | null)
+  startDate?: string
+  endDate?: string
+  onDateRangeChange?: (startDate: string, endDate: string) => void
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -76,12 +87,40 @@ export function DataTable<T extends Record<string, any>>({
   className,
   onRowClick,
   pageSize = 10,
+
+  showDateFilter = false,
+  dateFilterLabel,
+  dateKey,
+  startDate: externalStartDate,
+  endDate: externalEndDate,
+  onDateRangeChange,
 }: DataTableProps<T>) {
   const [searchQuery, setSearchQuery] = React.useState("")
   const [sortKey, setSortKey] = React.useState<string | null>(null)
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("asc")
   const [currentPage, setCurrentPage] = React.useState(1)
   const [internalLastUpdated, setInternalLastUpdated] = React.useState<string>("")
+
+  // Internal Date Range State if not controlled externally
+  const [internalStartDate, setInternalStartDate] = React.useState<string>(() => {
+    if (externalStartDate) return externalStartDate
+    const d = new Date()
+    d.setDate(1)
+    return d.toISOString().split("T")[0]
+  })
+  const [internalEndDate, setInternalEndDate] = React.useState<string>(() => {
+    if (externalEndDate) return externalEndDate
+    return new Date().toISOString().split("T")[0]
+  })
+
+  // Sync external dates if provided
+  React.useEffect(() => {
+    if (externalStartDate !== undefined) setInternalStartDate(externalStartDate)
+  }, [externalStartDate])
+
+  React.useEffect(() => {
+    if (externalEndDate !== undefined) setInternalEndDate(externalEndDate)
+  }, [externalEndDate])
 
   React.useEffect(() => {
     if (!isLoading) {
@@ -107,12 +146,83 @@ export function DataTable<T extends Record<string, any>>({
     return internalLastUpdated
   }, [lastUpdated, internalLastUpdated])
 
+  // Handle Date Selection Change
+  function handleStartDateChange(date: Date | undefined) {
+    if (!date) {
+      setInternalStartDate("")
+      if (onDateRangeChange) onDateRangeChange("", internalEndDate)
+      return
+    }
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, "0")
+    const day = String(date.getDate()).padStart(2, "0")
+    const formatted = `${year}-${month}-${day}`
+    setInternalStartDate(formatted)
+    setCurrentPage(1)
+    if (onDateRangeChange) onDateRangeChange(formatted, internalEndDate)
+  }
+
+  function handleEndDateChange(date: Date | undefined) {
+    if (!date) {
+      setInternalEndDate("")
+      if (onDateRangeChange) onDateRangeChange(internalStartDate, "")
+      return
+    }
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, "0")
+    const day = String(date.getDate()).padStart(2, "0")
+    const formatted = `${year}-${month}-${day}`
+    setInternalEndDate(formatted)
+    setCurrentPage(1)
+    if (onDateRangeChange) onDateRangeChange(internalStartDate, formatted)
+  }
+
+  function handleResetDates() {
+    const d = new Date()
+    d.setDate(1)
+    const s = d.toISOString().split("T")[0]
+    const e = new Date().toISOString().split("T")[0]
+    setInternalStartDate(s)
+    setInternalEndDate(e)
+    setCurrentPage(1)
+    if (onDateRangeChange) onDateRangeChange(s, e)
+  }
+
+  // Filter by Date (Client-Side filtering if dateKey is given and no onDateRangeChange callback)
+  const dateFilteredData = React.useMemo(() => {
+    if (!showDateFilter || !dateKey || onDateRangeChange) return data
+
+    return data.filter((item) => {
+      let rawVal: any
+      if (typeof dateKey === "function") {
+        rawVal = dateKey(item)
+      } else {
+        rawVal = item[dateKey]
+      }
+
+      if (!rawVal) return true
+
+      try {
+        const itemDate = new Date(rawVal)
+        if (isNaN(itemDate.getTime())) return true
+
+        const itemDateStr = itemDate.toISOString().split("T")[0]
+
+        if (internalStartDate && itemDateStr < internalStartDate) return false
+        if (internalEndDate && itemDateStr > internalEndDate) return false
+        return true
+      } catch {
+        return true
+      }
+    })
+  }, [data, showDateFilter, dateKey, onDateRangeChange, internalStartDate, internalEndDate])
+
   // Filter Search
   const filteredData = React.useMemo(() => {
-    if (!searchQuery.trim()) return data
+    if (!searchQuery.trim()) return dateFilteredData
 
     const q = searchQuery.toLowerCase()
-    return data.filter((item) => {
+    return dateFilteredData.filter((item) => {
       if (typeof searchableKey === "function") {
         return searchableKey(item).toLowerCase().includes(q)
       } else if (searchableKey) {
@@ -125,7 +235,7 @@ export function DataTable<T extends Record<string, any>>({
         )
       }
     })
-  }, [data, searchQuery, searchableKey])
+  }, [dateFilteredData, searchQuery, searchableKey])
 
   // Sorting
   const sortedData = React.useMemo(() => {
@@ -208,8 +318,8 @@ export function DataTable<T extends Record<string, any>>({
       ) : null}
 
       <CardContent className="space-y-3 px-4 sm:px-6 py-3.5">
-        {/* Toolbar: Search and Custom Filters */}
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+        {/* Toolbar: Search, Date Filter, and Custom Filters */}
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative flex-1 max-w-md">
             <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input
@@ -223,9 +333,48 @@ export function DataTable<T extends Record<string, any>>({
               aria-label="Cari data tabel"
             />
           </div>
-          {filterSlot ? (
-            <div className="flex flex-wrap items-center gap-2">{filterSlot}</div>
-          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Built-in Date Range Filter */}
+            {showDateFilter ? (
+              <div className="flex flex-wrap items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border/60">
+                <span className="text-xs font-medium text-muted-foreground px-1.5 flex items-center gap-1">
+                  <CalendarBlank className="size-3.5 text-orange-500" />
+                  {dateFilterLabel || "Periode:"}
+                </span>
+                <div className="w-36">
+                  <DatePicker
+                    value={internalStartDate ? new Date(internalStartDate + "T00:00:00") : undefined}
+                    onChange={handleStartDateChange}
+                    placeholder="Mulai"
+                    className="h-8 text-xs py-0"
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground">-</span>
+                <div className="w-36">
+                  <DatePicker
+                    value={internalEndDate ? new Date(internalEndDate + "T00:00:00") : undefined}
+                    onChange={handleEndDateChange}
+                    placeholder="Selesai"
+                    className="h-8 text-xs py-0"
+                  />
+                </div>
+                {(internalStartDate || internalEndDate) ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetDates}
+                    className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    title="Reset tanggal ke bulan ini"
+                  >
+                    Reset
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {filterSlot}
+          </div>
         </div>
 
         {/* Standardized Table View */}
@@ -248,7 +397,7 @@ export function DataTable<T extends Record<string, any>>({
                   >
                     <div
                       className={cn(
-                        "inline-flex items-center gap-1.5",
+                        "flex items-center gap-1",
                         col.align === "center" && "justify-center",
                         col.align === "right" && "justify-end"
                       )}
@@ -257,12 +406,12 @@ export function DataTable<T extends Record<string, any>>({
                       {col.sortable ? (
                         isSorted ? (
                           sortDirection === "asc" ? (
-                            <CaretUp className="size-3.5 text-orange-500" weight="bold" />
+                            <CaretUp className="size-3.5 text-orange-500 font-bold" />
                           ) : (
-                            <CaretDown className="size-3.5 text-orange-500" weight="bold" />
+                            <CaretDown className="size-3.5 text-orange-500 font-bold" />
                           )
                         ) : (
-                          <CaretUpDown className="size-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          <CaretUpDown className="size-3 text-muted-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity" />
                         )
                       ) : null}
                     </div>
@@ -271,33 +420,14 @@ export function DataTable<T extends Record<string, any>>({
               })}
             </TableRow>
           </TableHeader>
+
           <TableBody>
             {isLoading ? (
-              Array.from({ length: 5 }).map((_, rowIndex) => (
-                <TableRow key={`skeleton-row-${rowIndex}`}>
-                  {columns.map((col, colIndex) => (
-                    <TableCell
-                      key={`skeleton-cell-${rowIndex}-${colIndex}`}
-                      className={cn(
-                        col.align === "center" && "text-center",
-                        col.align === "right" && "text-right",
-                        col.className
-                      )}
-                    >
-                      <Skeleton
-                        className={cn(
-                          "h-5 my-0.5 rounded",
-                          col.align === "center"
-                            ? "mx-auto w-16"
-                            : col.align === "right"
-                            ? "ml-auto w-20"
-                            : colIndex === 0
-                            ? "w-24"
-                            : colIndex === 1
-                            ? "w-36"
-                            : "w-full max-w-[85%]"
-                        )}
-                      />
+              Array.from({ length: Math.min(pageSize, 5) }).map((_, idx) => (
+                <TableRow key={`skeleton-${idx}`}>
+                  {columns.map((col, cIdx) => (
+                    <TableCell key={`skeleton-cell-${cIdx}`} className="py-3">
+                      <Skeleton className="h-4 w-full max-w-[120px]" />
                     </TableCell>
                   ))}
                 </TableRow>
@@ -306,40 +436,44 @@ export function DataTable<T extends Record<string, any>>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-36 text-center text-sm text-muted-foreground"
+                  className="h-48 text-center py-8"
                 >
-                  <div className="flex flex-col items-center justify-center gap-1 py-4">
-                    <p className="font-semibold text-foreground">{emptyTitle}</p>
-                    <p className="text-xs text-muted-foreground">{emptyDescription}</p>
+                  <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto text-muted-foreground">
+                    <TableIcon className="size-8 text-muted-foreground/40" />
+                    <p className="font-semibold text-foreground text-sm">{emptyTitle}</p>
+                    <p className="text-xs">{emptyDescription}</p>
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedData.map((item, rowIndex) => {
-                const globalIndex = (currentPage - 1) * pageSize + rowIndex
+              paginatedData.map((item, index) => {
+                const itemKey = item.id || item[`${String(columns[0]?.accessorKey || "id")}`] || index
                 return (
                   <TableRow
-                    key={item.id ?? item[`${columns[0]?.key}_id`] ?? rowIndex}
+                    key={String(itemKey)}
                     onClick={() => onRowClick?.(item)}
                     className={cn(
-                      onRowClick && "cursor-pointer hover:bg-muted/40 transition-colors"
+                      "transition-colors",
+                      onRowClick && "cursor-pointer hover:bg-muted/40"
                     )}
                   >
-                    {columns.map((col) => {
-                      const value = col.accessorKey ? item[col.accessorKey] : item[col.key]
-                      return (
-                        <TableCell
-                          key={col.key}
-                          className={cn(
-                            col.align === "center" && "text-center",
-                            col.align === "right" && "text-right font-mono",
-                            col.className
-                          )}
-                        >
-                          {col.cell ? col.cell(item, globalIndex) : value ?? "-"}
-                        </TableCell>
-                      )
-                    })}
+                    {columns.map((col) => (
+                      <TableCell
+                        key={col.key}
+                        className={cn(
+                          "py-3 text-xs sm:text-sm",
+                          col.align === "center" && "text-center",
+                          col.align === "right" && "text-right",
+                          col.className
+                        )}
+                      >
+                        {col.cell
+                          ? col.cell(item, index)
+                          : col.accessorKey
+                          ? String(item[col.accessorKey] ?? "-")
+                          : "-"}
+                      </TableCell>
+                    ))}
                   </TableRow>
                 )
               })
@@ -347,52 +481,50 @@ export function DataTable<T extends Record<string, any>>({
           </TableBody>
         </Table>
 
-        {/* Footer: Count and Pagination Controls */}
-        {!isLoading && sortedData.length > 0 ? (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-muted-foreground">
-            <div>
-              Menampilkan{" "}
-              <span className="font-semibold text-foreground font-mono">
-                {Math.min((currentPage - 1) * pageSize + 1, sortedData.length)}
-              </span>{" "}
-              -{" "}
-              <span className="font-semibold text-foreground font-mono">
-                {Math.min(currentPage * pageSize, sortedData.length)}
-              </span>{" "}
-              dari{" "}
-              <span className="font-semibold text-foreground font-mono">
-                {sortedData.length}
-              </span>{" "}
-              total data
+        {/* Footer: Pagination */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 pb-3 border-t border-border/80">
+          <div className="text-xs text-muted-foreground">
+            Menampilkan{" "}
+            <span className="font-medium text-foreground">
+              {sortedData.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+            </span>{" "}
+            -{" "}
+            <span className="font-medium text-foreground">
+              {Math.min(currentPage * pageSize, sortedData.length)}
+            </span>{" "}
+            dari{" "}
+            <span className="font-medium text-foreground">{sortedData.length}</span> data
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1 || isLoading}
+              className="h-8 px-2.5 text-xs"
+            >
+              Sebelumnya
+            </Button>
+
+            <div className="flex items-center gap-1 px-1">
+              <span className="text-xs text-muted-foreground">
+                Halaman <span className="font-medium text-foreground">{currentPage}</span> dari{" "}
+                <span className="font-medium text-foreground">{totalPages}</span>
+              </span>
             </div>
 
-            {totalPages > 1 ? (
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={currentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="text-xs"
-                >
-                  Sebelumnya
-                </Button>
-                <span className="px-2 font-mono text-foreground font-medium">
-                  {currentPage} / {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="text-xs"
-                >
-                  Berikutnya
-                </Button>
-              </div>
-            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages || isLoading}
+              className="h-8 px-2.5 text-xs"
+            >
+              Selanjutnya
+            </Button>
           </div>
-        ) : null}
+        </div>
       </CardContent>
     </Card>
   )

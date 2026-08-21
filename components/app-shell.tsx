@@ -10,12 +10,16 @@ import {
   CalendarBlank,
   CalendarCheck,
   CreditCard,
+  CurrencyCircleDollar,
   Drop,
+  FileText,
+  Gauge,
   Lifebuoy,
   Pulse,
   ShieldCheck,
   SignOut,
   SquaresFour,
+  Tag,
   UserGear,
   Users,
   Wallet,
@@ -87,6 +91,7 @@ const menuGroups: MenuGroup[] = [
     groupLabel: "Master Data",
     items: [
       { href: "/jetski", label: "Armada Jetski", icon: Waves, permission: "OPERATION_VIEW" },
+      { href: "/rental-rate", label: "Tarif Sewa", icon: Tag, permission: "MASTER_MANAGE" },
       { href: "/equipment", label: "Equipment", icon: Lifebuoy, permission: "MASTER_MANAGE" },
       { href: "/customers", label: "Pelanggan", icon: Users, permission: "CUSTOMER_VIEW" },
       { href: "/payment-method", label: "Metode Bayar", icon: Wallet, permission: "PAYMENT_VIEW" },
@@ -104,7 +109,11 @@ const menuGroups: MenuGroup[] = [
   {
     groupLabel: "Reporting",
     items: [
-      { href: "/reports", label: "Laporan & Audit", icon: Bell, permission: "REPORT_VIEW" },
+      { href: "/reports/reservasi", label: "Lap. Reservasi", icon: FileText, permission: "REPORT_VIEW" },
+      { href: "/reports/pendapatan", label: "Lap. Pendapatan", icon: CurrencyCircleDollar, permission: "REPORT_VIEW" },
+      { href: "/reports/utilisasi", label: "Lap. Utilisasi Jetski", icon: Gauge, permission: "REPORT_VIEW" },
+      { href: "/reports/bbm", label: "Lap. BBM", icon: Drop, permission: "REPORT_VIEW" },
+      { href: "/reports/audit", label: "Audit Activity Log", icon: ShieldCheck, permission: "REPORT_VIEW" },
     ],
   },
 ]
@@ -117,6 +126,8 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/pembayaran": ["Pembayaran POS"],
   "/jetski": ["Master Data", "Armada Jetski"],
   "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
+  "/rental-rate": ["Master Data", "Tarif Sewa (Rental Rate)"],
+  "/rental-rate/create": ["Master Data", "Tarif Sewa", "Tambah Tarif"],
   "/equipment": ["Master Data", "Equipment"],
   "/equipment/create": ["Master Data", "Equipment", "Tambah Equipment"],
   "/payment-method": ["Master Data", "Metode Pembayaran"],
@@ -128,7 +139,11 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/outlets": ["Master Data", "Outlet"],
   "/outlets/create": ["Master Data", "Outlet", "Tambah Outlet"],
   "/inventory/fuel": ["Inventory", "Transaksi BBM"],
-  "/reports": ["Laporan & Rekapan"],
+  "/reports/reservasi": ["Laporan & Rekapan", "Laporan Reservasi & Booking"],
+  "/reports/pendapatan": ["Laporan & Rekapan", "Laporan Pendapatan & Kasir"],
+  "/reports/utilisasi": ["Laporan & Rekapan", "Laporan Utilisasi Armada Jetski"],
+  "/reports/bbm": ["Laporan & Rekapan", "Laporan BBM & Bahan Bakar"],
+  "/reports/audit": ["Laporan & Rekapan", "Audit Activity Log"],
 }
 
 function getPageInfo(pathname: string): { trail: string[]; title: string } {
@@ -142,6 +157,12 @@ function getPageInfo(pathname: string): { trail: string[]; title: string } {
     return {
       trail: ["Master Data", "Armada Jetski", "Edit Jetski"],
       title: "Edit Jetski | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/rental-rate\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Tarif Sewa", "Edit Tarif Sewa"],
+      title: "Edit Tarif Sewa | Seadoo Safari Samosir",
     }
   }
   if (/^\/equipment\/\d+\/edit$/.test(pathname)) {

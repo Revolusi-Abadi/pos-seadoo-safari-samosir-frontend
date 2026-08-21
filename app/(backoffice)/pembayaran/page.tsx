@@ -589,6 +589,8 @@ export default function PembayaranPage() {
           columns={columns}
           data={payments}
           isLoading={isLoading}
+          showDateFilter
+          dateKey="payment_date"
           searchPlaceholder="Cari nomor payment, pelanggan, atau booking..."
           searchableKey={(p) =>
             `${p.payment_number} ${p.booking?.customer?.customer_name || ""} ${p.order?.customer?.customer_name || ""} ${p.booking?.booking_number || ""} ${p.order?.order_number || ""} ${p.payment_method?.payment_method_name || ""}`
