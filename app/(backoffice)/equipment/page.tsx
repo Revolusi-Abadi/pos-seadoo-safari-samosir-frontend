@@ -4,6 +4,7 @@ import {
   ArrowClockwise,
   CheckCircle,
   Lifebuoy,
+  PencilSimple,
   Plus,
   WarningCircle,
   Wrench,
@@ -132,6 +133,21 @@ export default function EquipmentPage() {
         <Badge className={getStatusBadgeClass(e.status)}>
           {e.status}
         </Badge>
+      ),
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "center",
+      cell: (e) => (
+        <Button
+          size="sm"
+          variant="outline"
+          render={<Link href={`/equipment/${e.equipment_id}/edit`} />}
+          className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <PencilSimple className="size-3.5" /> Edit
+        </Button>
       ),
     },
   ]

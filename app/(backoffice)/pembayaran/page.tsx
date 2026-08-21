@@ -31,14 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import {
   ApiError,
   createPayment,
@@ -244,6 +237,89 @@ export default function PembayaranPage() {
       unsettledCount: unsettledBookings.length,
     }
   }, [payments, pendingBookings])
+
+  // Payment Table Columns
+  const columns: ColumnDef<Payment>[] = [
+    {
+      key: "payment_number",
+      header: "No. Payment",
+      accessorKey: "payment_number",
+      sortable: true,
+      className: "font-mono text-xs font-semibold text-orange-600 dark:text-orange-400",
+    },
+    {
+      key: "customer",
+      header: "Customer / Booking",
+      sortable: true,
+      cell: (p) => {
+        const customerName =
+          p.booking?.customer?.customer_name ||
+          p.order?.customer?.customer_name ||
+          "Pelanggan"
+        const bookingCode =
+          p.booking?.booking_number || p.order?.order_number || "-"
+        return (
+          <div>
+            <p className="font-medium text-xs text-foreground">{customerName}</p>
+            <span className="font-mono text-[10px] text-muted-foreground">
+              {bookingCode}
+            </span>
+          </div>
+        )
+      },
+    },
+    {
+      key: "payment_method",
+      header: "Metode",
+      cell: (p) => (
+        <span className="rounded bg-muted px-2 py-0.5 font-medium text-foreground text-xs">
+          {p.payment_method?.payment_method_name || `Method #${p.payment_method_id}`}
+        </span>
+      ),
+    },
+    {
+      key: "amount",
+      header: "Nominal",
+      accessorKey: "amount",
+      sortable: true,
+      align: "right",
+      className: "font-mono font-semibold text-xs text-foreground",
+      cell: (p) => formatRupiah(p.amount),
+    },
+    {
+      key: "status",
+      header: "Status",
+      align: "center",
+      cell: (p) => {
+        const isVoid = p.status === "VOID"
+        return (
+          <Badge
+            className={cn(
+              "border-none text-[10px]",
+              isVoid
+                ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+            )}
+          >
+            {p.status}
+          </Badge>
+        )
+      },
+    },
+    {
+      key: "payment_date",
+      header: "Waktu",
+      sortable: true,
+      className: "text-[11px] text-muted-foreground",
+      cell: (p) =>
+        p.payment_date
+          ? new Date(p.payment_date).toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "-",
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -506,84 +582,19 @@ export default function PembayaranPage() {
           </CardContent>
         </Card>
 
-        {/* Payment History Table */}
-        <Card className={cn(sectionCardClass, "border-blue-500/45")}>
-          <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/80 pb-4">
-            <div>
-              <CardTitle>Riwayat Transaksi Pembayaran</CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Menampilkan {payments.length} transaksi pembayaran terdata di sistem
-              </p>
-            </div>
-            <Badge className="bg-muted text-muted-foreground">
-              {lastUpdated ? `Diperbarui ${lastUpdated}` : "Live API"}
-            </Badge>
-          </CardHeader>
-
-          <CardContent className="pt-5">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>No. Payment</TableHead>
-                  <TableHead>Customer / Booking</TableHead>
-                  <TableHead>Metode</TableHead>
-                  <TableHead className="text-right">Nominal</TableHead>
-                  <TableHead className="text-center">Status</TableHead>
-                  <TableHead>Waktu</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading && payments.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                      Memuat riwayat pembayaran...
-                    </TableCell>
-                  </TableRow>
-                ) : payments.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                      Belum ada transaksi pembayaran yang dicatat.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  payments.map((p) => {
-                    const customerName = p.booking?.customer?.customer_name || p.order?.customer?.customer_name || "Pelanggan"
-                    const bookingCode = p.booking?.booking_number || p.order?.order_number || "-"
-                    const isVoid = p.status === "VOID"
-
-                    return (
-                      <TableRow key={p.payment_id}>
-                        <TableCell className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-                          {p.payment_number}
-                        </TableCell>
-                        <TableCell>
-                          <p className="font-medium text-xs text-foreground">{customerName}</p>
-                          <span className="font-mono text-[10px] text-muted-foreground">{bookingCode}</span>
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <span className="rounded bg-muted px-2 py-0.5 font-medium text-foreground">
-                            {p.payment_method?.payment_method_name || `Method #${p.payment_method_id}`}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-xs text-foreground">
-                          {formatRupiah(p.amount)}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge className={cn("border-none text-[10px]", isVoid ? "bg-rose-500/15 text-rose-600 dark:text-rose-400" : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400")}>
-                            {p.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-[11px] text-muted-foreground">
-                          {p.payment_date ? new Date(p.payment_date).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "-"}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        {/* Payment History DataTable */}
+        <DataTable
+          title="Riwayat Transaksi Pembayaran"
+          icon={<Receipt className="size-5 text-orange-500" />}
+          columns={columns}
+          data={payments}
+          isLoading={isLoading}
+          searchPlaceholder="Cari nomor payment, pelanggan, atau booking..."
+          searchableKey={(p) =>
+            `${p.payment_number} ${p.booking?.customer?.customer_name || ""} ${p.order?.customer?.customer_name || ""} ${p.booking?.booking_number || ""} ${p.order?.order_number || ""} ${p.payment_method?.payment_method_name || ""}`
+          }
+          className="border-blue-500/45"
+        />
       </div>
     </div>
   )

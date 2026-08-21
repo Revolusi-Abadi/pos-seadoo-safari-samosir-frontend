@@ -106,6 +106,12 @@ export function getBookingPaymentInfo(booking: Booking) {
   }
 }
 
+export function isBookingScheduleExpired(booking: Booking): boolean {
+  if (!booking.end_time) return false
+  const endTime = new Date(booking.end_time).getTime()
+  return !isNaN(endTime) && endTime < Date.now()
+}
+
 export default function OperasionalPage() {
   const [jetskis, setJetskis] = useState<Jetski[]>([])
   const [operations, setOperations] = useState<RentalOperation[]>([])
@@ -198,9 +204,11 @@ export default function OperasionalPage() {
     })
   }, [activeBookings, operations, bookingSearch])
 
-  // Count ready bookings that are PAID or have DP
+  // Count ready bookings that are PAID or have DP and not expired
   const readyPaidBookingsCount = useMemo(() => {
-    return pendingCheckInBookings.filter((b) => getBookingPaymentInfo(b).isEligibleForCheckIn).length
+    return pendingCheckInBookings.filter(
+      (b) => getBookingPaymentInfo(b).isEligibleForCheckIn && !isBookingScheduleExpired(b)
+    ).length
   }, [pendingCheckInBookings])
 
   // Bookings that have checked-in or completed rental sessions, but still have remaining balance (DP only)
@@ -246,6 +254,11 @@ export default function OperasionalPage() {
 
   // Open Check-In Modal from a Booking
   function handleOpenCheckInBooking(booking: Booking) {
+    if (isBookingScheduleExpired(booking)) {
+      toast.error(`Booking ${booking.booking_number} tidak dapat di-check-in karena jadwal sewa telah berakhir/melewati jam selesai.`)
+      return
+    }
+
     const payInfo = getBookingPaymentInfo(booking)
     if (!payInfo.isEligibleForCheckIn) {
       toast.error(`Booking ${booking.booking_number} belum dibayar. Harap selesaikan pembayaran DP atau pelunasan di kasir sebelum check-in.`)
@@ -349,8 +362,12 @@ export default function OperasionalPage() {
 
     const isBooking = checkInBookingId && checkInBookingId !== "WALK_IN"
 
-    // Enforce payment validation for booking
+    // Enforce payment & schedule expiration validation for booking
     if (isBooking && selectedBookingInModal) {
+      if (isBookingScheduleExpired(selectedBookingInModal)) {
+        toast.error(`Booking ${selectedBookingInModal.booking_number} tidak dapat di-check-in karena jadwal sewa telah berakhir.`)
+        return
+      }
       const payInfo = getBookingPaymentInfo(selectedBookingInModal)
       if (!payInfo.isEligibleForCheckIn) {
         toast.error(`Booking ${selectedBookingInModal.booking_number} belum memiliki pembayaran. Wajib membayar DP/Lunas di kasir terlebih dahulu.`)
@@ -669,9 +686,10 @@ export default function OperasionalPage() {
                 {pendingCheckInBookings.map((b) => {
                   const assignedJetski = b.details?.map((d) => d.jetski?.jetski_code).filter(Boolean).join(", ")
                   const payInfo = getBookingPaymentInfo(b)
+                  const isExpired = isBookingScheduleExpired(b)
 
                   return (
-                    <TableRow key={b.booking_id}>
+                    <TableRow key={b.booking_id} className={cn(isExpired && "opacity-60 bg-muted/20")}>
                       <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
                         {b.booking_number}
                       </TableCell>
@@ -686,15 +704,22 @@ export default function OperasionalPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-xs">
-                          <Clock className="size-3.5 text-muted-foreground" />
-                          <span>
+                          <Clock className={cn("size-3.5", isExpired ? "text-rose-500" : "text-muted-foreground")} />
+                          <span className={cn(isExpired && "text-rose-600 dark:text-rose-400 font-medium")}>
                             {new Date(b.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
                             {new Date(b.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">
-                          {b.duration_minutes} Menit
-                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-xs text-muted-foreground font-semibold">
+                            {b.duration_minutes} Menit
+                          </span>
+                          {isExpired ? (
+                            <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] py-0 px-1.5">
+                              Lewat Jadwal
+                            </Badge>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell>
                         {assignedJetski ? (
@@ -715,7 +740,17 @@ export default function OperasionalPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <PermissionGate permission="OPERATION_EXECUTE">
-                          {payInfo.isEligibleForCheckIn ? (
+                          {isExpired ? (
+                            <Button
+                              size="sm"
+                              disabled
+                              variant="outline"
+                              className="border-rose-300 dark:border-rose-900 text-rose-500 opacity-60 cursor-not-allowed text-xs"
+                              title="Jadwal sewa telah berakhir"
+                            >
+                              Jadwal Berakhir
+                            </Button>
+                          ) : payInfo.isEligibleForCheckIn ? (
                             <Button
                               size="sm"
                               onClick={() => handleOpenCheckInBooking(b)}
@@ -895,8 +930,18 @@ export default function OperasionalPage() {
             </DialogDescription>
           </DialogHeader>
 
-          {/* Alert if selected booking is UNPAID */}
-          {selectedBookingInModal && selectedBookingPaymentInfo && !selectedBookingPaymentInfo.isEligibleForCheckIn ? (
+          {/* Alert if selected booking is EXPIRED or UNPAID */}
+          {selectedBookingInModal && isBookingScheduleExpired(selectedBookingInModal) ? (
+            <Alert variant="destructive">
+              <WarningCircle className="size-5" weight="fill" />
+              <AlertTitle>Jadwal Reservasi Telah Berakhir</AlertTitle>
+              <AlertDescription>
+                Booking <strong>{selectedBookingInModal.booking_number}</strong> telah melewati batas jam selesai sewa (
+                {new Date(selectedBookingInModal.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                ). Check-in tidak dapat dilakukan untuk jadwal yang telah kedaluwarsa.
+              </AlertDescription>
+            </Alert>
+          ) : selectedBookingInModal && selectedBookingPaymentInfo && !selectedBookingPaymentInfo.isEligibleForCheckIn ? (
             <Alert variant="destructive">
               <WarningCircle className="size-5" weight="fill" />
               <AlertTitle>Pembayaran Belum Diterima</AlertTitle>
@@ -993,7 +1038,11 @@ export default function OperasionalPage() {
               <Button type="button" variant="outline" onClick={() => setCheckInModalOpen(false)}>
                 Batal
               </Button>
-              {selectedBookingInModal && selectedBookingPaymentInfo && !selectedBookingPaymentInfo.isEligibleForCheckIn ? (
+              {selectedBookingInModal && isBookingScheduleExpired(selectedBookingInModal) ? (
+                <Button type="button" disabled variant="outline" className="opacity-50 cursor-not-allowed text-rose-500">
+                  Jadwal Telah Berakhir
+                </Button>
+              ) : selectedBookingInModal && selectedBookingPaymentInfo && !selectedBookingPaymentInfo.isEligibleForCheckIn ? (
                 <Button render={<Link href="/pembayaran" />} variant="default" className="bg-rose-600 text-white hover:bg-rose-700 gap-1.5">
                   <CreditCard className="size-4" /> Buka Kasir Pembayaran
                 </Button>

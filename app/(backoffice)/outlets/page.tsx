@@ -4,6 +4,7 @@ import {
   ArrowClockwise,
   Buildings,
   CheckCircle,
+  PencilSimple,
   Plus,
   XCircle,
 } from "@phosphor-icons/react"
@@ -107,6 +108,23 @@ export default function OutletsPage() {
       header: "Status",
       align: "center",
       cell: (o) => <StatusBadge active={o.is_active} />,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "center",
+      cell: (o) => (
+        <PermissionGate permission="MASTER_MANAGE">
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link href={`/outlets/${o.outlet_id}/edit`} />}
+            className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <PencilSimple className="size-3.5" /> Edit
+          </Button>
+        </PermissionGate>
+      ),
     },
   ]
 

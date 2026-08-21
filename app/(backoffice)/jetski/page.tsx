@@ -4,6 +4,7 @@ import {
   ArrowClockwise,
   CheckCircle,
   Clock,
+  PencilSimple,
   Prohibit,
   Plus,
   Waves,
@@ -155,6 +156,23 @@ export default function JetskiPage() {
         <Badge className={getStatusBadgeClass(j.status)}>
           {statusLabels[j.status] ?? j.status}
         </Badge>
+      ),
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "center",
+      cell: (j) => (
+        <PermissionGate permission="MASTER_MANAGE">
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link href={`/jetski/${j.jetski_id}/edit`} />}
+            className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <PencilSimple className="size-3.5" /> Edit
+          </Button>
+        </PermissionGate>
       ),
     },
   ]

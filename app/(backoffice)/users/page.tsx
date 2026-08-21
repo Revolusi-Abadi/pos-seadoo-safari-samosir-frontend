@@ -4,6 +4,7 @@ import {
   ArrowClockwise,
   CreditCard,
   Key,
+  PencilSimple,
   Plus,
   ShieldCheck,
   UserGear,
@@ -130,6 +131,21 @@ export default function UsersPage() {
       header: "Status",
       align: "center",
       cell: (u) => <StatusBadge active={u.is_active} />,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "center",
+      cell: (u) => (
+        <Button
+          size="sm"
+          variant="outline"
+          render={<Link href={`/users/${u.user_id}/edit`} />}
+          className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <PencilSimple className="size-3.5" /> Edit
+        </Button>
+      ),
     },
   ]
 

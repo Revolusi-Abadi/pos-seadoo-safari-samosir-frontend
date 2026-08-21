@@ -241,6 +241,18 @@ export function createJetski(input: CreateJetskiInput) {
   return apiPost<Jetski>("/backoffice/jetskis", input)
 }
 
+export type UpdateJetskiInput = {
+  jetski_name: string
+  registration_number?: string
+  status: JetskiStatus
+  hour_meter: number
+  outlet_id?: number | null
+}
+
+export function updateJetski(id: number, input: UpdateJetskiInput) {
+  return apiPut<Jetski>(`/backoffice/jetskis/${id}`, input)
+}
+
 export type DashboardReport = {
   revenue_today: number
   revenue_mtd: number
@@ -289,6 +301,19 @@ export function createCustomer(input: CreateCustomerInput) {
   return apiPost<Customer>("/backoffice/customers", input)
 }
 
+export type UpdateCustomerInput = {
+  customer_name: string
+  phone_number?: string
+  identity_number?: string
+  email?: string
+  address?: string
+  is_active: boolean
+}
+
+export function updateCustomer(id: number, input: UpdateCustomerInput) {
+  return apiPut<Customer>(`/backoffice/customers/${id}`, input)
+}
+
 export type BackofficeUser = {
   user_id: number
   user_code: string
@@ -323,6 +348,22 @@ export function createUser(input: CreateUserInput) {
   return apiPost<BackofficeUser>("/backoffice/users", input)
 }
 
+export type UpdateUserInput = {
+  user_name: string
+  email?: string
+  phone_number?: string
+  role_id: number
+  outlet_id?: number | null
+}
+
+export function updateUser(id: number, input: UpdateUserInput) {
+  return apiPut<BackofficeUser>(`/backoffice/users/${id}`, input)
+}
+
+export function updateUserStatus(id: number, isActive: boolean) {
+  return apiPut<BackofficeUser>(`/backoffice/users/${id}/status`, { is_active: isActive })
+}
+
 export type Outlet = {
   outlet_id: number
   outlet_code: string
@@ -350,6 +391,17 @@ export function createOutlet(input: CreateOutletInput) {
   return apiPost<Outlet>("/backoffice/outlets", input)
 }
 
+export type UpdateOutletInput = {
+  outlet_name: string
+  address?: string
+  phone_number?: string
+  is_active?: boolean
+}
+
+export function updateOutlet(id: number, input: UpdateOutletInput) {
+  return apiPut<Outlet>(`/backoffice/outlets/${id}`, input)
+}
+
 export type PaymentMethod = {
   payment_method_id: number
   payment_method_code: string
@@ -361,6 +413,15 @@ export type PaymentMethod = {
 
 export function getPaymentMethods() {
   return apiGet<PaymentMethod[]>("/backoffice/payment-methods")
+}
+
+export type UpdatePaymentMethodInput = {
+  payment_method_name: string
+  is_active: boolean
+}
+
+export function updatePaymentMethod(id: number, input: UpdatePaymentMethodInput) {
+  return apiPut<PaymentMethod>(`/backoffice/payment-methods/${id}`, input)
 }
 
 /* ==========================================
@@ -420,6 +481,18 @@ export function getEquipments() {
 
 export function createEquipment(input: CreateEquipmentInput) {
   return apiPost<Equipment>("/backoffice/equipments", input)
+}
+
+export type UpdateEquipmentInput = {
+  equipment_name: string
+  equipment_type_id?: number | null
+  rental_price: number
+  uom_id: number
+  status: string
+}
+
+export function updateEquipment(id: number, input: UpdateEquipmentInput) {
+  return apiPut<Equipment>(`/backoffice/equipments/${id}`, input)
 }
 
 /* ==========================================

@@ -4,11 +4,13 @@ import {
   ArrowClockwise,
   CheckCircle,
   CreditCard,
+  PencilSimple,
   Wallet,
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -102,6 +104,21 @@ export default function PaymentMethodsPage() {
       header: "Status Kasir",
       align: "center",
       cell: (m) => <StatusBadge active={m.is_active} />,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "center",
+      cell: (m) => (
+        <Button
+          size="sm"
+          variant="outline"
+          render={<Link href={`/payment-method/${m.payment_method_id}/edit`} />}
+          className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <PencilSimple className="size-3.5" /> Edit
+        </Button>
+      ),
     },
   ]
 
