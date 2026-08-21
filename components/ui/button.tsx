@@ -1,4 +1,3 @@
-import * as React from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 
@@ -45,18 +44,16 @@ function Button({
   className,
   variant = "default",
   size = "default",
-  render,
   nativeButton,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  // If render is passed (e.g. Next.js <Link />), default nativeButton to false to prevent Base UI semantic mismatch warning
-  const isNative = nativeButton !== undefined ? nativeButton : render ? false : undefined
+  const resolvedNativeButton =
+    nativeButton !== undefined ? nativeButton : props.render ? false : undefined
 
   return (
     <ButtonPrimitive
       data-slot="button"
-      render={render}
-      nativeButton={isNative}
+      nativeButton={resolvedNativeButton}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

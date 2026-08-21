@@ -8,6 +8,7 @@ import {
   Bell,
   Buildings,
   CalendarBlank,
+  CalendarCheck,
   CreditCard,
   Drop,
   Lifebuoy,
@@ -77,6 +78,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+      { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "OPERATION_VIEW" },
       { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
       { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
     ],
@@ -110,6 +112,7 @@ const menuGroups: MenuGroup[] = [
 const breadcrumbLabels: Record<string, string[]> = {
   "/dashboard": ["Dashboard"],
   "/reservasi": ["Reservasi & Penjadwalan"],
+  "/antrean": ["Operasional & Transaksi", "Antrean Booking"],
   "/operasional": ["Operasional Rental"],
   "/pembayaran": ["Pembayaran POS"],
   "/jetski": ["Master Data", "Armada Jetski"],
@@ -128,6 +131,53 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reports": ["Laporan & Rekapan"],
 }
 
+function getPageInfo(pathname: string): { trail: string[]; title: string } {
+  if (breadcrumbLabels[pathname]) {
+    const trail = breadcrumbLabels[pathname]
+    const currentName = trail[trail.length - 1]
+    return { trail, title: `${currentName} | Seadoo Safari Samosir` }
+  }
+
+  if (/^\/jetski\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Armada Jetski", "Edit Jetski"],
+      title: "Edit Jetski | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/equipment\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Equipment", "Edit Equipment"],
+      title: "Edit Equipment | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/customers\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Pelanggan", "Edit Pelanggan"],
+      title: "Edit Pelanggan | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/outlets\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Outlet", "Edit Outlet"],
+      title: "Edit Outlet | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/users\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Pengguna", "Edit Pengguna"],
+      title: "Edit Pengguna | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/payment-method\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Metode Pembayaran", "Edit Metode Pembayaran"],
+      title: "Edit Metode Pembayaran | Seadoo Safari Samosir",
+    }
+  }
+
+  return { trail: ["Dashboard"], title: "POS Seadoo Safari Samosir" }
+}
+
 type AppShellProps = {
   children: React.ReactNode
 }
@@ -135,8 +185,13 @@ type AppShellProps = {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const breadcrumbTrail = breadcrumbLabels[pathname] ?? ["Dashboard"]
+  const pageInfo = getPageInfo(pathname)
+  const breadcrumbTrail = pageInfo.trail
   const user = useSessionUser()
+
+  useEffect(() => {
+    document.title = pageInfo.title
+  }, [pageInfo.title])
 
   useEffect(() => {
     const requiredPermission = routePermissions[pathname]
@@ -206,14 +261,14 @@ export function AppShell({ children }: AppShellProps) {
                             className={cn(
                               "relative rounded-xl transition-all duration-150",
                               active
-                                ? "bg-orange-500/15 font-semibold text-orange-600 shadow-xs ring-1 ring-orange-500/20 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30"
+                                ? "!bg-orange-100/90 !text-orange-700 font-semibold shadow-xs ring-1 ring-orange-400/50 data-active:!bg-orange-100/90 data-active:!text-orange-700 dark:!bg-orange-500/20 dark:!text-orange-400 dark:ring-orange-500/30 dark:data-active:!bg-orange-500/20 dark:data-active:!text-orange-400"
                                 : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                             )}
                           >
                             <Icon
                               className={cn(
                                 "size-4 shrink-0",
-                                active ? "text-orange-600 dark:text-orange-400" : "text-muted-foreground"
+                                active ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground"
                               )}
                               weight={active ? "fill" : "regular"}
                             />
@@ -289,7 +344,11 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6 min-w-0 max-w-full">
+          <div className="mx-auto w-full max-w-7xl">
+            {children}
+          </div>
+        </main>
       </SidebarInset>
     </SidebarProvider>
   )

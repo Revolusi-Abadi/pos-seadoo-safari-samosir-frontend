@@ -1,16 +1,31 @@
-import { Geist_Mono, IBM_Plex_Sans, Source_Sans_3 } from "next/font/google"
+import type { Metadata } from "next"
+import { Chivo_Mono, Outfit, Plus_Jakarta_Sans } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils"
 
-const sourceSans3Heading = Source_Sans_3({subsets:['latin'],variable:'--font-heading'});
+export const metadata: Metadata = {
+  title: {
+    template: "%s | Seadoo Safari Samosir",
+    default: "POS Seadoo Safari Samosir - Sistem Operasional & Kasir",
+  },
+  description: "Sistem Point of Sales dan Manajemen Operasional Rental Jetski Seadoo Safari Samosir",
+}
 
-const ibmPlexSans = IBM_Plex_Sans({subsets:['latin'],variable:'--font-sans'})
+const outfitHeading = Outfit({
+  subsets: ["latin"],
+  variable: "--font-heading",
+})
 
-const fontMono = Geist_Mono({
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+})
+
+const chivoMono = Chivo_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
@@ -22,9 +37,15 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="id"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", ibmPlexSans.variable, sourceSans3Heading.variable)}
+      className={cn(
+        "antialiased",
+        chivoMono.variable,
+        "font-sans",
+        plusJakartaSans.variable,
+        outfitHeading.variable
+      )}
     >
       <body>
         <ThemeProvider>

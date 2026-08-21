@@ -2,23 +2,19 @@
 
 import {
   ArrowClockwise,
-  CaretDown,
-  CaretUp,
-  MagnifyingGlass,
+  PencilSimple,
   Plus,
   Users,
   WarningCircle,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { PermissionGate } from "@/components/permission-gate"
-import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { PermissionGate } from "@/components/permission-gate"
 import {
   Select,
   SelectContent,
@@ -26,16 +22,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { ApiError, getCustomers, type Customer } from "@/lib/api-client"
-import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
 const statusFilterOptions = [
@@ -44,27 +33,22 @@ const statusFilterOptions = [
   { value: "INACTIVE", label: "Nonaktif" },
 ] as const
 
-type SortKey = "customer_code" | "customer_name" | "identity_number" | "phone_number" | "email" | "address" | "is_active"
-type SortDirection = "asc" | "desc"
-
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [searchInput, setSearchInput] = useState("")
-  const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
-  const [sortKey, setSortKey] = useState<SortKey>("customer_code")
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc")
 
-  function loadData() {
+  function loadData(isManual = false) {
     setIsLoading(true)
     setError(null)
 
     getCustomers()
       .then((data) => {
         setCustomers(data)
-        toast.success("Data pelanggan berhasil diperbarui.")
+        if (isManual) {
+          toast.success("Data pelanggan berhasil diperbarui.")
+        }
       })
       .catch((requestError) => {
         const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pelanggan."
@@ -75,66 +59,88 @@ export default function CustomersPage() {
   }
 
   useEffect(() => {
-    getCustomers()
-      .then(setCustomers)
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pelanggan."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => setIsLoading(false))
+    loadData()
   }, [])
 
-  const visibleCustomers = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase()
+  const filteredCustomers = useMemo(() => {
+    if (statusFilter === "ALL") return customers
+    if (statusFilter === "ACTIVE") return customers.filter((c) => c.is_active)
+    return customers.filter((c) => !c.is_active)
+  }, [customers, statusFilter])
 
-    const filtered = customers.filter((customer) => {
-      const matchesKeyword =
-        keyword.length === 0 ||
-        customer.customer_name.toLowerCase().includes(keyword) ||
-        customer.customer_code.toLowerCase().includes(keyword) ||
-        (customer.identity_number?.toLowerCase().includes(keyword) ?? false) ||
-        (customer.phone_number?.toLowerCase().includes(keyword) ?? false) ||
-        (customer.email?.toLowerCase().includes(keyword) ?? false) ||
-        (customer.address?.toLowerCase().includes(keyword) ?? false)
-      const matchesStatus =
-        statusFilter === "ALL" || (statusFilter === "ACTIVE" ? customer.is_active : !customer.is_active)
-      return matchesKeyword && matchesStatus
-    })
-
-    const sorted = [...filtered].sort((a, b) => {
-      if (sortKey === "is_active") {
-        const valA = a.is_active ? 1 : 0
-        const valB = b.is_active ? 1 : 0
-        return sortDirection === "asc" ? valA - valB : valB - valA
-      }
-      const valA = a[sortKey] ?? ""
-      const valB = b[sortKey] ?? ""
-      const result = valA.localeCompare(valB)
-      return sortDirection === "asc" ? result : -result
-    })
-
-    return sorted
-  }, [customers, searchTerm, statusFilter, sortKey, sortDirection])
-
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSearchTerm(searchInput)
-  }
-
-  function toggleSort(key: SortKey) {
-    if (key === sortKey) {
-      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))
-      return
-    }
-    setSortKey(key)
-    setSortDirection("asc")
-  }
-
-  function renderSortIcon(key: SortKey) {
-    if (key !== sortKey) return null
-    return sortDirection === "asc" ? <CaretUp className="size-3" /> : <CaretDown className="size-3" />
-  }
+  const columns: ColumnDef<Customer>[] = [
+    {
+      key: "customer_code",
+      header: "Kode Pelanggan",
+      accessorKey: "customer_code",
+      sortable: true,
+      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+    },
+    {
+      key: "customer_name",
+      header: "Nama Pelanggan",
+      accessorKey: "customer_name",
+      sortable: true,
+      className: "font-medium text-foreground",
+    },
+    {
+      key: "identity_number",
+      header: "No. Identitas",
+      accessorKey: "identity_number",
+      sortable: true,
+      className: "font-mono text-muted-foreground",
+      cell: (c) => c.identity_number || "-",
+    },
+    {
+      key: "phone_number",
+      header: "Telepon",
+      accessorKey: "phone_number",
+      sortable: true,
+      className: "font-mono text-muted-foreground",
+      cell: (c) => c.phone_number || "-",
+    },
+    {
+      key: "email",
+      header: "Email",
+      accessorKey: "email",
+      sortable: true,
+      className: "text-muted-foreground",
+      cell: (c) => c.email || "-",
+    },
+    {
+      key: "address",
+      header: "Alamat",
+      accessorKey: "address",
+      cell: (c) => (
+        <span className="max-w-xs truncate block text-muted-foreground" title={c.address || ""}>
+          {c.address || "-"}
+        </span>
+      ),
+    },
+    {
+      key: "is_active",
+      header: "Status",
+      align: "center",
+      cell: (c) => <StatusBadge active={c.is_active} />,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "center",
+      cell: (c) => (
+        <PermissionGate permission="CUSTOMER_MANAGE">
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link href={`/customers/${c.customer_id}/edit`} />}
+            className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <PencilSimple className="size-3.5" /> Edit
+          </Button>
+        </PermissionGate>
+      ),
+    },
+  ]
 
   return (
     <div className="space-y-5">
@@ -150,7 +156,7 @@ export default function CustomersPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={isLoading}
               className="gap-1.5"
             >
@@ -169,122 +175,40 @@ export default function CustomersPage() {
         </Alert>
       ) : null}
 
-      <Card className={sectionCardClass}>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Users className="size-5 text-orange-500" />
-            <CardTitle>Daftar Pelanggan</CardTitle>
-          </div>
+      <DataTable
+        title="Daftar Pelanggan"
+        icon={<Users className="size-5 text-orange-500" />}
+        columns={columns}
+        data={filteredCustomers}
+        isLoading={isLoading}
+        searchPlaceholder="Cari nama, kode, no. identitas, atau telepon..."
+        filterSlot={
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
+            }}
+          >
+            <SelectTrigger className="w-full md:w-48" aria-label="Filter status pelanggan">
+              <SelectValue placeholder="Pilih status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusFilterOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+        actionSlot={
           <PermissionGate permission="CUSTOMER_MANAGE">
-            <CardAction>
-              <Button render={<Link href="/customers/create" />} nativeButton={false} className="bg-orange-500 text-white hover:bg-orange-600">
-                <Plus className="size-4" /> Tambah Pelanggan
-              </Button>
-            </CardAction>
+            <Button render={<Link href="/customers/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Plus className="size-4" /> Tambah Pelanggan
+            </Button>
           </PermissionGate>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2">
-              <Input
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Cari nama, kode, no. identitas, atau telepon..."
-                aria-label="Cari pelanggan"
-              />
-              <Button type="submit" variant="outline">
-                <MagnifyingGlass className="size-4" /> Cari
-              </Button>
-            </form>
-
-            <Select
-              items={statusFilterOptions}
-              value={statusFilter}
-              onValueChange={(val) => {
-                if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-              }}
-            >
-              <SelectTrigger className="w-full md:w-48" aria-label="Filter status pelanggan">
-                <SelectValue placeholder="Pilih status" />
-              </SelectTrigger>
-              <SelectContent>
-                {statusFilterOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Memuat pelanggan...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("customer_code")} className="flex items-center gap-1">
-                      Kode {renderSortIcon("customer_code")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("customer_name")} className="flex items-center gap-1">
-                      Nama {renderSortIcon("customer_name")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("identity_number")} className="flex items-center gap-1">
-                      No. Identitas {renderSortIcon("identity_number")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("phone_number")} className="flex items-center gap-1">
-                      Telepon {renderSortIcon("phone_number")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("email")} className="flex items-center gap-1">
-                      Email {renderSortIcon("email")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("address")} className="flex items-center gap-1">
-                      Alamat {renderSortIcon("address")}
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button type="button" onClick={() => toggleSort("is_active")} className="flex items-center gap-1">
-                      Status {renderSortIcon("is_active")}
-                    </button>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleCustomers.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-sm text-muted-foreground">
-                      Tidak ada pelanggan yang cocok.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  visibleCustomers.map((customer) => (
-                    <TableRow key={customer.customer_id}>
-                      <TableCell className="font-semibold text-orange-600">{customer.customer_code}</TableCell>
-                      <TableCell>{customer.customer_name}</TableCell>
-                      <TableCell>{customer.identity_number ?? "-"}</TableCell>
-                      <TableCell>{customer.phone_number ?? "-"}</TableCell>
-                      <TableCell>{customer.email ?? "-"}</TableCell>
-                      <TableCell className="max-w-xs truncate">{customer.address ?? "-"}</TableCell>
-                      <TableCell><StatusBadge active={customer.is_active} /></TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+        }
+      />
     </div>
   )
 }

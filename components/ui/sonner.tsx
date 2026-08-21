@@ -2,30 +2,31 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CheckCircleIcon, InfoIcon, WarningIcon, XCircleIcon, SpinnerIcon } from "@phosphor-icons/react"
+import { CheckCircle, Info, WarningCircle, XCircle, SpinnerGap } from "@phosphor-icons/react"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ closeButton = true, ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      closeButton={closeButton}
       icons={{
         success: (
-          <CheckCircleIcon className="size-4" />
+          <CheckCircle className="size-4" weight="fill" />
         ),
         info: (
-          <InfoIcon className="size-4" />
+          <Info className="size-4" weight="fill" />
         ),
         warning: (
-          <WarningIcon className="size-4" />
+          <WarningCircle className="size-4" weight="fill" />
         ),
         error: (
-          <XCircleIcon className="size-4" />
+          <XCircle className="size-4" weight="fill" />
         ),
         loading: (
-          <SpinnerIcon className="size-4 animate-spin" />
+          <SpinnerGap className="size-4 animate-spin" />
         ),
       }}
       style={
@@ -38,7 +39,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast group",
+          closeButton: "!border-border !bg-background/90 !text-foreground hover:!bg-muted !transition-colors !cursor-pointer",
         },
       }}
       {...props}
