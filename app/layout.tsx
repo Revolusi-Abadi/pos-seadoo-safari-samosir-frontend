@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Chivo_Mono, Outfit, Plus_Jakarta_Sans } from "next/font/google"
 
 import "./globals.css"
@@ -5,6 +6,14 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+
+export const metadata: Metadata = {
+  title: {
+    template: "%s | Seadoo Safari Samosir",
+    default: "POS Seadoo Safari Samosir - Sistem Operasional & Kasir",
+  },
+  description: "Sistem Point of Sales dan Manajemen Operasional Rental Jetski Seadoo Safari Samosir",
+}
 
 const outfitHeading = Outfit({
   subsets: ["latin"],
