@@ -131,6 +131,53 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reports": ["Laporan & Rekapan"],
 }
 
+function getPageInfo(pathname: string): { trail: string[]; title: string } {
+  if (breadcrumbLabels[pathname]) {
+    const trail = breadcrumbLabels[pathname]
+    const currentName = trail[trail.length - 1]
+    return { trail, title: `${currentName} | Seadoo Safari Samosir` }
+  }
+
+  if (/^\/jetski\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Armada Jetski", "Edit Jetski"],
+      title: "Edit Jetski | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/equipment\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Equipment", "Edit Equipment"],
+      title: "Edit Equipment | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/customers\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Pelanggan", "Edit Pelanggan"],
+      title: "Edit Pelanggan | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/outlets\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Outlet", "Edit Outlet"],
+      title: "Edit Outlet | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/users\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Pengguna", "Edit Pengguna"],
+      title: "Edit Pengguna | Seadoo Safari Samosir",
+    }
+  }
+  if (/^\/payment-method\/\d+\/edit$/.test(pathname)) {
+    return {
+      trail: ["Master Data", "Metode Pembayaran", "Edit Metode Pembayaran"],
+      title: "Edit Metode Pembayaran | Seadoo Safari Samosir",
+    }
+  }
+
+  return { trail: ["Dashboard"], title: "POS Seadoo Safari Samosir" }
+}
+
 type AppShellProps = {
   children: React.ReactNode
 }
@@ -138,8 +185,13 @@ type AppShellProps = {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const breadcrumbTrail = breadcrumbLabels[pathname] ?? ["Dashboard"]
+  const pageInfo = getPageInfo(pathname)
+  const breadcrumbTrail = pageInfo.trail
   const user = useSessionUser()
+
+  useEffect(() => {
+    document.title = pageInfo.title
+  }, [pageInfo.title])
 
   useEffect(() => {
     const requiredPermission = routePermissions[pathname]
