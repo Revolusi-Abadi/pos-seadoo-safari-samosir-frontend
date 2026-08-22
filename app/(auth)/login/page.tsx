@@ -1,6 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { type FormEvent, useEffect, useState } from "react"
@@ -67,44 +68,57 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative min-h-svh overflow-hidden bg-background text-foreground flex flex-col justify-between">
-      {/* Ambient background decoration */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-32 -left-24 size-80 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-1/3 -right-20 size-72 rounded-full bg-foreground/5 blur-3xl dark:bg-primary/10" />
+    <div className="relative min-h-svh overflow-hidden text-foreground flex flex-col justify-between transition-colors duration-500">
+      {/* Background Image Jetski dengan Adaptive Dynamic Overlay */}
+      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+        <Image
+          src="/images/login-bg.jpg"
+          alt="Seadoo Safari Jetski Lake Toba Background"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center scale-105"
+        />
+
+        {/* Dynamic Theme Overlay:
+            - Mode Terang (Light): Nuansa memutih lembut/segar (white overlay + subtle backdrop blur)
+            - Mode Gelap (Dark): Nuansa menghitam elegan/sinematik (black/navy gradient)
+        */}
+        <div className="absolute inset-0 bg-linear-to-b from-white/75 via-white/55 to-white/85 dark:from-black/75 dark:via-slate-950/60 dark:to-black/90 transition-colors duration-500" />
+        <div className="absolute inset-0 bg-amber-50/15 dark:bg-orange-950/20 backdrop-blur-[1.5px] transition-colors duration-500" />
       </div>
 
       {/* Header Bar: Logo & Theme Toggle */}
       <header className="relative z-50 flex items-center justify-between px-6 py-6 sm:px-10 lg:px-14">
         <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-sm">
+          <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500 text-white shadow-lg backdrop-blur-md">
             <Waves className="size-5" weight="fill" />
           </div>
           <div>
-            <p className="text-sm font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+            <p className="text-sm font-semibold tracking-[0.2em] text-foreground uppercase">
               Seadoo Safari
             </p>
             <p className="text-xs text-muted-foreground">Control Room & Management</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div>
           <ThemeToggle />
         </div>
       </header>
 
-      {/* Centered Login Card */}
+      {/* Centered Login Card with Adaptive Glassmorphism & High Contrast */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:px-6">
-        <Card className="w-full max-w-md border border-border bg-card shadow-2xl backdrop-blur-xl">
+        <Card className="w-full max-w-md border border-slate-200/80 dark:border-white/15 bg-white/85 dark:bg-card/90 shadow-2xl backdrop-blur-2xl transition-all duration-300">
           <CardContent className="space-y-6 p-6 sm:p-8">
             <div>
-              <p className="text-sm font-semibold tracking-[0.18em] text-orange-500 uppercase">
+              <p className="text-xs font-bold tracking-[0.2em] text-orange-600 dark:text-orange-500 uppercase">
                 LOGIN OPERATOR
               </p>
-              <h2 className="mt-2 text-2xl font-semibold text-foreground">
-                Masuk ke panel admin
+              <h2 className="mt-2 text-2xl font-bold text-foreground tracking-tight">
+                Masuk ke Panel Admin
               </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-1.5 text-sm text-muted-foreground">
                 Masukkan kredensial akun Anda untuk mengakses sistem backoffice.
               </p>
             </div>
@@ -115,15 +129,15 @@ export default function LoginPage() {
                   Username
                 </label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500 dark:text-slate-400 z-10" weight="bold" />
                   <Input
                     id="username"
                     name="username"
                     autoComplete="username"
                     placeholder="Masukkan username"
                     className={cn(
-                      "h-11 border-border bg-background pl-10 text-foreground placeholder:text-muted-foreground",
-                      "focus-visible:border-orange-500 focus-visible:ring-orange-500/30 dark:bg-card"
+                      "h-11 border-border bg-white/90 dark:bg-background/80 pl-10 text-foreground placeholder:text-muted-foreground",
+                      "focus-visible:border-orange-500 focus-visible:ring-orange-500/30 backdrop-blur-sm shadow-xs"
                     )}
                   />
                 </div>
@@ -134,7 +148,7 @@ export default function LoginPage() {
                   Password
                 </label>
                 <div className="relative">
-                  <LockSimple className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <LockSimple className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500 dark:text-slate-400 z-10" weight="bold" />
                   <Input
                     id="password"
                     name="password"
@@ -142,23 +156,23 @@ export default function LoginPage() {
                     autoComplete="current-password"
                     placeholder="Masukkan password"
                     className={cn(
-                      "h-11 border-border bg-background pl-10 text-foreground placeholder:text-muted-foreground",
-                      "focus-visible:border-orange-500 focus-visible:ring-orange-500/30 dark:bg-card"
+                      "h-11 border-border bg-white/90 dark:bg-background/80 pl-10 text-foreground placeholder:text-muted-foreground",
+                      "focus-visible:border-orange-500 focus-visible:ring-orange-500/30 backdrop-blur-sm shadow-xs"
                     )}
                   />
                 </div>
               </div>
 
               <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <label className="inline-flex items-center gap-2">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     defaultChecked
-                    className="size-4 rounded border-border bg-background text-orange-500 focus:ring-orange-500"
+                    className="size-4 rounded border-border bg-background text-orange-500 focus:ring-orange-500 accent-orange-500"
                   />
                   Ingat sesi ini
                 </label>
-                <Link href="#" className="text-orange-500 transition hover:text-orange-600">
+                <Link href="#" className="text-orange-600 dark:text-orange-400 font-medium transition hover:underline">
                   Lupa password?
                 </Link>
               </div>
@@ -171,7 +185,7 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="h-11 w-full justify-between bg-primary text-primary-foreground hover:bg-primary/90"
+                className="h-11 w-full justify-between bg-orange-500 text-white hover:bg-orange-600 font-semibold shadow-lg shadow-orange-500/25 transition-all"
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (
@@ -181,7 +195,7 @@ export default function LoginPage() {
                 ) : (
                   <span>Masuk ke Dashboard</span>
                 )}
-                <ArrowRight className="size-4" />
+                <ArrowRight className="size-4" weight="bold" />
               </Button>
             </form>
           </CardContent>
@@ -189,7 +203,7 @@ export default function LoginPage() {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 py-6 text-center text-xs text-muted-foreground">
+      <footer className="relative z-10 py-6 text-center text-xs text-muted-foreground transition-colors duration-500">
         © 2026 Seadoo Safari Samosir. All rights reserved.
       </footer>
     </div>
