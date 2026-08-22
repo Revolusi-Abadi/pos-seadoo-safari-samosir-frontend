@@ -423,52 +423,94 @@ export function updatePaymentMethod(id: number, input: UpdatePaymentMethodInput)
   return apiPut<PaymentMethod>(`/backoffice/payment-methods/${id}`, input)
 }
 
-export type RentalRate = {
-  rental_rate_id: number
-  rate_code: string
-  jetski_id?: number | null
-  jetski?: Jetski | null
-  equipment_type_id?: number | null
+export type JetskiRate = {
+  jetski_rate_id: number
+  rate_name: string
   duration_minutes: number
   price: number
-  effective_from: string
-  effective_to?: string | null
-  status: "ACTIVE" | "INACTIVE"
-  created_at?: string
-  updated_at?: string
+  remark?: string | null
+  created_at: string
+  created_by?: number | null
+  creator?: BackofficeUser | null
 }
 
-export type CreateRentalRateInput = {
-  rate_code?: string
-  jetski_id?: number | null
-  equipment_type_id?: number | null
+export type CreateJetskiRateInput = {
+  rate_name: string
   duration_minutes: number
   price: number
-  effective_from: string
-  effective_to?: string | null
-  status: "ACTIVE" | "INACTIVE"
+  remark?: string
 }
 
-export type UpdateRentalRateInput = {
-  jetski_id?: number | null
-  equipment_type_id?: number | null
+export type ParasailingRate = {
+  parasailing_rate_id: number
+  rate_name: string
   duration_minutes: number
   price: number
-  effective_from: string
-  effective_to?: string | null
-  status: "ACTIVE" | "INACTIVE"
+  remark?: string | null
+  created_at: string
+  created_by?: number | null
+  creator?: BackofficeUser | null
 }
 
-export function getRentalRates() {
-  return apiGet<RentalRate[]>("/backoffice/rental-rates")
+export type CreateParasailingRateInput = {
+  rate_name: string
+  duration_minutes: number
+  price: number
+  remark?: string
 }
 
-export function createRentalRate(input: CreateRentalRateInput) {
-  return apiPost<RentalRate>("/backoffice/rental-rates", input)
+export type DroneRate = {
+  drone_rate_id: number
+  rate_name: string
+  price: number
+  pilot_commission: number
+  remark?: string | null
+  created_at: string
+  created_by?: number | null
+  creator?: BackofficeUser | null
 }
 
-export function updateRentalRate(id: number, input: UpdateRentalRateInput) {
-  return apiPut<RentalRate>(`/backoffice/rental-rates/${id}`, input)
+export type CreateDroneRateInput = {
+  rate_name: string
+  price: number
+  pilot_commission?: number
+  remark?: string
+}
+
+export function getJetskiRates() {
+  return apiGet<JetskiRate[]>("/backoffice/rates/jetski")
+}
+
+export function createJetskiRate(input: CreateJetskiRateInput) {
+  return apiPost<JetskiRate>("/backoffice/rates/jetski", input)
+}
+
+export function updateJetskiRate(id: number, input: CreateJetskiRateInput) {
+  return apiPut<JetskiRate>(`/backoffice/rates/jetski/${id}`, input)
+}
+
+export function getParasailingRates() {
+  return apiGet<ParasailingRate[]>("/backoffice/rates/parasailing")
+}
+
+export function createParasailingRate(input: CreateParasailingRateInput) {
+  return apiPost<ParasailingRate>("/backoffice/rates/parasailing", input)
+}
+
+export function updateParasailingRate(id: number, input: CreateParasailingRateInput) {
+  return apiPut<ParasailingRate>(`/backoffice/rates/parasailing/${id}`, input)
+}
+
+export function getDroneRates() {
+  return apiGet<DroneRate[]>("/backoffice/rates/drone")
+}
+
+export function createDroneRate(input: CreateDroneRateInput) {
+  return apiPost<DroneRate>("/backoffice/rates/drone", input)
+}
+
+export function updateDroneRate(id: number, input: CreateDroneRateInput) {
+  return apiPut<DroneRate>(`/backoffice/rates/drone/${id}`, input)
 }
 
 /* ==========================================
@@ -622,12 +664,18 @@ export function getScheduler(date?: string, outletId?: number) {
 export type BookingDetail = {
   booking_detail_id: number
   booking_id: number
-  jetski_id: number
-  jetski?: Jetski | null
-  rental_rate_id?: number | null
+  jetski_rate_id?: number | null
+  jetski_rate?: JetskiRate | null
+  quantity: number
+  rate_name_snapshot?: string
   unit_price: number
   duration_minutes: number
-  subtotal: number
+  subtotal?: number
+  amount?: number
+  jetski_id?: number | null
+  jetski?: Jetski | null
+  jetski_code_snapshot?: string | null
+  jetski_name_snapshot?: string | null
 }
 
 export type Booking = {
@@ -639,10 +687,18 @@ export type Booking = {
   start_time: string
   end_time: string
   duration_minutes: number
+  parasailing_rate_id?: number | null
+  parasailing_rate?: ParasailingRate | null
+  parasailing_price: number
+  drone_rate_id?: number | null
+  drone_rate?: DroneRate | null
+  drone_price: number
+  additional_fee?: number
+  additional_fee_note?: string | null
   status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
-  subtotal: number
-  discount_amount: number
-  tax_amount: number
+  subtotal?: number
+  discount_amount?: number
+  tax_amount?: number
   grand_total: number
   notes?: string | null
   details?: BookingDetail[]
@@ -652,11 +708,12 @@ export type Booking = {
 }
 
 export type CreateBookingDetailInput = {
-  jetski_id: number
-  rental_rate_id?: number
+  jetski_rate_id?: number
+  quantity?: number
   unit_price?: number
   price?: number
   duration_minutes?: number
+  jetski_id?: number
 }
 
 export type CreateBookingInput = {
@@ -666,6 +723,10 @@ export type CreateBookingInput = {
   start_time: string
   end_time: string
   duration_minutes?: number
+  parasailing_rate_id?: number
+  drone_rate_id?: number
+  additional_fee?: number
+  additional_fee_note?: string
   status?: "DRAFT" | "CONFIRMED"
   notes?: string
   details: CreateBookingDetailInput[]
@@ -733,23 +794,43 @@ export type RentalOperation = {
   created_at?: string
 }
 
-export type StartRentalInput = {
-  booking_id?: number
-  order_id?: number
-  customer_id?: number
+export type JetskiCheckInItemInput = {
   jetski_id: number
-  start_time: string
-  fuel_level_start: number
+  fuel_level_start?: number
   kilometer_start?: number
   hour_meter_start?: number
 }
 
-export type FinishRentalInput = {
-  rental_operation_id: number
-  end_time: string
-  fuel_level_end: number
-  kilometer_end: number
+export type StartRentalInput = {
+  booking_id?: number
+  order_id?: number
+  customer_id?: number
+  jetski_id?: number
+  start_time: string
+  fuel_level_start?: number
+  kilometer_start?: number
+  hour_meter_start?: number
+  units?: JetskiCheckInItemInput[]
+}
+
+export type JetskiCheckOutItemInput = {
+  rental_operation_id?: number
+  jetski_id?: number
   hour_meter_end: number
+  fuel_level_end: number
+  kilometer_end?: number
+  fuel_added?: number
+  maintenance_note?: string
+}
+
+export type FinishRentalInput = {
+  booking_id?: number
+  units?: JetskiCheckOutItemInput[]
+  rental_operation_id?: number
+  end_time: string
+  fuel_level_end?: number
+  kilometer_end?: number
+  hour_meter_end?: number
   fuel_added?: number
   maintenance_note?: string
 }
@@ -777,12 +858,29 @@ export function getOperation(id: number) {
   return apiGet<RentalOperation>(`/backoffice/operations/${id}`)
 }
 
+export type SwapJetskiInput = {
+  rental_operation_id: number
+  old_hour_meter_end: number
+  old_fuel_level_end: number
+  old_kilometer_end?: number
+  old_fuel_added?: number
+  damage_reason: string
+  new_jetski_id: number
+  new_fuel_level_start?: number
+  new_kilometer_start?: number
+  new_hour_meter_start?: number
+}
+
 export function startRental(input: StartRentalInput) {
   return apiPost<RentalOperation>("/backoffice/operations/start", input)
 }
 
 export function finishRental(input: FinishRentalInput) {
   return apiPost<RentalOperation>("/backoffice/operations/finish", input)
+}
+
+export function swapJetski(input: SwapJetskiInput) {
+  return apiPost<{ old_operation: RentalOperation; new_operation: RentalOperation }>("/backoffice/operations/swap", input)
 }
 
 export function extendBooking(input: ExtendBookingInput) {

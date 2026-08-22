@@ -59,6 +59,7 @@ import {
   getJetskis,
   getOperations,
   startRental,
+  swapJetski,
   type Booking,
   type Jetski,
   type RentalOperation,
@@ -129,19 +130,48 @@ export default function OperasionalPage() {
   const [activeOp, setActiveOp] = useState<RentalOperation | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Check-In Form States
-  const [checkInJetskiId, setCheckInJetskiId] = useState<string>("")
+  // Check-In Multi-Unit Form States
+  type CheckInUnitState = {
+    jetskiId: string
+    fuelStart: string
+    hourStart: string
+    kmStart: string
+  }
+  const [checkInUnits, setCheckInUnits] = useState<CheckInUnitState[]>([
+    { jetskiId: "", fuelStart: "100", hourStart: "0", kmStart: "0" },
+  ])
   const [checkInBookingId, setCheckInBookingId] = useState<string>("")
-  const [checkInFuelStart, setCheckInFuelStart] = useState<string>("100")
-  const [checkInKmStart, setCheckInKmStart] = useState<string>("0")
-  const [checkInHourStart, setCheckInHourStart] = useState<string>("0")
 
-  // Check-Out Form States
-  const [checkOutFuelEnd, setCheckOutFuelEnd] = useState<string>("80")
-  const [checkOutKmEnd, setCheckOutKmEnd] = useState<string>("5")
-  const [checkOutHourEnd, setCheckOutHourEnd] = useState<string>("1")
-  const [checkOutFuelAdded, setCheckOutFuelAdded] = useState<string>("0")
-  const [checkOutMaintenanceNote, setCheckOutMaintenanceNote] = useState<string>("")
+  // Check-Out Booking Form States (Multi-Unit Check-Out per Booking)
+  type CheckOutUnitState = {
+    rentalOperationId: number
+    jetskiId: number
+    jetskiCode: string
+    jetskiName: string
+    hourStart: number
+    hourEnd: string
+    fuelStart: number
+    fuelEnd: string
+    kmStart: number
+    kmEnd: string
+    fuelAdded: string
+    maintenanceNote: string
+  }
+  const [selectedBookingForCheckOut, setSelectedBookingForCheckOut] = useState<Booking | null>(null)
+  const [checkOutBookingUnits, setCheckOutBookingUnits] = useState<CheckOutUnitState[]>([])
+
+  // Swap Unit (Ganti Unit Rusak di Tengah Sesi) Form States
+  const [swapModalOpen, setSwapModalOpen] = useState(false)
+  const [swapTargetOp, setSwapTargetOp] = useState<RentalOperation | null>(null)
+  const [swapOldHourEnd, setSwapOldHourEnd] = useState<string>("")
+  const [swapOldFuelEnd, setSwapOldFuelEnd] = useState<string>("")
+  const [swapOldKmEnd, setSwapOldKmEnd] = useState<string>("")
+  const [swapOldFuelAdded, setSwapOldFuelAdded] = useState<string>("0")
+  const [swapDamageReason, setSwapDamageReason] = useState<string>("")
+  const [swapNewJetskiId, setSwapNewJetskiId] = useState<string>("")
+  const [swapNewHourStart, setSwapNewHourStart] = useState<string>("")
+  const [swapNewFuelStart, setSwapNewFuelStart] = useState<string>("100")
+  const [swapNewKmStart, setSwapNewKmStart] = useState<string>("0")
 
   // Extend Form States
   const [extendMinutes, setExtendMinutes] = useState<number>(30)
@@ -207,6 +237,18 @@ export default function OperasionalPage() {
     })
   }, [activeBookings, operations, bookingSearch])
 
+  // Filter active sailing bookings (Sesi yang saat ini sedang berlayar di Danau Toba)
+  const activeSailingBookings = useMemo(() => {
+    // Kumpulkan booking_id yang memiliki operasi IN_USE
+    const activeBookingIds = new Set(
+      operations.filter((op) => op.status === "IN_USE" && op.booking_id).map((op) => op.booking_id)
+    )
+
+    return activeBookings.filter(
+      (b) => activeBookingIds.has(b.booking_id) || b.status === "CHECKED_IN"
+    )
+  }, [activeBookings, operations])
+
   // Count ready bookings that are PAID or have DP
   const readyPaidBookingsCount = useMemo(() => {
     return pendingCheckInBookings.filter(
@@ -249,9 +291,10 @@ export default function OperasionalPage() {
       available,
       maintenance,
       readyBookings: readyPaidBookingsCount,
+      activeSailingCount: activeSailingBookings.length,
       unsettledCount: unsettledBookings.length,
     }
-  }, [jetskis, readyPaidBookingsCount, unsettledBookings])
+  }, [jetskis, readyPaidBookingsCount, activeSailingBookings.length, unsettledBookings])
 
   // Open Check-In Modal from a Booking
   function handleOpenCheckInBooking(booking: Booking) {
@@ -266,40 +309,41 @@ export default function OperasionalPage() {
       return
     }
 
-    // Find assigned jetski in details or first available jetski
-    const assignedDetail = booking.details?.find((d) => d.jetski_id)
-    const matchedJetski = jetskis.find((j) => j.jetski_id === assignedDetail?.jetski_id)
-    const fallbackJetski = matchedJetski || jetskis.find((j) => j.status === "AVAILABLE") || jetskis[0]
+    // Hitung total jetski yang dipesan pada booking ini
+    const requiredUnitsCount = booking.details?.reduce((sum, d) => sum + (d.quantity || 1), 0) || 1
 
-    setActiveJetski(fallbackJetski || null)
-    setCheckInJetskiId(fallbackJetski ? String(fallbackJetski.jetski_id) : "")
+    // Cari unit jetski AVAILABLE untuk pre-fill
+    const availableUnits = jetskis.filter((j) => j.status === "AVAILABLE")
+    const slots: CheckInUnitState[] = []
+
+    for (let i = 0; i < requiredUnitsCount; i++) {
+      const assignedJetski = availableUnits[i] || jetskis[i] || null
+      slots.push({
+        jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
+        fuelStart: "100",
+        hourStart: String(assignedJetski?.hour_meter || 0),
+        kmStart: "0",
+      })
+    }
+
+    setCheckInUnits(slots)
     setCheckInBookingId(String(booking.booking_id))
-    setCheckInHourStart(String(fallbackJetski?.hour_meter || 0))
-    setCheckInKmStart("0")
-    setCheckInFuelStart("100")
+    setActiveJetski(availableUnits[0] || jetskis[0] || null)
     setCheckInModalOpen(true)
   }
 
   // Open Check-In Modal from a Fleet Unit
   function handleOpenCheckInJetski(jetski: Jetski) {
     setActiveJetski(jetski)
-    setCheckInJetskiId(String(jetski.jetski_id))
-    setCheckInHourStart(String(jetski.hour_meter || 0))
-    setCheckInKmStart("0")
-    setCheckInFuelStart("100")
-
-    // Find any active booking that matches this jetski
-    const matchBooking = activeBookings.find((b) =>
-      b.status !== "COMPLETED" &&
-      b.status !== "CANCELLED" &&
-      b.details?.some((d) => d.jetski_id === jetski.jetski_id)
-    )
-    if (matchBooking) {
-      setCheckInBookingId(String(matchBooking.booking_id))
-    } else {
-      setCheckInBookingId("WALK_IN")
-    }
-
+    setCheckInUnits([
+      {
+        jetskiId: String(jetski.jetski_id),
+        fuelStart: "100",
+        hourStart: String(jetski.hour_meter || 0),
+        kmStart: "0",
+      },
+    ])
+    setCheckInBookingId("WALK_IN")
     setCheckInModalOpen(true)
   }
 
@@ -307,57 +351,170 @@ export default function OperasionalPage() {
   function handleOpenWalkInCheckIn() {
     const readyJetski = jetskis.find((j) => j.status === "AVAILABLE") || jetskis[0]
     setActiveJetski(readyJetski || null)
-    setCheckInJetskiId(readyJetski ? String(readyJetski.jetski_id) : "")
+    setCheckInUnits([
+      {
+        jetskiId: readyJetski ? String(readyJetski.jetski_id) : "",
+        fuelStart: "100",
+        hourStart: String(readyJetski?.hour_meter || 0),
+        kmStart: "0",
+      },
+    ])
     setCheckInBookingId("WALK_IN")
-    setCheckInHourStart(String(readyJetski?.hour_meter || 0))
-    setCheckInKmStart("0")
-    setCheckInFuelStart("100")
     setCheckInModalOpen(true)
   }
 
-  // Handle jetski change in Check-In modal
-  function handleJetskiSelect(jetskiIdStr: string) {
-    setCheckInJetskiId(jetskiIdStr)
-    const found = jetskis.find((j) => String(j.jetski_id) === jetskiIdStr)
-    if (found) {
-      setActiveJetski(found)
-      setCheckInHourStart(String(found.hour_meter || 0))
-    }
+  // Handle unit parameters change in Check-In modal
+  function handleUnitJetskiChange(index: number, newJetskiId: string) {
+    const found = jetskis.find((j) => String(j.jetski_id) === newJetskiId)
+    setCheckInUnits((prev) => {
+      const next = [...prev]
+      next[index] = {
+        ...next[index],
+        jetskiId: newJetskiId,
+        hourStart: String(found?.hour_meter || next[index].hourStart || 0),
+      }
+      return next
+    })
   }
 
-  // Open Check-Out Modal
-  function handleOpenCheckOut(jetski: Jetski) {
-    setActiveJetski(jetski)
-    const op = operations.find((o) => o.jetski_id === jetski.jetski_id && o.status === "IN_USE")
-    setActiveOp(op ?? null)
+  function handleUnitParamChange(index: number, field: "fuelStart" | "hourStart" | "kmStart", value: string) {
+    setCheckInUnits((prev) => {
+      const next = [...prev]
+      next[index] = {
+        ...next[index],
+        [field]: value,
+      }
+      return next
+    })
+  }
 
-    const baseHour = jetski.hour_meter || op?.hour_meter_start || 0
-    setCheckOutHourEnd(String((baseHour + 0.5).toFixed(1)))
-    setCheckOutKmEnd(String((op?.kilometer_start || 0) + 5))
-    setCheckOutFuelEnd("75")
-    setCheckOutFuelAdded("0")
-    setCheckOutMaintenanceNote("")
+  // Open Check-Out Modal for a Booking (Booking-Centric Multi-Unit Check-Out)
+  function handleOpenCheckOutBooking(booking: Booking) {
+    setSelectedBookingForCheckOut(booking)
+    setActiveOp(null)
+    setActiveJetski(null)
+
+    // Cari seluruh operations IN_USE untuk booking ini
+    const relatedOps = operations.filter(
+      (op) => op.booking_id === booking.booking_id && op.status === "IN_USE"
+    )
+
+    if (relatedOps.length === 0) {
+      toast.error(`Tidak ditemukan armada aktif yang sedang berlayar untuk booking ${booking.booking_number}.`)
+      return
+    }
+
+    const slots: CheckOutUnitState[] = relatedOps.map((op) => {
+      const jetski = op.jetski || jetskis.find((j) => j.jetski_id === op.jetski_id)
+      const baseHour = jetski?.hour_meter || op.hour_meter_start || 0
+
+      return {
+        rentalOperationId: op.rental_operation_id,
+        jetskiId: op.jetski_id,
+        jetskiCode: jetski?.jetski_code || `JSK-${op.jetski_id}`,
+        jetskiName: jetski?.jetski_name || `Jetski #${op.jetski_id}`,
+        hourStart: op.hour_meter_start,
+        hourEnd: String((baseHour + 0.5).toFixed(1)),
+        fuelStart: op.fuel_level_start,
+        fuelEnd: "75",
+        kmStart: op.kilometer_start || 0,
+        kmEnd: String((op.kilometer_start || 0) + 5),
+        fuelAdded: "0",
+        maintenanceNote: "",
+      }
+    })
+
+    setCheckOutBookingUnits(slots)
+    setCheckOutModalOpen(true)
+  }
+
+  // Open Check-Out Modal from a Single Unit (e.g. Walk-in or Fleet Card)
+  function handleOpenCheckOutJetski(jetski: Jetski) {
+    const op = operations.find((o) => o.jetski_id === jetski.jetski_id && o.status === "IN_USE")
+    if (!op) {
+      toast.error(`Armada ${jetski.jetski_code} tidak memiliki sesi rental aktif.`)
+      return
+    }
+
+    // Jika armada terhubung dengan booking aktif, buka Check-Out Booking
+    if (op.booking_id) {
+      const parentBooking = activeBookings.find((b) => b.booking_id === op.booking_id)
+      if (parentBooking) {
+        handleOpenCheckOutBooking(parentBooking)
+        return
+      }
+    }
+
+    // Walk-in Single Check-Out
+    setSelectedBookingForCheckOut(null)
+    setActiveJetski(jetski)
+    setActiveOp(op)
+
+    const baseHour = jetski.hour_meter || op.hour_meter_start || 0
+    setCheckOutBookingUnits([
+      {
+        rentalOperationId: op.rental_operation_id,
+        jetskiId: jetski.jetski_id,
+        jetskiCode: jetski.jetski_code,
+        jetskiName: jetski.jetski_name,
+        hourStart: op.hour_meter_start,
+        hourEnd: String((baseHour + 0.5).toFixed(1)),
+        fuelStart: op.fuel_level_start,
+        fuelEnd: "75",
+        kmStart: op.kilometer_start || 0,
+        kmEnd: String((op.kilometer_start || 0) + 5),
+        fuelAdded: "0",
+        maintenanceNote: "",
+      },
+    ])
 
     setCheckOutModalOpen(true)
   }
 
+  // Handle unit param change in Check-Out modal
+  function handleCheckOutUnitParamChange(
+    index: number,
+    field: keyof CheckOutUnitState,
+    value: string
+  ) {
+    setCheckOutBookingUnits((prev) => {
+      const next = [...prev]
+      next[index] = {
+        ...next[index],
+        [field]: value,
+      }
+      return next
+    })
+  }
+
   // Open Extend Modal
-  function handleOpenExtend(jetski: Jetski) {
-    setActiveJetski(jetski)
-    const op = operations.find((o) => o.jetski_id === jetski.jetski_id && o.status === "IN_USE")
+  function handleOpenExtend(booking: Booking) {
+    const op = operations.find((o) => o.booking_id === booking.booking_id && o.status === "IN_USE")
     setActiveOp(op ?? null)
+    setActiveJetski(null)
     setExtendMinutes(30)
     setExtendAmount(750000)
     setExtendReason("Customer ingin melanjutkan trip")
     setExtendModalOpen(true)
   }
 
-  // Submit Check-In
+  // Submit Check-In (Multi-Unit Supported)
   async function handleSubmitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const targetJetskiId = Number(checkInJetskiId) || activeJetski?.jetski_id
-    if (!targetJetskiId) {
-      toast.error("Pilih armada jetski terlebih dahulu.")
+
+    // Validasi pemilihan unit jetski
+    for (let i = 0; i < checkInUnits.length; i++) {
+      if (!checkInUnits[i].jetskiId) {
+        toast.error(`Pilih armada jetski untuk Unit #${i + 1}.`)
+        return
+      }
+    }
+
+    // Validasi duplikasi pemilihan unit
+    const chosenIds = checkInUnits.map((u) => u.jetskiId)
+    const uniqueIds = new Set(chosenIds)
+    if (uniqueIds.size !== chosenIds.length) {
+      toast.error("Unit jetski fisik yang dipilih tidak boleh sama/duplikat antar armada.")
       return
     }
 
@@ -378,17 +535,20 @@ export default function OperasionalPage() {
 
     setIsSubmitting(true)
     try {
+      const unitsPayload = checkInUnits.map((u) => ({
+        jetski_id: Number(u.jetskiId),
+        fuel_level_start: Number(u.fuelStart) || 100,
+        kilometer_start: Number(u.kmStart) || 0,
+        hour_meter_start: Number(u.hourStart) || 0,
+      }))
+
       await startRental({
-        jetski_id: targetJetskiId,
         booking_id: isBooking ? Number(checkInBookingId) : undefined,
         start_time: new Date().toISOString(),
-        fuel_level_start: Number(checkInFuelStart) || 100,
-        kilometer_start: Number(checkInKmStart) || 0,
-        hour_meter_start: Number(checkInHourStart) || activeJetski?.hour_meter || 0,
+        units: unitsPayload,
       })
 
-      const targetUnit = jetskis.find((j) => j.jetski_id === targetJetskiId)
-      toast.success(`Check-In berhasil! Unit ${targetUnit?.jetski_code || ""} kini berstatus IN USE.`)
+      toast.success(`Check-In berhasil! Sebanyak ${checkInUnits.length} unit armada kini berstatus IN USE.`)
       setCheckInModalOpen(false)
       loadAllData()
     } catch (err) {
@@ -399,45 +559,153 @@ export default function OperasionalPage() {
     }
   }
 
-  // Submit Check-Out
+  // Submit Check-Out (Booking-Centric & Multi-Unit Supported)
   async function handleSubmitCheckOut(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!activeOp) {
-      toast.error("Data sesi operasional rental aktif tidak ditemukan.")
+    if (checkOutBookingUnits.length === 0) {
+      toast.error("Tidak ada data armada yang akan di-check-out.")
       return
+    }
+
+    // Validasi parameter tiap unit
+    for (let i = 0; i < checkOutBookingUnits.length; i++) {
+      const u = checkOutBookingUnits[i]
+      const hEnd = Number(u.hourEnd) || 0
+      const fEnd = Number(u.fuelEnd) || 0
+      if (hEnd < u.hourStart) {
+        toast.error(`Unit ${u.jetskiCode}: Hour Meter Akhir (${hEnd}) tidak boleh lebih kecil dari Hour Meter Awal (${u.hourStart}).`)
+        return
+      }
+      if (fEnd > u.fuelStart + (Number(u.fuelAdded) || 0)) {
+        toast.error(`Unit ${u.jetskiCode}: Level BBM Akhir tidak valid.`)
+        return
+      }
     }
 
     setIsSubmitting(true)
     try {
-      await finishRental({
-        rental_operation_id: activeOp.rental_operation_id,
-        end_time: new Date().toISOString(),
-        fuel_level_end: Number(checkOutFuelEnd) || 0,
-        kilometer_end: Number(checkOutKmEnd) || 0,
-        hour_meter_end: Number(checkOutHourEnd) || 0,
-        fuel_added: Number(checkOutFuelAdded) || 0,
-        maintenance_note: checkOutMaintenanceNote || undefined,
-      })
+      const unitsPayload = checkOutBookingUnits.map((u) => ({
+        rental_operation_id: u.rentalOperationId,
+        jetski_id: u.jetskiId,
+        hour_meter_end: Number(u.hourEnd) || 0,
+        fuel_level_end: Number(u.fuelEnd) || 0,
+        kilometer_end: Number(u.kmEnd) || 0,
+        fuel_added: Number(u.fuelAdded) || 0,
+        maintenance_note: u.maintenanceNote || undefined,
+      }))
 
-      const opBooking = activeOp.booking || activeBookings.find((b) => b.booking_id === activeOp.booking_id)
-      if (opBooking) {
-        const payInfo = getBookingPaymentInfo(opBooking)
+      if (selectedBookingForCheckOut) {
+        await finishRental({
+          booking_id: selectedBookingForCheckOut.booking_id,
+          end_time: new Date().toISOString(),
+          units: unitsPayload,
+        })
+
+        const payInfo = getBookingPaymentInfo(selectedBookingForCheckOut)
         if (payInfo.balanceAmount > 0) {
           toast.warning(
-            `Check-Out berhasil! Tamu ${opBooking.customer?.customer_name || ""} memiliki SISA PELUNASAN ${formatRupiah(payInfo.balanceAmount)}. Arahkan tamu ke kasir untuk pelunasan.`,
+            `Check-Out Berhasil! Tamu ${selectedBookingForCheckOut.customer?.customer_name || ""} memiliki SISA PELUNASAN ${formatRupiah(payInfo.balanceAmount)}. Arahkan tamu ke kasir.`,
             { duration: 9000 }
           )
         } else {
-          toast.success(`Check-Out berhasil! Sesi sewa selesai dan pembayaran sudah LUNAS.`)
+          toast.success(`Check-Out Berhasil! Seluruh armada pada booking ${selectedBookingForCheckOut.booking_number} telah selesai dan berstatus LUNAS.`)
         }
       } else {
-        toast.success(`Check-Out berhasil! Sesi sewa selesai dan metrik operasional terhitung.`)
+        // Single Walk-in Check-Out
+        const u = checkOutBookingUnits[0]
+        await finishRental({
+          rental_operation_id: u.rentalOperationId,
+          end_time: new Date().toISOString(),
+          hour_meter_end: Number(u.hourEnd) || 0,
+          fuel_level_end: Number(u.fuelEnd) || 0,
+          kilometer_end: Number(u.kmEnd) || 0,
+          fuel_added: Number(u.fuelAdded) || 0,
+          maintenance_note: u.maintenanceNote || undefined,
+        })
+        toast.success(`Check-Out unit ${u.jetskiCode} berhasil selesai.`)
       }
 
       setCheckOutModalOpen(false)
       loadAllData()
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Gagal menyelesaikan check-out rental."
+      toast.error(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Open Swap Modal (Ganti Unit Rusak / Bermasalah)
+  function handleOpenSwapUnit(op: RentalOperation) {
+    setSwapTargetOp(op)
+    const oldJetski = op.jetski || jetskis.find((j) => j.jetski_id === op.jetski_id)
+    const baseHour = oldJetski?.hour_meter || op.hour_meter_start || 0
+
+    setSwapOldHourEnd(String((baseHour + 0.2).toFixed(1)))
+    setSwapOldFuelEnd(String(Math.max(10, op.fuel_level_start - 15)))
+    setSwapOldKmEnd(String((op.kilometer_start || 0) + 2))
+    setSwapOldFuelAdded("0")
+    setSwapDamageReason("Kendala mesin / unit mogok di perairan")
+
+    // Cari armada available pertama untuk replacement
+    const readyJetski = jetskis.find((j) => j.status === "AVAILABLE" && j.jetski_id !== op.jetski_id)
+    if (readyJetski) {
+      setSwapNewJetskiId(String(readyJetski.jetski_id))
+      setSwapNewHourStart(String(readyJetski.hour_meter || 0))
+    } else {
+      setSwapNewJetskiId("")
+      setSwapNewHourStart("0")
+    }
+    setSwapNewFuelStart("100")
+    setSwapNewKmStart("0")
+
+    setSwapModalOpen(true)
+  }
+
+  // Submit Swap Unit
+  async function handleSubmitSwap(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!swapTargetOp) {
+      toast.error("Data sesi armada yang akan diganti tidak ditemukan.")
+      return
+    }
+
+    if (!swapNewJetskiId) {
+      toast.error("Pilih armada jetski pengganti yang tersedia (AVAILABLE).")
+      return
+    }
+
+    const oldHEnd = Number(swapOldHourEnd) || 0
+    if (oldHEnd < swapTargetOp.hour_meter_start) {
+      toast.error(`Hour meter akhir unit lama (${oldHEnd}) tidak boleh lebih kecil dari awal (${swapTargetOp.hour_meter_start}).`)
+      return
+    }
+
+    if (!swapDamageReason.trim()) {
+      toast.error("Alasan kerusakan / kendala unit wajib diisi.")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await swapJetski({
+        rental_operation_id: swapTargetOp.rental_operation_id,
+        old_hour_meter_end: oldHEnd,
+        old_fuel_level_end: Number(swapOldFuelEnd) || 0,
+        old_kilometer_end: Number(swapOldKmEnd) || 0,
+        old_fuel_added: Number(swapOldFuelAdded) || 0,
+        damage_reason: swapDamageReason.trim(),
+        new_jetski_id: Number(swapNewJetskiId),
+        new_fuel_level_start: Number(swapNewFuelStart) || 100,
+        new_hour_meter_start: Number(swapNewHourStart) || 0,
+        new_kilometer_start: Number(swapNewKmStart) || 0,
+      })
+
+      toast.success("Penggantian unit berhasil! Unit lama berstatus MAINTENANCE dan unit baru siap berlayar.")
+      setSwapModalOpen(false)
+      loadAllData()
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal melakukan penggantian unit jetski."
       toast.error(msg)
     } finally {
       setIsSubmitting(false)
@@ -723,13 +991,9 @@ export default function OperasionalPage() {
                         </p>
                       </TableCell>
                       <TableCell>
-                        {assignedJetski ? (
-                          <Badge variant="outline" className="font-mono text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
-                            {assignedJetski}
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground italic">Pilih saat check-in</span>
-                        )}
+                        <Badge variant="outline" className="font-semibold text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
+                          {b.details?.reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Unit Jetski
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <Badge className={cn("border font-semibold text-xs", payInfo.badgeClass)}>
@@ -770,7 +1034,123 @@ export default function OperasionalPage() {
         </CardContent>
       </Card>
 
-      {/* VIEW 2 (FLEET-CENTRIC): Control Room & Sesi Berlayar Seluruh Armada */}
+      {/* VIEW 2: Sesi Berlayar Aktif di Danau Toba (Check-Out Berbasis Booking) */}
+      <Card className={cn(sectionCardClass, "border-sky-500/50 bg-sky-50/10 dark:bg-sky-950/10")}>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-sky-200/60 dark:border-sky-900/60 pb-4">
+          <div className="flex items-center gap-2">
+            <Waves className="size-5 text-sky-500" />
+            <div>
+              <CardTitle className="text-sky-700 dark:text-sky-400">
+                Sesi Berlayar Aktif (Siap Selesai / Check-Out)
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Daftar tamu yang saat ini sedang aktif di perairan. Selesaikan sewa sekaligus untuk seluruh armada yang disewa dalam satu booking.
+              </p>
+            </div>
+          </div>
+          <CardAction>
+            <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/40">
+              {activeSailingBookings.length} Sesi Tamu Aktif
+            </Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="pt-4">
+          {activeSailingBookings.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Tidak ada sesi booking yang sedang berlayar saat ini.
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>No. Booking</TableHead>
+                  <TableHead>Nama Tamu</TableHead>
+                  <TableHead>Durasi Sewa</TableHead>
+                  <TableHead>Armada Sedang Digunakan</TableHead>
+                  <TableHead>Status Biaya</TableHead>
+                  <TableHead className="text-right">Aksi Operasional</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {activeSailingBookings.map((b) => {
+                  const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
+                  const assignedCodes = bOps.map((o) => o.jetski?.jetski_code || `JSK-${o.jetski_id}`).join(", ")
+                  const payInfo = getBookingPaymentInfo(b)
+
+                  return (
+                    <TableRow key={b.booking_id}>
+                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
+                        {b.booking_number}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium text-foreground flex items-center gap-1.5">
+                          <User className="size-4 text-muted-foreground" />
+                          <span>{b.customer?.customer_name || "Tamu"}</span>
+                        </div>
+                        {b.customer?.phone_number ? (
+                          <p className="text-xs text-muted-foreground ml-5.5">{b.customer.phone_number}</p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1 text-xs">
+                          <Clock className="size-3.5 text-muted-foreground" />
+                          <span>{b.duration_minutes} Menit</span>
+                        </div>
+                        {bOps[0]?.start_time ? (
+                          <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                            Mulai: {new Date(bOps[0].start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {bOps.map((op) => (
+                            <Badge
+                              key={op.rental_operation_id}
+                              variant="outline"
+                              className="font-mono text-xs border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-500/10"
+                            >
+                              {op.jetski?.jetski_code || `JSK-${op.jetski_id}`}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={cn("border font-semibold text-xs", payInfo.badgeClass)}>
+                          {payInfo.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleOpenExtend(b)}
+                            className="border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 text-xs gap-1"
+                          >
+                            <Clock className="size-3.5" /> Extend
+                          </Button>
+                          <PermissionGate permission="OPERATION_EXECUTE">
+                            <Button
+                              size="sm"
+                              onClick={() => handleOpenCheckOutBooking(b)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs"
+                            >
+                              <CheckCircle className="size-3.5" /> Check-Out ({bOps.length} Unit)
+                            </Button>
+                          </PermissionGate>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* VIEW 3 (FLEET-CENTRIC): Control Room & Sesi Berlayar Seluruh Armada */}
       <Card className={sectionCardClass}>
         <CardHeader className="flex flex-row items-center justify-between border-b border-border/80 pb-4">
           <div className="flex items-center gap-2">
@@ -858,36 +1238,36 @@ export default function OperasionalPage() {
                   </div>
 
                   <PermissionGate permission="OPERATION_EXECUTE">
-                    <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="space-y-1.5 pt-1">
                       {canCheckin ? (
                         <Button
                           size="sm"
                           onClick={() => handleOpenCheckInJetski(unit)}
-                          className="col-span-2 text-white gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700"
+                          className="w-full text-white gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700"
                         >
                           <NavigationArrow className="size-3.5" /> Check-In (Start)
                         </Button>
                       ) : isInUse ? (
-                        <>
+                        <div className="grid grid-cols-2 gap-1.5">
                           <Button
                             size="sm"
-                            onClick={() => handleOpenCheckOut(unit)}
+                            onClick={() => handleOpenCheckOutJetski(unit)}
                             className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold"
                           >
                             Check-Out
                           </Button>
                           <Button
                             size="sm"
-                            variant="outline"
-                            onClick={() => handleOpenExtend(unit)}
-                            className="border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 text-xs"
+                            variant="destructive"
+                            onClick={() => op && handleOpenSwapUnit(op)}
+                            className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1"
                           >
-                            Extend
+                            <Wrench className="size-3.5" /> Ganti Unit
                           </Button>
-                        </>
+                        </div>
                       ) : (
-                        <Button size="sm" disabled variant="outline" className="col-span-2 text-xs">
-                          <Wrench className="size-3.5 mr-1" /> Dalam Perawatan
+                        <Button size="sm" disabled variant="outline" className="w-full opacity-50 text-xs">
+                          {unit.status}
                         </Button>
                       )}
                     </div>
@@ -899,13 +1279,15 @@ export default function OperasionalPage() {
         </CardContent>
       </Card>
 
-      {/* Check-In Dialog */}
+      {/* Check-In Dialog (Multi-Unit & Walk-in) */}
       <Dialog open={checkInModalOpen} onOpenChange={setCheckInModalOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Pelepasan Unit (Check-In Rental)</DialogTitle>
             <DialogDescription>
-              Catat parameter awal jam mesin, sisa BBM, dan unit jetski yang dilepas ke perairan Danau Toba.
+              {selectedBookingInModal
+                ? `Alokasikan ${checkInUnits.length} armada jetski untuk booking ${selectedBookingInModal.booking_number} (${selectedBookingInModal.customer?.customer_name || "Tamu"}).`
+                : "Catat parameter awal jam mesin, sisa BBM, dan unit jetski yang dilepas ke perairan Danau Toba."}
             </DialogDescription>
           </DialogHeader>
 
@@ -931,87 +1313,124 @@ export default function OperasionalPage() {
           ) : null}
 
           <form onSubmit={handleSubmitCheckIn} className="space-y-4">
-            <FieldGroup className="space-y-3">
-              {/* Jetski Unit Selection */}
-              <Field>
-                <FieldLabel htmlFor="jetski_select">Pilih Armada Jetski *</FieldLabel>
-                <Select value={checkInJetskiId} onValueChange={(val) => val && handleJetskiSelect(val)}>
-                  <SelectTrigger id="jetski_select">
-                    <SelectValue placeholder="Pilih armada jetski" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {jetskis.map((j) => (
-                      <SelectItem key={j.jetski_id} value={String(j.jetski_id)}>
-                        {j.jetski_code} — {j.jetski_name} ({j.status})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              {/* Booking Association */}
-              <Field>
-                <FieldLabel htmlFor="booking_select">Relasi Reservasi / Tamu</FieldLabel>
-                <Select value={checkInBookingId} onValueChange={(val) => setCheckInBookingId(val ?? "WALK_IN")}>
-                  <SelectTrigger id="booking_select">
-                    <SelectValue placeholder="Pilih Booking / Walk-in" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="WALK_IN">Walk-in Direct (Sewa Langsung Tanpa Booking)</SelectItem>
-                    {activeBookings
-                      .filter((b) => b.status !== "COMPLETED" && b.status !== "CANCELLED")
-                      .map((b) => {
-                        const pay = getBookingPaymentInfo(b)
-                        return (
-                          <SelectItem key={b.booking_id} value={String(b.booking_id)}>
-                            {b.booking_number} — {b.customer?.customer_name || "Pelanggan"} [{pay.label}]
-                          </SelectItem>
-                        )
-                      })}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field>
-                  <FieldLabel htmlFor="fuel_start">BBM Awal (%) *</FieldLabel>
-                  <Input
-                    id="fuel_start"
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={checkInFuelStart}
-                    onChange={(e) => setCheckInFuelStart(e.target.value)}
-                    required
-                  />
-                </Field>
-
-                <Field>
-                  <FieldLabel htmlFor="hour_start">Hour Meter Awal *</FieldLabel>
-                  <Input
-                    id="hour_start"
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={checkInHourStart}
-                    onChange={(e) => setCheckInHourStart(e.target.value)}
-                    required
-                  />
-                </Field>
+            {/* Booking Info Header */}
+            {selectedBookingInModal ? (
+              <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3.5 space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-semibold text-foreground">Relasi Reservasi:</span>
+                  <span className="font-mono font-bold text-orange-600 dark:text-orange-400">
+                    {selectedBookingInModal.booking_number}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Pelanggan:</span>
+                  <span className="font-semibold text-foreground">{selectedBookingInModal.customer?.customer_name || "-"}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Jumlah Unit Dipesan:</span>
+                  <Badge variant="outline" className="border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10 font-bold">
+                    {checkInUnits.length} Unit Jetski
+                  </Badge>
+                </div>
               </div>
+            ) : null}
 
-              <Field>
-                <FieldLabel htmlFor="km_start">Kilometer / Odometer Awal</FieldLabel>
-                <Input
-                  id="km_start"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={checkInKmStart}
-                  onChange={(e) => setCheckInKmStart(e.target.value)}
-                />
-              </Field>
-            </FieldGroup>
+            {/* List Alokasi Unit Jetski */}
+            <div className="space-y-3">
+              <p className="text-xs font-bold text-foreground uppercase tracking-wider">
+                Alokasi Armada Jetski Fisik ({checkInUnits.length} Unit)
+              </p>
+
+              {checkInUnits.map((u, idx) => {
+                const selectedJ = jetskis.find((j) => String(j.jetski_id) === u.jetskiId)
+                return (
+                  <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
+                        Armada #{idx + 1}
+                      </span>
+                      {selectedJ ? (
+                        <span className="text-[11px] text-muted-foreground font-mono">
+                          Hour Meter: {selectedJ.hour_meter} Jam
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <Field>
+                      <FieldLabel htmlFor={`jetski_select_${idx}`}>Pilih Unit Jetski Fisik *</FieldLabel>
+                      <Select
+                        value={u.jetskiId}
+                        onValueChange={(val) => val && handleUnitJetskiChange(idx, val)}
+                      >
+                        <SelectTrigger id={`jetski_select_${idx}`} className="bg-card">
+                          <SelectValue placeholder="Pilih unit armada jetski" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {jetskis.map((j) => {
+                            const isChosenInOtherSlot = checkInUnits.some(
+                              (other, oIdx) => oIdx !== idx && other.jetskiId === String(j.jetski_id)
+                            )
+                            const isAvailable = j.status === "AVAILABLE"
+
+                            return (
+                              <SelectItem
+                                key={j.jetski_id}
+                                value={String(j.jetski_id)}
+                                disabled={isChosenInOtherSlot || (!isAvailable && u.jetskiId !== String(j.jetski_id))}
+                              >
+                                {j.jetski_code} — {j.jetski_name} ({j.status})
+                                {isChosenInOtherSlot ? " [Dipilih slot lain]" : ""}
+                              </SelectItem>
+                            )
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <FieldLabel htmlFor={`fuel_start_${idx}`}>BBM Awal (%)</FieldLabel>
+                        <Input
+                          id={`fuel_start_${idx}`}
+                          type="number"
+                          min="1"
+                          max="100"
+                          value={u.fuelStart}
+                          onChange={(e) => handleUnitParamChange(idx, "fuelStart", e.target.value)}
+                          className="mt-1 font-mono text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter</FieldLabel>
+                        <Input
+                          id={`hour_start_${idx}`}
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={u.hourStart}
+                          onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
+                          className="mt-1 font-mono text-xs"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <FieldLabel htmlFor={`km_start_${idx}`}>KM / Odometer</FieldLabel>
+                        <Input
+                          id={`km_start_${idx}`}
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={u.kmStart}
+                          onChange={(e) => handleUnitParamChange(idx, "kmStart", e.target.value)}
+                          className="mt-1 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setCheckInModalOpen(false)}>
@@ -1028,7 +1447,7 @@ export default function OperasionalPage() {
               ) : (
                 <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
                   {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <NavigationArrow className="size-4 mr-1.5" />}
-                  Mulai Sesi (Check-In)
+                  Mulai Sesi ({checkInUnits.length} Jetski)
                 </Button>
               )}
             </DialogFooter>
@@ -1036,93 +1455,259 @@ export default function OperasionalPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Check-Out Dialog */}
+      {/* Check-Out Dialog (Multi-Unit per Booking Supported) */}
       <Dialog open={checkOutModalOpen} onOpenChange={setCheckOutModalOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Selesai Rental (Check-Out): {activeJetski?.jetski_code}</DialogTitle>
+            <DialogTitle>
+              {selectedBookingForCheckOut
+                ? `Selesai Rental (Check-Out Booking): ${selectedBookingForCheckOut.booking_number}`
+                : `Selesai Rental (Check-Out): ${activeJetski?.jetski_code || "Armada"}`}
+            </DialogTitle>
             <DialogDescription>
-              Input angka akhir odometer, sisa BBM, dan jam mesin untuk menghitung efisiensi dan durasi aktual.
+              {selectedBookingForCheckOut
+                ? `Input angka akhir jam mesin, sisa BBM, dan kilometer untuk ${checkOutBookingUnits.length} unit armada yang disewa oleh ${selectedBookingForCheckOut.customer?.customer_name || "Tamu"}.`
+                : "Input angka akhir odometer, sisa BBM, dan jam mesin untuk menghitung efisiensi dan durasi aktual."}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmitCheckOut} className="space-y-4">
-            <FieldGroup className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Field>
-                  <FieldLabel htmlFor="hour_end">Hour Meter Akhir *</FieldLabel>
-                  <Input
-                    id="hour_end"
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={checkOutHourEnd}
-                    onChange={(e) => setCheckOutHourEnd(e.target.value)}
-                    required
-                  />
-                </Field>
+            {/* List Units to Check-Out */}
+            <div className="space-y-3">
+              {checkOutBookingUnits.map((u, idx) => (
+                <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                    <div>
+                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                        {u.jetskiCode} — {u.jetskiName}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Mulai: <span className="font-mono">{u.hourStart} Jam</span> · BBM Awal: <span className="font-mono">{u.fuelStart}%</span>
+                    </div>
+                  </div>
 
-                <Field>
-                  <FieldLabel htmlFor="fuel_end">Sisa BBM Akhir (%) *</FieldLabel>
-                  <Input
-                    id="fuel_end"
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={checkOutFuelEnd}
-                    onChange={(e) => setCheckOutFuelEnd(e.target.value)}
-                    required
-                  />
-                </Field>
-              </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field>
+                      <FieldLabel htmlFor={`hour_end_${idx}`}>Hour Meter Akhir *</FieldLabel>
+                      <Input
+                        id={`hour_end_${idx}`}
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={u.hourEnd}
+                        onChange={(e) => handleCheckOutUnitParamChange(idx, "hourEnd", e.target.value)}
+                        required
+                        className="font-mono text-xs"
+                      />
+                    </Field>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Field>
-                  <FieldLabel htmlFor="km_end">Kilometer Akhir *</FieldLabel>
-                  <Input
-                    id="km_end"
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={checkOutKmEnd}
-                    onChange={(e) => setCheckOutKmEnd(e.target.value)}
-                    required
-                  />
-                </Field>
+                    <Field>
+                      <FieldLabel htmlFor={`fuel_end_${idx}`}>Sisa BBM Akhir (%) *</FieldLabel>
+                      <Input
+                        id={`fuel_end_${idx}`}
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={u.fuelEnd}
+                        onChange={(e) => handleCheckOutUnitParamChange(idx, "fuelEnd", e.target.value)}
+                        required
+                        className="font-mono text-xs"
+                      />
+                    </Field>
+                  </div>
 
-                <Field>
-                  <FieldLabel htmlFor="fuel_added">BBM Ditambah Saat Sesi</FieldLabel>
-                  <Input
-                    id="fuel_added"
-                    type="number"
-                    min="0"
-                    value={checkOutFuelAdded}
-                    onChange={(e) => setCheckOutFuelAdded(e.target.value)}
-                  />
-                </Field>
-              </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field>
+                      <FieldLabel htmlFor={`km_end_${idx}`}>Kilometer Akhir</FieldLabel>
+                      <Input
+                        id={`km_end_${idx}`}
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={u.kmEnd}
+                        onChange={(e) => handleCheckOutUnitParamChange(idx, "kmEnd", e.target.value)}
+                        className="font-mono text-xs"
+                      />
+                    </Field>
 
-              <Field>
-                <FieldLabel htmlFor="maint_note">Catatan Kerusakan / Maintenance</FieldLabel>
-                <Input
-                  id="maint_note"
-                  placeholder="Kosongkan jika unit dalam kondisi prima"
-                  value={checkOutMaintenanceNote}
-                  onChange={(e) => setCheckOutMaintenanceNote(e.target.value)}
-                />
-              </Field>
-            </FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor={`fuel_added_${idx}`}>BBM Ditambah (Liter)</FieldLabel>
+                      <Input
+                        id={`fuel_added_${idx}`}
+                        type="number"
+                        min="0"
+                        value={u.fuelAdded}
+                        onChange={(e) => handleCheckOutUnitParamChange(idx, "fuelAdded", e.target.value)}
+                        className="font-mono text-xs"
+                      />
+                    </Field>
+                  </div>
+
+                  <Field>
+                    <FieldLabel htmlFor={`maint_note_${idx}`}>Catatan Unit (Kerusakan/Kendala)</FieldLabel>
+                    <Input
+                      id={`maint_note_${idx}`}
+                      placeholder="Kosongkan jika unit dalam kondisi prima"
+                      value={u.maintenanceNote}
+                      onChange={(e) => handleCheckOutUnitParamChange(idx, "maintenanceNote", e.target.value)}
+                      className="text-xs"
+                    />
+                  </Field>
+                </div>
+              ))}
+            </div>
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setCheckOutModalOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 text-white hover:bg-emerald-700">
+              <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 text-white hover:bg-emerald-700 font-semibold">
                 {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <CheckCircle className="size-4 mr-1.5" />}
-                Selesaikan Rental (Check-Out)
+                Selesaikan Check-Out ({checkOutBookingUnits.length} Unit)
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Swap Unit Dialog (Penggantian Armada Rusak di Tengah Sesi) */}
+      <Dialog open={swapModalOpen} onOpenChange={setSwapModalOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+              <Wrench className="size-5" /> Penggantian Unit Rusak (Swap Jetski)
+            </DialogTitle>
+            <DialogDescription>
+              Tutup sesi armada yang bermasalah/rusak dan alihkan customer ke armada pengganti baru yang siap pakai.
+            </DialogDescription>
+          </DialogHeader>
+
+          {swapTargetOp ? (
+            <form onSubmit={handleSubmitSwap} className="space-y-4">
+              {/* Info Unit Lama */}
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3.5 space-y-2">
+                <p className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+                  1. Data Unit Rusak / Lama ({swapTargetOp.jetski?.jetski_code || `JSK-${swapTargetOp.jetski_id}`})
+                </p>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <Field>
+                    <FieldLabel htmlFor="swap_old_hour">Hour Meter Terakhir *</FieldLabel>
+                    <Input
+                      id="swap_old_hour"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={swapOldHourEnd}
+                      onChange={(e) => setSwapOldHourEnd(e.target.value)}
+                      required
+                      className="font-mono text-xs"
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="swap_old_fuel">Sisa BBM Akhir (%) *</FieldLabel>
+                    <Input
+                      id="swap_old_fuel"
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={swapOldFuelEnd}
+                      onChange={(e) => setSwapOldFuelEnd(e.target.value)}
+                      required
+                      className="font-mono text-xs"
+                    />
+                  </Field>
+                </div>
+
+                <Field>
+                  <FieldLabel htmlFor="swap_reason">Kendala / Kerusakan (Alasan Swap) *</FieldLabel>
+                  <Input
+                    id="swap_reason"
+                    placeholder="Contoh: Mesin overheating, mati di tengah danau, dll."
+                    value={swapDamageReason}
+                    onChange={(e) => setSwapDamageReason(e.target.value)}
+                    required
+                    className="text-xs"
+                  />
+                </Field>
+              </div>
+
+              {/* Info Unit Pengganti Baru */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2">
+                <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                  2. Armada Pengganti Baru (Siap Pakai)
+                </p>
+
+                <Field>
+                  <FieldLabel htmlFor="swap_new_jetski">Pilih Unit Pengganti (AVAILABLE) *</FieldLabel>
+                    <Select
+                      value={swapNewJetskiId}
+                      onValueChange={(val) => {
+                        if (val) {
+                          setSwapNewJetskiId(val)
+                          const found = jetskis.find((j) => String(j.jetski_id) === val)
+                          if (found) {
+                            setSwapNewHourStart(String(found.hour_meter || 0))
+                          }
+                        }
+                      }}
+                    >
+                    <SelectTrigger id="swap_new_jetski" className="bg-card">
+                      <SelectValue placeholder="Pilih armada pengganti" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {jetskis
+                        .filter((j) => j.status === "AVAILABLE" && j.jetski_id !== swapTargetOp.jetski_id)
+                        .map((j) => (
+                          <SelectItem key={j.jetski_id} value={String(j.jetski_id)}>
+                            {j.jetski_code} — {j.jetski_name} (HM: {j.hour_meter} Jam)
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <Field>
+                    <FieldLabel htmlFor="swap_new_fuel">BBM Awal (%)</FieldLabel>
+                    <Input
+                      id="swap_new_fuel"
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={swapNewFuelStart}
+                      onChange={(e) => setSwapNewFuelStart(e.target.value)}
+                      className="font-mono text-xs"
+                      required
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="swap_new_hour">Hour Meter Awal</FieldLabel>
+                    <Input
+                      id="swap_new_hour"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={swapNewHourStart}
+                      onChange={(e) => setSwapNewHourStart(e.target.value)}
+                      className="font-mono text-xs"
+                      required
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button type="button" variant="outline" onClick={() => setSwapModalOpen(false)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={isSubmitting} className="bg-rose-600 hover:bg-rose-700 text-white font-semibold">
+                  {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <Wrench className="size-4 mr-1.5" />}
+                  Konfirmasi Ganti Unit
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : null}
         </DialogContent>
       </Dialog>
 
@@ -1130,9 +1715,9 @@ export default function OperasionalPage() {
       <Dialog open={extendModalOpen} onOpenChange={setExtendModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Perpanjang Durasi: {activeJetski?.jetski_code}</DialogTitle>
+            <DialogTitle>Perpanjang Durasi Sewa</DialogTitle>
             <DialogDescription>
-              Tambahkan slot waktu bermain untuk booking {activeOp?.booking?.booking_number || activeOp?.operation_number}.
+              Tambahkan slot waktu bermain untuk booking {activeOp?.booking?.booking_number || activeOp?.operation_number || ""}.
             </DialogDescription>
           </DialogHeader>
 

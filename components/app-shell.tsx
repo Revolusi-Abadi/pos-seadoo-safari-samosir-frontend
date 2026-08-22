@@ -91,7 +91,9 @@ const menuGroups: MenuGroup[] = [
     groupLabel: "Master Data",
     items: [
       { href: "/jetski", label: "Armada Jetski", icon: Waves, permission: "OPERATION_VIEW" },
-      { href: "/rental-rate", label: "Tarif Sewa", icon: Tag, permission: "MASTER_MANAGE" },
+      { href: "/rates/jetski", label: "Tarif Jetski", icon: Tag, permission: "MASTER_MANAGE" },
+      { href: "/rates/parasailing", label: "Tarif Parasailing", icon: Tag, permission: "MASTER_MANAGE" },
+      { href: "/rates/drone", label: "Tarif Drone", icon: Tag, permission: "MASTER_MANAGE" },
       { href: "/equipment", label: "Equipment", icon: Lifebuoy, permission: "MASTER_MANAGE" },
       { href: "/customers", label: "Pelanggan", icon: Users, permission: "CUSTOMER_VIEW" },
       { href: "/payment-method", label: "Metode Bayar", icon: Wallet, permission: "PAYMENT_VIEW" },
@@ -126,8 +128,9 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/pembayaran": ["Pembayaran POS"],
   "/jetski": ["Master Data", "Armada Jetski"],
   "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
-  "/rental-rate": ["Master Data", "Tarif Sewa (Rental Rate)"],
-  "/rental-rate/create": ["Master Data", "Tarif Sewa", "Tambah Tarif"],
+  "/rates/jetski": ["Master Data", "Tarif Jetski"],
+  "/rates/parasailing": ["Master Data", "Tarif Parasailing"],
+  "/rates/drone": ["Master Data", "Tarif Dokumentasi Drone"],
   "/equipment": ["Master Data", "Equipment"],
   "/equipment/create": ["Master Data", "Equipment", "Tambah Equipment"],
   "/payment-method": ["Master Data", "Metode Pembayaran"],
@@ -157,12 +160,6 @@ function getPageInfo(pathname: string): { trail: string[]; title: string } {
     return {
       trail: ["Master Data", "Armada Jetski", "Edit Jetski"],
       title: "Edit Jetski | Seadoo Safari Samosir",
-    }
-  }
-  if (/^\/rental-rate\/\d+\/edit$/.test(pathname)) {
-    return {
-      trail: ["Master Data", "Tarif Sewa", "Edit Tarif Sewa"],
-      title: "Edit Tarif Sewa | Seadoo Safari Samosir",
     }
   }
   if (/^\/equipment\/\d+\/edit$/.test(pathname)) {
