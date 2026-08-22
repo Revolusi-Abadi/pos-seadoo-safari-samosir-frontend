@@ -110,18 +110,11 @@ export default function JetskiPage() {
 
   const columns: ColumnDef<Jetski>[] = [
     {
-      key: "jetski_code",
-      header: "Kode Unit",
-      accessorKey: "jetski_code",
-      sortable: true,
-      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
-    },
-    {
       key: "jetski_name",
       header: "Nama Unit / Model",
       accessorKey: "jetski_name",
       sortable: true,
-      className: "font-medium text-foreground",
+      className: "font-semibold text-foreground",
     },
     {
       key: "registration_number",
@@ -249,7 +242,7 @@ export default function JetskiPage() {
         columns={columns}
         data={filteredUnits}
         isLoading={isLoading}
-        searchPlaceholder="Cari kode, nama model, atau no. lambung..."
+        searchPlaceholder="Cari nama model atau no. lambung..."
         filterSlot={
           <Select
             value={statusFilter}
