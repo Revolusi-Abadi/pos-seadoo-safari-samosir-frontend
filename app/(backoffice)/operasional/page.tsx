@@ -242,13 +242,11 @@ export default function OperasionalPage() {
     const total = jetskis.length
     const inUse = jetskis.filter((j) => j.status === "IN_USE").length
     const available = jetskis.filter((j) => j.status === "AVAILABLE").length
-    const reserved = jetskis.filter((j) => j.status === "RESERVED").length
     const maintenance = jetskis.filter((j) => j.status === "MAINTENANCE" || j.status === "OUT_OF_SERVICE").length
     return {
       total,
       inUse,
       available,
-      reserved,
       maintenance,
       readyBookings: readyPaidBookingsCount,
       unsettledCount: unsettledBookings.length,
@@ -271,7 +269,7 @@ export default function OperasionalPage() {
     // Find assigned jetski in details or first available jetski
     const assignedDetail = booking.details?.find((d) => d.jetski_id)
     const matchedJetski = jetskis.find((j) => j.jetski_id === assignedDetail?.jetski_id)
-    const fallbackJetski = matchedJetski || jetskis.find((j) => j.status === "AVAILABLE" || j.status === "RESERVED") || jetskis[0]
+    const fallbackJetski = matchedJetski || jetskis.find((j) => j.status === "AVAILABLE") || jetskis[0]
 
     setActiveJetski(fallbackJetski || null)
     setCheckInJetskiId(fallbackJetski ? String(fallbackJetski.jetski_id) : "")
@@ -780,7 +778,7 @@ export default function OperasionalPage() {
             <div>
               <CardTitle>Control Room & Status Seluruh Armada</CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {summary.total} unit terdaftar · {summary.inUse} sedang berlayar · {summary.available} siap disewa · {summary.reserved} dipesan
+                {summary.total} unit terdaftar · {summary.inUse} sedang berlayar · {summary.available} siap disewa · {summary.maintenance} maintenance/rusak
               </p>
             </div>
           </div>
@@ -804,10 +802,9 @@ export default function OperasionalPage() {
             jetskis.map((unit) => {
               const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
               const isAvailable = unit.status === "AVAILABLE"
-              const isReserved = unit.status === "RESERVED"
               const isInUse = unit.status === "IN_USE"
               const isMaintenance = unit.status === "MAINTENANCE" || unit.status === "OUT_OF_SERVICE"
-              const canCheckin = isAvailable || isReserved
+              const canCheckin = isAvailable
 
               const matchBooking = activeBookings.find((b) =>
                 b.status !== "COMPLETED" &&
@@ -821,10 +818,6 @@ export default function OperasionalPage() {
                 matchBooking?.customer?.customer_name ||
                 (isAvailable
                   ? "Siap Digunakan"
-                  : isReserved
-                  ? matchBooking?.customer?.customer_name
-                    ? `Booking: ${matchBooking.customer.customer_name}`
-                    : "Dipesan (Reserved)"
                   : isMaintenance
                   ? "Dalam Perawatan"
                   : "Customer Walk-in")
@@ -850,8 +843,6 @@ export default function OperasionalPage() {
                       "mt-1 text-sm font-semibold truncate",
                       isAvailable
                         ? "text-emerald-600 dark:text-emerald-400"
-                        : isReserved
-                        ? "text-amber-600 dark:text-amber-400"
                         : isMaintenance
                         ? "text-rose-500"
                         : "text-foreground"
@@ -872,14 +863,9 @@ export default function OperasionalPage() {
                         <Button
                           size="sm"
                           onClick={() => handleOpenCheckInJetski(unit)}
-                          className={cn(
-                            "col-span-2 text-white gap-1.5 font-semibold text-xs",
-                            isReserved
-                              ? "bg-amber-600 hover:bg-amber-700"
-                              : "bg-emerald-600 hover:bg-emerald-700"
-                          )}
+                          className="col-span-2 text-white gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700"
                         >
-                          <NavigationArrow className="size-3.5" /> {isReserved ? "Check-In (Booking)" : "Check-In (Start)"}
+                          <NavigationArrow className="size-3.5" /> Check-In (Start)
                         </Button>
                       ) : isInUse ? (
                         <>

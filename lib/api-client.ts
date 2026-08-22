@@ -205,7 +205,6 @@ export function login(username: string, password: string) {
 
 export type JetskiStatus =
   | "AVAILABLE"
-  | "RESERVED"
   | "IN_USE"
   | "MAINTENANCE"
   | "OUT_OF_SERVICE"

@@ -30,7 +30,6 @@ import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
 const statusSelectOptions: { value: JetskiStatus; label: string }[] = [
   { value: "AVAILABLE", label: "Tersedia (AVAILABLE)" },
-  { value: "RESERVED", label: "Dipesan (RESERVED)" },
   { value: "IN_USE", label: "Digunakan (IN_USE)" },
   { value: "MAINTENANCE", label: "Maintenance (MAINTENANCE)" },
   { value: "OUT_OF_SERVICE", label: "Out of Service (OUT_OF_SERVICE)" },
