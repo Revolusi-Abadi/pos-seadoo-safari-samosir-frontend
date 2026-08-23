@@ -106,6 +106,7 @@ export default function ReservasiPage() {
 
   const [selectedJetskiRateId, setSelectedJetskiRateId] = useState<string>("")
   const [jetskiQuantity, setJetskiQuantity] = useState<number>(1)
+  const [isFlexibleSchedule, setIsFlexibleSchedule] = useState<boolean>(false)
   const [selectedParasailingRateId, setSelectedParasailingRateId] = useState<string>("")
   const [selectedDroneRateId, setSelectedDroneRateId] = useState<string>("")
   const [additionalFee, setAdditionalFee] = useState<string>("")
@@ -268,6 +269,18 @@ export default function ReservasiPage() {
   // Calculate start and end ISO strings
   const calculatedTimes = useMemo(() => {
     try {
+      if (isFlexibleSchedule) {
+        // Open Ticket / Flexible Schedule: berlaku sepanjang jam operasional (08:00 - 18:00)
+        const start = new Date(`${selectedDate}T08:00:00`)
+        const end = new Date(`${selectedDate}T18:00:00`)
+        return {
+          startIso: start.toISOString(),
+          endIso: end.toISOString(),
+          endTimeStr: "18:00",
+          isFlexible: true,
+        }
+      }
+
       const [hours, minutes] = startTime.split(":").map(Number)
       const start = new Date(`${selectedDate}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`)
       const end = new Date(start.getTime() + durationMinutes * 60 * 1000)
@@ -275,15 +288,17 @@ export default function ReservasiPage() {
         startIso: start.toISOString(),
         endIso: end.toISOString(),
         endTimeStr: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`,
+        isFlexible: false,
       }
     } catch {
       return {
         startIso: new Date().toISOString(),
         endIso: new Date().toISOString(),
         endTimeStr: "00:00",
+        isFlexible: false,
       }
     }
-  }, [selectedDate, startTime, durationMinutes])
+  }, [selectedDate, startTime, durationMinutes, isFlexibleSchedule])
 
   // Metrics
   const metrics = useMemo(() => {
@@ -328,9 +343,9 @@ export default function ReservasiPage() {
       return
     }
 
-    // Validasi waktu lampau jika tanggal reservasi adalah hari ini
+    // Validasi waktu lampau jika tanggal reservasi adalah hari ini dan mode waktu fixed (bukan open ticket)
     const todayStr = new Date().toISOString().split("T")[0]
-    if (selectedDate === todayStr) {
+    if (!isFlexibleSchedule && selectedDate === todayStr) {
       const now = new Date()
       const [hours, minutes] = startTime.split(":").map(Number)
       const bookingStartDateTime = new Date()
@@ -505,16 +520,30 @@ export default function ReservasiPage() {
     {
       key: "schedule",
       header: "Waktu & Durasi",
-      cell: (item) => (
-        <div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
-            <Clock className="size-3.5 text-muted-foreground" />
-            {new Date(item.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
-            {new Date(item.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-          </span>
-          <p className="text-[11px] text-muted-foreground font-medium">{formatDurationDisplay(item.duration_minutes)}</p>
-        </div>
-      ),
+      cell: (item) => {
+        const startD = new Date(item.start_time)
+        const endD = new Date(item.end_time)
+        const startH = startD.getHours()
+        const endH = endD.getHours()
+        const isOpenTicket = startH === 8 && endH === 18
+
+        return (
+          <div>
+            {isOpenTicket ? (
+              <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-bold">
+                Open Schedule (Fleksibel)
+              </Badge>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
+                <Clock className="size-3.5 text-muted-foreground" />
+                {startD.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
+                {endD.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+            <p className="text-[11px] text-muted-foreground font-medium">{formatDurationDisplay(item.duration_minutes)}</p>
+          </div>
+        )
+      },
     },
     {
       key: "package",
@@ -827,32 +856,82 @@ export default function ReservasiPage() {
                   )}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground">Tanggal Sewa *</label>
-                    <div className="mt-1">
-                      <DatePicker
-                        value={selectedDate ? new Date(selectedDate + "T00:00:00") : undefined}
-                        onChange={(d) => {
-                          if (d) {
-                            const year = d.getFullYear()
-                            const month = String(d.getMonth() + 1).padStart(2, "0")
-                            const day = String(d.getDate()).padStart(2, "0")
-                            setSelectedDate(`${year}-${month}-${day}`)
-                          }
-                        }}
-                      />
+                {/* Waktu & Jadwal Reservasi */}
+                <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <label className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5 shrink-0">
+                      <Clock className="size-4 text-orange-500" />
+                      <span>Jadwal Sewa *</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-1 p-1 bg-muted/60 rounded-lg border border-border/60 text-xs sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={() => setIsFlexibleSchedule(false)}
+                        className={cn(
+                          "flex items-center justify-center py-1.5 px-3 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                          !isFlexibleSchedule
+                            ? "bg-orange-500 text-white shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        Jam Spesifik
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsFlexibleSchedule(true)}
+                        className={cn(
+                          "flex items-center justify-center py-1.5 px-3 rounded-md font-semibold text-xs transition-all cursor-pointer gap-1",
+                          isFlexibleSchedule
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <span>Open Ticket</span>
+                      </button>
                     </div>
                   </div>
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground">Jam Mulai *</label>
-                    <Input
-                      type="time"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                      className="mt-1"
-                      required
-                    />
+
+                  <div className="grid gap-3 sm:grid-cols-2 pt-0.5">
+                    <div>
+                      <label className="text-[11px] font-semibold text-muted-foreground">
+                        Tanggal Sewa *
+                      </label>
+                      <div className="mt-1">
+                        <DatePicker
+                          value={selectedDate ? new Date(selectedDate + "T00:00:00") : undefined}
+                          onChange={(d) => {
+                            if (d) {
+                              const year = d.getFullYear()
+                              const month = String(d.getMonth() + 1).padStart(2, "0")
+                              const day = String(d.getDate()).padStart(2, "0")
+                              setSelectedDate(`${year}-${month}-${day}`)
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-semibold text-muted-foreground">
+                        {isFlexibleSchedule ? "Status Jam Kedatangan" : "Jam Mulai *"}
+                      </label>
+                      {isFlexibleSchedule ? (
+                        <div className="mt-1 flex items-center justify-between px-3 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-9">
+                          <span className="truncate">Bebas Datang (08:00 - 18:00 WIB)</span>
+                          <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/20 font-bold shrink-0 ml-1">
+                            Fleksibel
+                          </Badge>
+                        </div>
+                      ) : (
+                        <Input
+                          type="time"
+                          value={startTime}
+                          onChange={(e) => setStartTime(e.target.value)}
+                          className="mt-1 bg-background"
+                          required={!isFlexibleSchedule}
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
 

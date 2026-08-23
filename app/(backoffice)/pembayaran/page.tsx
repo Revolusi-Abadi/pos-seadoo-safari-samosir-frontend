@@ -132,6 +132,7 @@ export default function PembayaranPage() {
   // Edit Fields State
   const [editBookingDate, setEditBookingDate] = useState<string>("")
   const [editStartTime, setEditStartTime] = useState<string>("09:00")
+  const [editIsFlexibleSchedule, setEditIsFlexibleSchedule] = useState<boolean>(false)
   const [editJetskiRateId, setEditJetskiRateId] = useState<string>("")
   const [editJetskiQuantity, setEditJetskiQuantity] = useState<number>(1)
   const [editParasailingRateId, setEditParasailingRateId] = useState<string>("")
@@ -238,15 +239,21 @@ export default function PembayaranPage() {
       
       // Ambil jam mulai dari ISO string atau Date object
       let initialTime = "09:00"
+      let isFlexible = false
       if (selectedBooking.start_time) {
         try {
           const d = new Date(selectedBooking.start_time)
+          const endD = selectedBooking.end_time ? new Date(selectedBooking.end_time) : null
           if (!isNaN(d.getTime())) {
             initialTime = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+            if (d.getHours() === 8 && endD && endD.getHours() === 18) {
+              isFlexible = true
+            }
           }
         } catch {}
       }
       setEditStartTime(initialTime)
+      setEditIsFlexibleSchedule(isFlexible)
 
       setEditJetskiRateId(primaryDetail?.jetski_rate_id ? String(primaryDetail.jetski_rate_id) : (jetskiRates[0] ? String(jetskiRates[0].jetski_rate_id) : ""))
       setEditJetskiQuantity(selectedBooking.details?.reduce((s, d) => s + (d.quantity || 1), 0) || 1)
@@ -285,13 +292,21 @@ export default function PembayaranPage() {
     let endTimeStr = "00:00"
 
     try {
-      const [hours, minutes] = editStartTime.split(":").map(Number)
       const dateBase = editBookingDate || new Date().toISOString().split("T")[0]
-      const startDate = new Date(`${dateBase}T${String(hours || 0).padStart(2, "0")}:${String(minutes || 0).padStart(2, "0")}:00`)
-      const endDate = new Date(startDate.getTime() + duration * 60 * 1000)
-      startIso = startDate.toISOString()
-      endIso = endDate.toISOString()
-      endTimeStr = `${String(endDate.getHours()).padStart(2, "0")}:${String(endDate.getMinutes()).padStart(2, "0")}`
+      if (editIsFlexibleSchedule) {
+        const startDate = new Date(`${dateBase}T08:00:00`)
+        const endDate = new Date(`${dateBase}T18:00:00`)
+        startIso = startDate.toISOString()
+        endIso = endDate.toISOString()
+        endTimeStr = "18:00"
+      } else {
+        const [hours, minutes] = editStartTime.split(":").map(Number)
+        const startDate = new Date(`${dateBase}T${String(hours || 0).padStart(2, "0")}:${String(minutes || 0).padStart(2, "0")}:00`)
+        const endDate = new Date(startDate.getTime() + duration * 60 * 1000)
+        startIso = startDate.toISOString()
+        endIso = endDate.toISOString()
+        endTimeStr = `${String(endDate.getHours()).padStart(2, "0")}:${String(endDate.getMinutes()).padStart(2, "0")}`
+      }
     } catch {}
 
     return {
@@ -302,6 +317,7 @@ export default function PembayaranPage() {
       startIso,
       endIso,
       endTimeStr,
+      isFlexible: editIsFlexibleSchedule,
       jetskiPrice: jPrice,
       parasailingPrice: pPrice,
       dronePrice: dPrice,
@@ -310,7 +326,7 @@ export default function PembayaranPage() {
       totalDiscount: totDisc,
       grandTotal: gTotal,
     }
-  }, [jetskiRates, parasailingRates, droneRates, editJetskiRateId, editJetskiQuantity, editParasailingRateId, editDroneRateId, editAdditionalFee, editDiscountPercent, editDiscountAmount, editStartTime, editBookingDate])
+  }, [jetskiRates, parasailingRates, droneRates, editJetskiRateId, editJetskiQuantity, editParasailingRateId, editDroneRateId, editAdditionalFee, editDiscountPercent, editDiscountAmount, editStartTime, editBookingDate, editIsFlexibleSchedule])
 
   async function handleSaveBookingEdit() {
     if (!selectedBooking) return
@@ -796,49 +812,105 @@ export default function PembayaranPage() {
                       <span className="text-[11px] text-muted-foreground">Sesuaikan paket / diskon sebelum bayar</span>
                     </div>
 
-                    {/* 1. Waktu Sewa & Jam Mulai */}
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      <div>
-                        <label className="text-[11px] font-semibold text-foreground flex items-center gap-1">
+                    {/* 1. Waktu Sewa & Toggle Jadwal */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
                           <Clock className="size-3.5 text-orange-500" />
-                          <span>Tanggal Sewa *</span>
-                        </label>
-                        <Input
-                          type="date"
-                          value={editBookingDate}
-                          onChange={(e) => setEditBookingDate(e.target.value)}
-                          className="mt-1 h-8 text-xs bg-background"
-                          required
-                        />
+                          <span>Tipe Jadwal Sewa</span>
+                        </span>
+                        <div className="grid grid-cols-2 gap-1 p-0.5 bg-muted/60 rounded-lg border border-border/60 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => setEditIsFlexibleSchedule(false)}
+                            className={cn(
+                              "py-1 px-2.5 rounded-md font-semibold transition-all cursor-pointer",
+                              !editIsFlexibleSchedule
+                                ? "bg-orange-500 text-white shadow-xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            Jam Spesifik
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditIsFlexibleSchedule(true)}
+                            className={cn(
+                              "py-1 px-2.5 rounded-md font-semibold transition-all cursor-pointer",
+                              editIsFlexibleSchedule
+                                ? "bg-emerald-600 text-white shadow-xs"
+                                : "text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            Open Ticket
+                          </button>
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="text-[11px] font-semibold text-foreground flex items-center gap-1">
-                          <Clock className="size-3.5 text-orange-500" />
-                          <span>Jam Mulai *</span>
-                        </label>
-                        <Input
-                          type="time"
-                          value={editStartTime}
-                          onChange={(e) => setEditStartTime(e.target.value)}
-                          className="mt-1 h-8 text-xs bg-background"
-                          required
-                        />
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div>
+                          <label className="text-[11px] font-semibold text-foreground flex items-center gap-1">
+                            <span>Tanggal Sewa *</span>
+                          </label>
+                          <Input
+                            type="date"
+                            value={editBookingDate}
+                            onChange={(e) => setEditBookingDate(e.target.value)}
+                            className="mt-1 h-8 text-xs bg-background"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[11px] font-semibold text-foreground flex items-center gap-1">
+                            <span>{editIsFlexibleSchedule ? "Status Jam Kedatangan" : "Jam Mulai *"}</span>
+                          </label>
+                          {editIsFlexibleSchedule ? (
+                            <div className="mt-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-8">
+                              <span className="text-[11px] truncate">Bebas Datang (08:00 - 18:00 WIB)</span>
+                              <Badge variant="outline" className="text-[9px] border-emerald-500/40 bg-emerald-500/20 font-bold shrink-0 ml-1">
+                                Fleksibel
+                              </Badge>
+                            </div>
+                          ) : (
+                            <Input
+                              type="time"
+                              value={editStartTime}
+                              onChange={(e) => setEditStartTime(e.target.value)}
+                              className="mt-1 h-8 text-xs bg-background"
+                              required={!editIsFlexibleSchedule}
+                            />
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     {/* Kotak Estimasi Waktu Sewa */}
-                    <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs flex items-center justify-between">
+                    <div className={cn(
+                      "rounded-lg p-2.5 text-xs flex items-center justify-between border",
+                      editIsFlexibleSchedule
+                        ? "bg-emerald-500/10 border-emerald-500/30"
+                        : "bg-orange-500/10 border-orange-500/30"
+                    )}>
                       <div className="flex items-center gap-2">
-                        <Clock className="size-4 text-orange-500 shrink-0" />
+                        <Clock className={cn("size-4 shrink-0", editIsFlexibleSchedule ? "text-emerald-600 dark:text-emerald-400" : "text-orange-500")} />
                         <div>
-                          <span className="text-[11px] text-muted-foreground block">Estimasi Sesi Booking:</span>
+                          <span className="text-[11px] text-muted-foreground block">
+                            {editIsFlexibleSchedule ? "Jadwal Open Ticket:" : "Estimasi Sesi Booking:"}
+                          </span>
                           <span className="font-semibold text-foreground">
-                            {editStartTime} WIB — {editPreviewCalculation.endTimeStr} WIB ({editPreviewCalculation.durationMinutes} Menit)
+                            {editIsFlexibleSchedule
+                              ? "Berlaku Seharian Penuh (08:00 - 18:00 WIB) saat check-in dermaga"
+                              : `${editStartTime} WIB — ${editPreviewCalculation.endTimeStr} WIB (${editPreviewCalculation.durationMinutes} Menit)`}
                           </span>
                         </div>
                       </div>
-                      <Badge variant="outline" className="text-[10px] font-mono border-orange-500/40 text-orange-600 dark:text-orange-400 bg-background">
+                      <Badge variant="outline" className={cn(
+                        "text-[10px] font-mono bg-background",
+                        editIsFlexibleSchedule
+                          ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                          : "border-orange-500/40 text-orange-600 dark:text-orange-400"
+                      )}>
                         {editPreviewCalculation.durationMinutes} Mnt
                       </Badge>
                     </div>
