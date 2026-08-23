@@ -652,13 +652,13 @@ export default function ReservasiPage() {
                 {/* 1. Paket Jetski Rate & Kuantitas */}
                 <div className="space-y-3 rounded-xl border border-orange-500/20 bg-orange-500/5 p-3.5">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
+                    <div className="min-w-0">
                       <label className="text-xs font-semibold text-foreground">Paket Tarif Jetski *</label>
                       <Select
                         value={selectedJetskiRateId}
                         onValueChange={(val) => setSelectedJetskiRateId(val ?? "")}
                       >
-                        <SelectTrigger className="mt-1 bg-card">
+                        <SelectTrigger className="mt-1 bg-card w-full min-w-0">
                           <SelectValue placeholder="Pilih Paket Tarif" />
                         </SelectTrigger>
                         <SelectContent>
@@ -671,7 +671,7 @@ export default function ReservasiPage() {
                       </Select>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <label className="text-xs font-semibold text-foreground">Berapa Banyak Jetski? *</label>
                       <div className="mt-1 flex items-center gap-2">
                         <Button
@@ -679,7 +679,7 @@ export default function ReservasiPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => setJetskiQuantity((q) => Math.max(1, q - 1))}
-                          className="h-9 w-9 p-0 text-foreground"
+                          className="h-9 w-9 p-0 text-foreground shrink-0"
                         >
                           <Minus className="size-4" />
                         </Button>
@@ -689,7 +689,7 @@ export default function ReservasiPage() {
                           max="37"
                           value={jetskiQuantity}
                           onChange={(e) => setJetskiQuantity(Math.max(1, Number(e.target.value) || 1))}
-                          className="text-center font-bold text-base font-mono bg-card"
+                          className="text-center font-bold text-base font-mono bg-card flex-1 min-w-0"
                           required
                         />
                         <Button
@@ -697,7 +697,7 @@ export default function ReservasiPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => setJetskiQuantity((q) => q + 1)}
-                          className="h-9 w-9 p-0 text-foreground"
+                          className="h-9 w-9 p-0 text-foreground shrink-0"
                         >
                           <Plus className="size-4" />
                         </Button>
@@ -705,8 +705,8 @@ export default function ReservasiPage() {
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center text-xs text-muted-foreground pt-1 border-t border-orange-500/15">
-                    <span>Estimasi Selesai: <strong>{calculatedTimes.endTimeStr} WIB</strong> ({formatDurationDisplay(durationMinutes)})</span>
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-xs text-muted-foreground pt-2 border-t border-orange-500/15">
+                    <span>Estimasi Selesai: <strong className="text-foreground">{calculatedTimes.endTimeStr} WIB</strong> ({formatDurationDisplay(durationMinutes)})</span>
                     <span className="font-semibold text-foreground font-mono">
                       {jetskiQuantity} × {formatRupiah(singleJetskiPrice)} = {formatRupiah(totalJetskiPrice)}
                     </span>
