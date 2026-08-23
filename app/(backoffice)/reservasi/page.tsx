@@ -536,36 +536,36 @@ export default function ReservasiPage() {
               <form onSubmit={handleCreateBooking} className="space-y-4">
                 {/* Dynamic Customer Selection / Input */}
                 <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <label className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5 shrink-0">
                       <User className="size-4 text-orange-500" />
-                      <span>Data Pelanggan (Customer) *</span>
+                      <span>Data Pelanggan *</span>
                     </label>
-                    <div className="flex items-center gap-1 text-xs">
-                      <Button
+                    <div className="grid grid-cols-2 gap-1 p-1 bg-muted/60 rounded-lg border border-border/60 text-xs sm:w-auto">
+                      <button
                         type="button"
-                        size="sm"
-                        variant={customerMode === "EXISTING" ? "default" : "outline"}
                         onClick={() => setCustomerMode("EXISTING")}
                         className={cn(
-                          "h-7 px-2.5 text-xs font-semibold",
-                          customerMode === "EXISTING" && "bg-orange-500 text-white hover:bg-orange-600"
+                          "flex items-center justify-center py-1.5 px-3 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                          customerMode === "EXISTING"
+                            ? "bg-orange-500 text-white shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         Pilih Terdaftar
-                      </Button>
-                      <Button
+                      </button>
+                      <button
                         type="button"
-                        size="sm"
-                        variant={customerMode === "NEW" ? "default" : "outline"}
                         onClick={() => setCustomerMode("NEW")}
                         className={cn(
-                          "h-7 px-2.5 text-xs font-semibold gap-1",
-                          customerMode === "NEW" && "bg-orange-500 text-white hover:bg-orange-600"
+                          "flex items-center justify-center gap-1 py-1.5 px-3 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                          customerMode === "NEW"
+                            ? "bg-orange-500 text-white shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
-                        <Plus className="size-3" /> Pelanggan Baru
-                      </Button>
+                        <Plus className="size-3.5" /> Baru
+                      </button>
                     </div>
                   </div>
 
