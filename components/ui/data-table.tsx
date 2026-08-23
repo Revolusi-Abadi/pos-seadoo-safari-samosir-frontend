@@ -101,16 +101,21 @@ export function DataTable<T extends Record<string, any>>({
   const [currentPage, setCurrentPage] = React.useState(1)
   const [internalLastUpdated, setInternalLastUpdated] = React.useState<string>("")
 
+  // Helper ekstraksi string YYYY-MM-DD berbasis zona waktu WIB (Asia/Jakarta)
+  function getWibIsoDateString(d: Date = new Date()): string {
+    return d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" })
+  }
+
   // Internal Date Range State if not controlled externally
   const [internalStartDate, setInternalStartDate] = React.useState<string>(() => {
     if (externalStartDate) return externalStartDate
     const d = new Date()
     d.setDate(1)
-    return d.toISOString().split("T")[0]
+    return getWibIsoDateString(d)
   })
   const [internalEndDate, setInternalEndDate] = React.useState<string>(() => {
     if (externalEndDate) return externalEndDate
-    return new Date().toISOString().split("T")[0]
+    return getWibIsoDateString(new Date())
   })
 
   // Sync external dates if provided
@@ -126,6 +131,7 @@ export function DataTable<T extends Record<string, any>>({
     if (!isLoading) {
       setInternalLastUpdated(
         new Date().toLocaleTimeString("id-ID", {
+          timeZone: "Asia/Jakarta",
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
@@ -138,13 +144,21 @@ export function DataTable<T extends Record<string, any>>({
     if (lastUpdated) {
       if (typeof lastUpdated === "string") return lastUpdated
       return lastUpdated.toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Jakarta",
         hour: "2-digit",
         minute: "2-digit",
-        second: "2-digit",
       })
     }
     return internalLastUpdated
   }, [lastUpdated, internalLastUpdated])
+
+  // Helper mengubah objek Date lokal menjadi format "YYYY-MM-DD"
+  function formatDateToYmd(d: Date): string {
+    const year = d.getFullYear()
+    const month = String(d.getMonth() + 1).padStart(2, "0")
+    const day = String(d.getDate()).padStart(2, "0")
+    return `${year}-${month}-${day}`
+  }
 
   // Handle Date Selection Change
   function handleStartDateChange(date: Date | undefined) {
@@ -153,10 +167,7 @@ export function DataTable<T extends Record<string, any>>({
       if (onDateRangeChange) onDateRangeChange("", internalEndDate)
       return
     }
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, "0")
-    const day = String(date.getDate()).padStart(2, "0")
-    const formatted = `${year}-${month}-${day}`
+    const formatted = formatDateToYmd(date)
     setInternalStartDate(formatted)
     setCurrentPage(1)
     if (onDateRangeChange) onDateRangeChange(formatted, internalEndDate)
@@ -168,10 +179,7 @@ export function DataTable<T extends Record<string, any>>({
       if (onDateRangeChange) onDateRangeChange(internalStartDate, "")
       return
     }
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, "0")
-    const day = String(date.getDate()).padStart(2, "0")
-    const formatted = `${year}-${month}-${day}`
+    const formatted = formatDateToYmd(date)
     setInternalEndDate(formatted)
     setCurrentPage(1)
     if (onDateRangeChange) onDateRangeChange(internalStartDate, formatted)
@@ -180,8 +188,8 @@ export function DataTable<T extends Record<string, any>>({
   function handleResetDates() {
     const d = new Date()
     d.setDate(1)
-    const s = d.toISOString().split("T")[0]
-    const e = new Date().toISOString().split("T")[0]
+    const s = formatDateToYmd(d)
+    const e = formatDateToYmd(new Date())
     setInternalStartDate(s)
     setInternalEndDate(e)
     setCurrentPage(1)
@@ -204,9 +212,17 @@ export function DataTable<T extends Record<string, any>>({
 
       try {
         const itemDate = new Date(rawVal)
-        if (isNaN(itemDate.getTime())) return true
+        if (isNaN(itemDate.getTime())) {
+          if (typeof rawVal === "string" && rawVal.includes("-")) {
+            const rawStr = rawVal.split("T")[0]
+            if (internalStartDate && rawStr < internalStartDate) return false
+            if (internalEndDate && rawStr > internalEndDate) return false
+          }
+          return true
+        }
 
-        const itemDateStr = itemDate.toISOString().split("T")[0]
+        // Ekstraksi tanggal item dalam zona waktu WIB (Asia/Jakarta)
+        const itemDateStr = getWibIsoDateString(itemDate)
 
         if (internalStartDate && itemDateStr < internalStartDate) return false
         if (internalEndDate && itemDateStr > internalEndDate) return false
