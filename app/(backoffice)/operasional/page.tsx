@@ -279,6 +279,16 @@ export default function OperasionalPage() {
     return getBookingPaymentInfo(selectedBookingInModal)
   }, [selectedBookingInModal])
 
+  // Urutkan daftar armada jetski secara Menaik (Ascending) berdasarkan NAMA (jetski_name)
+  // Contoh: Jetski 1, Jetski 2, ... Jetski 9, Jetski 10, ... Jetski 37
+  const sortedJetskis = useMemo(() => {
+    return [...jetskis].sort((a, b) => {
+      const nameA = (a.jetski_name || "").trim()
+      const nameB = (b.jetski_name || "").trim()
+      return nameA.localeCompare(nameB, "id", { numeric: true, sensitivity: "base" })
+    })
+  }, [jetskis])
+
   // Summary counts
   const summary = useMemo(() => {
     const total = jetskis.length
@@ -1165,16 +1175,16 @@ export default function OperasionalPage() {
         </CardHeader>
 
         <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4">
-          {isLoading && jetskis.length === 0 ? (
+          {isLoading && sortedJetskis.length === 0 ? (
             <div className="col-span-full py-12 text-center text-sm text-muted-foreground">
               Memuat data armada jetski...
             </div>
-          ) : jetskis.length === 0 ? (
+          ) : sortedJetskis.length === 0 ? (
             <div className="col-span-full py-12 text-center text-sm text-muted-foreground">
               Belum ada armada jetski terdaftar di database.
             </div>
           ) : (
-            jetskis.map((unit) => {
+            sortedJetskis.map((unit) => {
               const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
               const isAvailable = unit.status === "AVAILABLE"
               const isInUse = unit.status === "IN_USE"
@@ -1205,7 +1215,7 @@ export default function OperasionalPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Waves className="size-5 text-orange-500" />
-                      <p className="text-xl font-bold font-mono">{unit.jetski_code}</p>
+                      <p className="text-xl font-bold">{unit.jetski_name}</p>
                     </div>
                     <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>
                       {unit.status}
@@ -1213,7 +1223,7 @@ export default function OperasionalPage() {
                   </div>
 
                   <div>
-                    <p className="text-xs text-muted-foreground truncate">{unit.jetski_name}</p>
+                    <p className="text-xs text-muted-foreground font-mono truncate">{unit.jetski_code}</p>
                     <p className={cn(
                       "mt-1 text-sm font-semibold truncate",
                       isAvailable
@@ -1361,7 +1371,7 @@ export default function OperasionalPage() {
                           <SelectValue placeholder="Pilih unit armada jetski" />
                         </SelectTrigger>
                         <SelectContent>
-                          {jetskis.map((j) => {
+                          {sortedJetskis.map((j) => {
                             const isChosenInOtherSlot = checkInUnits.some(
                               (other, oIdx) => oIdx !== idx && other.jetskiId === String(j.jetski_id)
                             )
@@ -1373,7 +1383,7 @@ export default function OperasionalPage() {
                                 value={String(j.jetski_id)}
                                 disabled={isChosenInOtherSlot || (!isAvailable && u.jetskiId !== String(j.jetski_id))}
                               >
-                                {j.jetski_code} — {j.jetski_name} ({j.status})
+                                {j.jetski_name} ({j.jetski_code}) — [{j.status}]
                                 {isChosenInOtherSlot ? " [Dipilih slot lain]" : ""}
                               </SelectItem>
                             )
@@ -1382,22 +1392,9 @@ export default function OperasionalPage() {
                       </Select>
                     </Field>
 
-                    <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="grid gap-2 text-xs">
                       <div>
-                        <FieldLabel htmlFor={`fuel_start_${idx}`}>BBM Awal (%)</FieldLabel>
-                        <Input
-                          id={`fuel_start_${idx}`}
-                          type="number"
-                          min="1"
-                          max="100"
-                          value={u.fuelStart}
-                          onChange={(e) => handleUnitParamChange(idx, "fuelStart", e.target.value)}
-                          className="mt-1 font-mono text-xs"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter</FieldLabel>
+                        <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter / Odometer Awal (Jam) *</FieldLabel>
                         <Input
                           id={`hour_start_${idx}`}
                           type="number"
@@ -1405,21 +1402,13 @@ export default function OperasionalPage() {
                           min="0"
                           value={u.hourStart}
                           onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
-                          className="mt-1 font-mono text-xs"
+                          className="mt-1 font-mono text-sm font-bold bg-background"
+                          placeholder="Contoh: 124.0"
                           required
                         />
-                      </div>
-                      <div>
-                        <FieldLabel htmlFor={`km_start_${idx}`}>KM / Odometer</FieldLabel>
-                        <Input
-                          id={`km_start_${idx}`}
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          value={u.kmStart}
-                          onChange={(e) => handleUnitParamChange(idx, "kmStart", e.target.value)}
-                          className="mt-1 font-mono text-xs"
-                        />
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          Nilai otomatis terisi dari hour meter terakhir unit jetski yang dipilih.
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -1548,9 +1537,9 @@ export default function OperasionalPage() {
                 <p className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
                   1. Data Unit Rusak / Lama ({swapTargetOp.jetski?.jetski_code || `JSK-${swapTargetOp.jetski_id}`})
                 </p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="text-xs">
                   <Field>
-                    <FieldLabel htmlFor="swap_old_hour">Hour Meter Terakhir *</FieldLabel>
+                    <FieldLabel htmlFor="swap_old_hour">Hour Meter Terakhir Unit Lama *</FieldLabel>
                     <Input
                       id="swap_old_hour"
                       type="number"
@@ -1559,20 +1548,7 @@ export default function OperasionalPage() {
                       value={swapOldHourEnd}
                       onChange={(e) => setSwapOldHourEnd(e.target.value)}
                       required
-                      className="font-mono text-xs"
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="swap_old_fuel">Sisa BBM Akhir (%) *</FieldLabel>
-                    <Input
-                      id="swap_old_fuel"
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={swapOldFuelEnd}
-                      onChange={(e) => setSwapOldFuelEnd(e.target.value)}
-                      required
-                      className="font-mono text-xs"
+                      className="font-mono text-sm font-bold bg-background mt-1"
                     />
                   </Field>
                 </div>
@@ -1585,7 +1561,7 @@ export default function OperasionalPage() {
                     value={swapDamageReason}
                     onChange={(e) => setSwapDamageReason(e.target.value)}
                     required
-                    className="text-xs"
+                    className="text-xs mt-1"
                   />
                 </Field>
               </div>
@@ -1610,37 +1586,24 @@ export default function OperasionalPage() {
                         }
                       }}
                     >
-                    <SelectTrigger id="swap_new_jetski" className="bg-card">
+                    <SelectTrigger id="swap_new_jetski" className="bg-card mt-1">
                       <SelectValue placeholder="Pilih armada pengganti" />
                     </SelectTrigger>
                     <SelectContent>
-                      {jetskis
+                      {sortedJetskis
                         .filter((j) => j.status === "AVAILABLE" && j.jetski_id !== swapTargetOp.jetski_id)
                         .map((j) => (
                           <SelectItem key={j.jetski_id} value={String(j.jetski_id)}>
-                            {j.jetski_code} — {j.jetski_name} (HM: {j.hour_meter} Jam)
+                            {j.jetski_name} ({j.jetski_code}) — HM: {j.hour_meter} Jam
                           </SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
                 </Field>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="text-xs">
                   <Field>
-                    <FieldLabel htmlFor="swap_new_fuel">BBM Awal (%)</FieldLabel>
-                    <Input
-                      id="swap_new_fuel"
-                      type="number"
-                      min="1"
-                      max="100"
-                      value={swapNewFuelStart}
-                      onChange={(e) => setSwapNewFuelStart(e.target.value)}
-                      className="font-mono text-xs"
-                      required
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="swap_new_hour">Hour Meter Awal</FieldLabel>
+                    <FieldLabel htmlFor="swap_new_hour">Hour Meter Awal Unit Pengganti</FieldLabel>
                     <Input
                       id="swap_new_hour"
                       type="number"
@@ -1648,7 +1611,7 @@ export default function OperasionalPage() {
                       min="0"
                       value={swapNewHourStart}
                       onChange={(e) => setSwapNewHourStart(e.target.value)}
-                      className="font-mono text-xs"
+                      className="font-mono text-sm font-bold bg-background mt-1"
                       required
                     />
                   </Field>
