@@ -11,7 +11,9 @@ import {
   Minus,
   NavigationArrow,
   Parachute,
+  Percent,
   Plus,
+  Tag,
   User,
   WarningCircle,
   Waves,
@@ -59,6 +61,20 @@ import {
 } from "@/lib/ui-style"
 import { cn, formatRupiah } from "@/lib/utils"
 
+// Helper untuk membulatkan waktu saat ini ke kelipatan 30 menit berikutnya (contoh: 12:16 -> 12:30, 12:40 -> 13:00)
+function getInitialRoundedTime(): string {
+  const now = new Date()
+  const minutes = now.getMinutes()
+  if (minutes === 0) {
+    return `${String(now.getHours()).padStart(2, "0")}:00`
+  } else if (minutes <= 30) {
+    return `${String(now.getHours()).padStart(2, "0")}:30`
+  } else {
+    const nextHour = (now.getHours() + 1) % 24
+    return `${String(nextHour).padStart(2, "0")}:00`
+  }
+}
+
 export default function ReservasiPage() {
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     return new Date().toISOString().split("T")[0]
@@ -87,7 +103,11 @@ export default function ReservasiPage() {
   const [additionalFee, setAdditionalFee] = useState<string>("")
   const [additionalFeeNote, setAdditionalFeeNote] = useState<string>("")
   
-  const [startTime, setStartTime] = useState<string>("09:00")
+  // Discount States (Diskon Nominal & Diskon Persen)
+  const [discountAmount, setDiscountAmount] = useState<string>("")
+  const [discountPercent, setDiscountPercent] = useState<string>("")
+
+  const [startTime, setStartTime] = useState<string>(() => getInitialRoundedTime())
   const [notes, setNotes] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -166,7 +186,16 @@ export default function ReservasiPage() {
   const parasailingPrice = selectedParasailingRate ? selectedParasailingRate.price : 0
   const dronePrice = selectedDroneRate ? selectedDroneRate.price : 0
   const parsedAdditionalFee = Math.max(0, Number(additionalFee) || 0)
-  const grandTotal = totalJetskiPrice + parasailingPrice + dronePrice + parsedAdditionalFee
+  
+  // Subtotal (Sebelum Diskon)
+  const subtotal = totalJetskiPrice + parasailingPrice + dronePrice + parsedAdditionalFee
+
+  // Perhitungan Diskon (Bisa Salah Satu atau Keduanya Sekaligus)
+  const parsedDiscountPercent = Math.min(100, Math.max(0, Number(discountPercent) || 0))
+  const parsedDiscountAmount = Math.max(0, Number(discountAmount) || 0)
+  const percentDeduction = (subtotal * parsedDiscountPercent) / 100
+  const totalDiscount = Math.min(subtotal, percentDeduction + parsedDiscountAmount)
+  const grandTotal = Math.max(0, subtotal - totalDiscount)
 
   // Calculate start and end ISO strings
   const calculatedTimes = useMemo(() => {
@@ -231,6 +260,20 @@ export default function ReservasiPage() {
       return
     }
 
+    // Validasi waktu lampau jika tanggal reservasi adalah hari ini
+    const todayStr = new Date().toISOString().split("T")[0]
+    if (selectedDate === todayStr) {
+      const now = new Date()
+      const [hours, minutes] = startTime.split(":").map(Number)
+      const bookingStartDateTime = new Date()
+      bookingStartDateTime.setHours(hours, minutes, 0, 0)
+
+      if (bookingStartDateTime.getTime() < now.getTime() - 60 * 1000) {
+        toast.error("Jam mulai reservasi tidak boleh lebih awal dari jam saat ini.")
+        return
+      }
+    }
+
     setIsSubmitting(true)
     try {
       // Jika mode customer baru, buat data master customer terlebih dahulu
@@ -261,6 +304,8 @@ export default function ReservasiPage() {
         drone_rate_id: selectedDroneRate ? selectedDroneRate.drone_rate_id : undefined,
         additional_fee: parsedAdditionalFee > 0 ? parsedAdditionalFee : undefined,
         additional_fee_note: additionalFeeNote.trim() || undefined,
+        discount_percent: parsedDiscountPercent > 0 ? parsedDiscountPercent : undefined,
+        discount_amount: parsedDiscountAmount > 0 ? parsedDiscountAmount : undefined,
         status: "CONFIRMED",
         notes: notes || undefined,
         details: [
@@ -282,6 +327,8 @@ export default function ReservasiPage() {
       setNotes("")
       setAdditionalFee("")
       setAdditionalFeeNote("")
+      setDiscountAmount("")
+      setDiscountPercent("")
       setNewCustomerName("")
       setNewCustomerPhone("")
       setCustomerMode("EXISTING")
@@ -360,8 +407,9 @@ export default function ReservasiPage() {
         const hasParasailing = (item.parasailing_rate_id ?? 0) > 0 || (item.parasailing_price ?? 0) > 0
         const hasDrone = (item.drone_rate_id ?? 0) > 0 || (item.drone_price ?? 0) > 0
         const hasExtraFee = (item.additional_fee ?? 0) > 0
+        const hasDiscount = (item.discount_amount ?? 0) > 0
 
-        if (!hasParasailing && !hasDrone && !hasExtraFee) {
+        if (!hasParasailing && !hasDrone && !hasExtraFee && !hasDiscount) {
           return <span className="text-xs text-muted-foreground italic">—</span>
         }
 
@@ -384,6 +432,14 @@ export default function ReservasiPage() {
                 <Plus className="size-3.5 shrink-0" />
                 <span>
                   Extra: {formatRupiah(item.additional_fee ?? 0)} {item.additional_fee_note ? `(${item.additional_fee_note})` : ""}
+                </span>
+              </div>
+            ) : null}
+            {hasDiscount ? (
+              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                <Tag className="size-3.5 shrink-0" />
+                <span>
+                  Diskon: -{formatRupiah(item.discount_amount ?? 0)} {(item.discount_percent ?? 0) > 0 ? `(${item.discount_percent}%)` : ""}
                 </span>
               </div>
             ) : null}
@@ -798,6 +854,46 @@ export default function ReservasiPage() {
                       </div>
                     </div>
                   </div>
+                  {/* 4. Discount Fields (Diskon Harga & Diskon Persen) */}
+                  <div className="border-t border-border/60 pt-2.5 space-y-2">
+                    <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <Tag className="size-3.5 text-emerald-500" />
+                      <span>Diskon / Potongan Harga</span>
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                          <Tag className="size-3.5 text-emerald-500" />
+                          <span>Diskon Nominal (Rp)</span>
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          placeholder="0 (misal: 100000)"
+                          value={discountAmount}
+                          onChange={(e) => setDiscountAmount(e.target.value)}
+                          className="mt-1 font-mono text-xs bg-card"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                          <Percent className="size-3.5 text-emerald-500" />
+                          <span>Diskon Persen (%)</span>
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          placeholder="0 (misal: 10 atau 20)"
+                          value={discountPercent}
+                          onChange={(e) => setDiscountPercent(e.target.value)}
+                          className="mt-1 font-mono text-xs bg-card"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Price Breakdown Summary */}
@@ -824,8 +920,31 @@ export default function ReservasiPage() {
                       <span className="font-semibold font-mono">{formatRupiah(parsedAdditionalFee)}</span>
                     </div>
                   ) : null}
+                  
+                  {/* Diskon Breakdown */}
+                  {totalDiscount > 0 ? (
+                    <>
+                      <div className="flex justify-between text-muted-foreground border-t border-orange-500/10 pt-1">
+                        <span>Subtotal:</span>
+                        <span className="font-mono font-medium">{formatRupiah(subtotal)}</span>
+                      </div>
+                      {parsedDiscountPercent > 0 ? (
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                          <span>- Diskon {parsedDiscountPercent}%:</span>
+                          <span className="font-semibold font-mono">- {formatRupiah(percentDeduction)}</span>
+                        </div>
+                      ) : null}
+                      {parsedDiscountAmount > 0 ? (
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                          <span>- Diskon Nominal:</span>
+                          <span className="font-semibold font-mono">- {formatRupiah(parsedDiscountAmount)}</span>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+
                   <div className="border-t border-orange-500/20 pt-1.5 flex justify-between text-sm font-bold text-foreground">
-                    <span>Total Estimasi Biaya:</span>
+                    <span>Total Estimasi Tagihan:</span>
                     <span className="font-mono text-orange-600 dark:text-orange-400 text-base">{formatRupiah(grandTotal)}</span>
                   </div>
                 </div>

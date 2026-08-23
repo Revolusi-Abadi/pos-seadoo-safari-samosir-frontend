@@ -469,27 +469,96 @@ export default function PembayaranPage() {
                   </Badge>
                 </div>
 
+                {/* Sesi info unit / ringkasan booking */}
                 <div className="space-y-1 text-xs text-muted-foreground pt-1">
-                  <p>Durasi: {selectedBooking.duration_minutes} Menit</p>
-                  <p>Unit: {selectedBooking.details?.map((d) => d.jetski?.jetski_name || d.jetski?.jetski_code || `Unit #${d.jetski_id}`).join(", ") || "-"}</p>
+                  <p>Durasi: <strong className="text-foreground">{selectedBooking.duration_minutes} Menit</strong></p>
+                  <p>
+                    Armada Dipesan:{" "}
+                    <strong className="text-foreground">
+                      {selectedBooking.details?.reduce((s, d) => s + (d.quantity || 1), 0) || 1} Unit Jetski
+                    </strong>
+                    {" "}({selectedBooking.details?.[0]?.rate_name_snapshot || selectedBooking.details?.[0]?.jetski_rate?.rate_name || "Paket Trip"})
+                  </p>
                 </div>
 
                 <div className="my-2 h-px bg-orange-200 dark:bg-orange-700/60" />
 
-                {/* Financial Breakdown */}
+                {/* Financial Breakdown / Rincian Biaya Item & Diskon */}
                 <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Total Grand Total:</span>
-                    <span className="font-mono font-medium text-foreground">{formatRupiah(selectedBreakdown.grandTotal)}</span>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                    Rincian Item Tagihan:
+                  </p>
+
+                  {/* 1. Paket Jetski */}
+                  {selectedBooking.details?.map((d, dIdx) => (
+                    <div key={dIdx} className="flex justify-between text-muted-foreground">
+                      <span>
+                        • Sewa Jetski ({d.quantity || 1} unit × {d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket"}):
+                      </span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatRupiah(d.subtotal || ((d.unit_price || 0) * (d.quantity || 1)))}
+                      </span>
+                    </div>
+                  ))}
+
+                  {/* 2. Parasailing */}
+                  {selectedBooking.parasailing_price > 0 || selectedBooking.parasailing_rate ? (
+                    <div className="flex justify-between text-sky-600 dark:text-sky-400">
+                      <span>• Parasailing ({selectedBooking.parasailing_rate?.rate_name || "Paket"}):</span>
+                      <span className="font-mono font-medium">{formatRupiah(selectedBooking.parasailing_price)}</span>
+                    </div>
+                  ) : null}
+
+                  {/* 3. Drone */}
+                  {selectedBooking.drone_price > 0 || selectedBooking.drone_rate ? (
+                    <div className="flex justify-between text-purple-600 dark:text-purple-400">
+                      <span>• Drone ({selectedBooking.drone_rate?.rate_name || "Dokumentasi"}):</span>
+                      <span className="font-mono font-medium">{formatRupiah(selectedBooking.drone_price)}</span>
+                    </div>
+                  ) : null}
+
+                  {/* 4. Biaya Tambahan */}
+                  {(selectedBooking.additional_fee ?? 0) > 0 ? (
+                    <div className="flex justify-between text-amber-600 dark:text-amber-400">
+                      <span>• Biaya Tambahan {selectedBooking.additional_fee_note ? `(${selectedBooking.additional_fee_note})` : ""}:</span>
+                      <span className="font-mono font-medium">{formatRupiah(selectedBooking.additional_fee ?? 0)}</span>
+                    </div>
+                  ) : null}
+
+                  {/* Subtotal & Diskon (Jika ada) */}
+                  {(selectedBooking.discount_amount ?? 0) > 0 ? (
+                    <>
+                      <div className="flex justify-between text-muted-foreground border-t border-orange-200/60 dark:border-orange-800/60 pt-1">
+                        <span>Subtotal:</span>
+                        <span className="font-mono font-medium">
+                          {formatRupiah(selectedBooking.subtotal || (selectedBreakdown.grandTotal + (selectedBooking.discount_amount ?? 0)))}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                        <span>
+                          • Diskon {(selectedBooking.discount_percent ?? 0) > 0 ? `(${selectedBooking.discount_percent}%)` : ""}:
+                        </span>
+                        <span className="font-mono">- {formatRupiah(selectedBooking.discount_amount ?? 0)}</span>
+                      </div>
+                    </>
+                  ) : null}
+
+                  <div className="flex justify-between text-muted-foreground border-t border-orange-200/80 dark:border-orange-800/80 pt-1">
+                    <span className="font-semibold text-foreground">Total Tagihan (Grand Total):</span>
+                    <span className="font-mono font-bold text-foreground">{formatRupiah(selectedBreakdown.grandTotal)}</span>
                   </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Sudah Masuk (DP/Bayar):</span>
-                    <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
-                      - {formatRupiah(selectedBreakdown.paidAmount)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-orange-200 dark:border-orange-800">
-                    <span className="font-semibold text-foreground">SISA TAGIHAN:</span>
+
+                  {selectedBreakdown.paidAmount > 0 ? (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Sudah Dibayar (DP/Masuk):</span>
+                      <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                        - {formatRupiah(selectedBreakdown.paidAmount)}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-center justify-between pt-1.5 border-t-2 border-orange-300 dark:border-orange-700">
+                    <span className="font-bold text-foreground uppercase tracking-wide">SISA TAGIHAN:</span>
                     <span className="text-xl font-bold font-mono text-orange-600 dark:text-orange-400">
                       {formatRupiah(selectedBreakdown.balanceAmount)}
                     </span>

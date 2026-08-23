@@ -695,10 +695,11 @@ export type Booking = {
   drone_price: number
   additional_fee?: number
   additional_fee_note?: string | null
-  status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
   subtotal?: number
+  discount_percent?: number
   discount_amount?: number
   tax_amount?: number
+  status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
   grand_total: number
   notes?: string | null
   details?: BookingDetail[]
@@ -727,6 +728,8 @@ export type CreateBookingInput = {
   drone_rate_id?: number
   additional_fee?: number
   additional_fee_note?: string
+  discount_percent?: number
+  discount_amount?: number
   status?: "DRAFT" | "CONFIRMED"
   notes?: string
   details: CreateBookingDetailInput[]
