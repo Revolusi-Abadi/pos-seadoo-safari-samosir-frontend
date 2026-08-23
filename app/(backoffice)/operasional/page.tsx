@@ -571,13 +571,8 @@ export default function OperasionalPage() {
     for (let i = 0; i < checkOutBookingUnits.length; i++) {
       const u = checkOutBookingUnits[i]
       const hEnd = Number(u.hourEnd) || 0
-      const fEnd = Number(u.fuelEnd) || 0
       if (hEnd < u.hourStart) {
         toast.error(`Unit ${u.jetskiCode}: Hour Meter Akhir (${hEnd}) tidak boleh lebih kecil dari Hour Meter Awal (${u.hourStart}).`)
-        return
-      }
-      if (fEnd > u.fuelStart + (Number(u.fuelAdded) || 0)) {
-        toast.error(`Unit ${u.jetskiCode}: Level BBM Akhir tidak valid.`)
         return
       }
     }
@@ -588,8 +583,8 @@ export default function OperasionalPage() {
         rental_operation_id: u.rentalOperationId,
         jetski_id: u.jetskiId,
         hour_meter_end: Number(u.hourEnd) || 0,
-        fuel_level_end: Number(u.fuelEnd) || 0,
-        kilometer_end: Number(u.kmEnd) || 0,
+        fuel_level_end: Number(u.fuelEnd) || u.fuelStart || 75,
+        kilometer_end: Number(u.kmEnd) || u.kmStart || 0,
         fuel_added: Number(u.fuelAdded) || 0,
         maintenance_note: u.maintenanceNote || undefined,
       }))
@@ -1466,8 +1461,8 @@ export default function OperasionalPage() {
             </DialogTitle>
             <DialogDescription>
               {selectedBookingForCheckOut
-                ? `Input angka akhir jam mesin, sisa BBM, dan kilometer untuk ${checkOutBookingUnits.length} unit armada yang disewa oleh ${selectedBookingForCheckOut.customer?.customer_name || "Tamu"}.`
-                : "Input angka akhir odometer, sisa BBM, dan jam mesin untuk menghitung efisiensi dan durasi aktual."}
+                ? `Input angka hour meter akhir mesin untuk ${checkOutBookingUnits.length} unit armada yang disewa oleh ${selectedBookingForCheckOut.customer?.customer_name || "Tamu"}.`
+                : "Input angka hour meter akhir mesin untuk memperbarui jam terbang armada dan menyelesaikan sesi rental."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1487,71 +1482,34 @@ export default function OperasionalPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div>
                     <Field>
-                      <FieldLabel htmlFor={`hour_end_${idx}`}>Hour Meter Akhir *</FieldLabel>
+                      <FieldLabel htmlFor={`hour_end_${idx}`}>Hour Meter Akhir Mesin *</FieldLabel>
                       <Input
                         id={`hour_end_${idx}`}
                         type="number"
                         step="0.1"
                         min="0"
+                        placeholder="Contoh: 124.5"
                         value={u.hourEnd}
                         onChange={(e) => handleCheckOutUnitParamChange(idx, "hourEnd", e.target.value)}
                         required
-                        className="font-mono text-xs"
+                        className="font-mono text-sm font-bold mt-1"
                       />
-                    </Field>
-
-                    <Field>
-                      <FieldLabel htmlFor={`fuel_end_${idx}`}>Sisa BBM Akhir (%) *</FieldLabel>
-                      <Input
-                        id={`fuel_end_${idx}`}
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={u.fuelEnd}
-                        onChange={(e) => handleCheckOutUnitParamChange(idx, "fuelEnd", e.target.value)}
-                        required
-                        className="font-mono text-xs"
-                      />
-                    </Field>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field>
-                      <FieldLabel htmlFor={`km_end_${idx}`}>Kilometer Akhir</FieldLabel>
-                      <Input
-                        id={`km_end_${idx}`}
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        value={u.kmEnd}
-                        onChange={(e) => handleCheckOutUnitParamChange(idx, "kmEnd", e.target.value)}
-                        className="font-mono text-xs"
-                      />
-                    </Field>
-
-                    <Field>
-                      <FieldLabel htmlFor={`fuel_added_${idx}`}>BBM Ditambah (Liter)</FieldLabel>
-                      <Input
-                        id={`fuel_added_${idx}`}
-                        type="number"
-                        min="0"
-                        value={u.fuelAdded}
-                        onChange={(e) => handleCheckOutUnitParamChange(idx, "fuelAdded", e.target.value)}
-                        className="font-mono text-xs"
-                      />
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        Hour meter awal: <strong className="font-mono">{u.hourStart} Jam</strong> (digunakan untuk memperbarui riwayat jam terbang armada).
+                      </p>
                     </Field>
                   </div>
 
                   <Field>
-                    <FieldLabel htmlFor={`maint_note_${idx}`}>Catatan Unit (Kerusakan/Kendala)</FieldLabel>
+                    <FieldLabel htmlFor={`maint_note_${idx}`}>Catatan Kondisi Unit / Kendala (Opsional)</FieldLabel>
                     <Input
                       id={`maint_note_${idx}`}
-                      placeholder="Kosongkan jika unit dalam kondisi prima"
+                      placeholder="Kosongkan jika armada dalam kondisi normal & prima"
                       value={u.maintenanceNote}
                       onChange={(e) => handleCheckOutUnitParamChange(idx, "maintenanceNote", e.target.value)}
-                      className="text-xs"
+                      className="text-xs mt-1"
                     />
                   </Field>
                 </div>

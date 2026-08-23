@@ -928,7 +928,7 @@ export type CreatePaymentInput = {
   order_id?: number
   booking_id?: number
   payment_method_id: number
-  payment_type?: "FULL" | "DP"
+  payment_type?: "FULL" | "DP" | "CUSTOM"
   amount?: number
   reference_number?: string
   notes?: string
