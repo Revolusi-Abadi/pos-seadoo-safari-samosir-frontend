@@ -7,16 +7,21 @@ import {
   CheckCircle,
   Clock,
   CreditCard,
+  CurrencyCircleDollar,
   MagnifyingGlass,
   Minus,
   NavigationArrow,
   Parachute,
   Percent,
   Plus,
+  Receipt,
+  SplitHorizontal,
   Tag,
+  Trash,
   User,
   WarningCircle,
   Waves,
+  X,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -43,16 +48,19 @@ import {
   ApiError,
   createBooking,
   createCustomer,
+  createPayment,
   getBookings,
   getCustomers,
   getDroneRates,
   getJetskiRates,
   getParasailingRates,
+  getPaymentMethods,
   type Booking,
   type Customer,
   type DroneRate,
   type JetskiRate,
   type ParasailingRate,
+  type PaymentMethod,
 } from "@/lib/api-client"
 import {
   getStatusBadgeClass,
@@ -107,6 +115,55 @@ export default function ReservasiPage() {
   const [discountAmount, setDiscountAmount] = useState<string>("")
   const [discountPercent, setDiscountPercent] = useState<string>("")
 
+  // Direct Payment Options in Reservation Form
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
+  const [payDirectlyNow, setPayDirectlyNow] = useState<boolean>(false)
+  const [directPaymentMethodId, setDirectPaymentMethodId] = useState<string>("")
+  const [directRefNumber, setDirectRefNumber] = useState<string>("")
+  const [directIsSplit, setDirectIsSplit] = useState<boolean>(false)
+  const [directSplitItems, setDirectSplitItems] = useState<Array<{
+    id: string
+    payment_method_id: string
+    amount: string
+    reference_number: string
+  }>>([
+    { id: "1", payment_method_id: "", amount: "", reference_number: "" },
+    { id: "2", payment_method_id: "", amount: "", reference_number: "" },
+  ])
+
+  // Quick Pay Modal State from Table
+  const [quickPayBooking, setQuickPayBooking] = useState<Booking | null>(null)
+  const [quickPayMethodId, setQuickPayMethodId] = useState<string>("")
+  const [quickPayRef, setQuickPayRef] = useState<string>("")
+  const [quickPayIsSplit, setQuickPayIsSplit] = useState<boolean>(false)
+  const [quickPaySplitItems, setQuickPaySplitItems] = useState<Array<{
+    id: string
+    payment_method_id: string
+    amount: string
+    reference_number: string
+  }>>([
+    { id: "1", payment_method_id: "", amount: "", reference_number: "" },
+    { id: "2", payment_method_id: "", amount: "", reference_number: "" },
+  ])
+  const [isProcessingQuickPay, setIsProcessingQuickPay] = useState<boolean>(false)
+
+  // Helper untuk otomatis menghitung sisa tagihan pada slot split terakhir
+  function recalculateSplitList(
+    items: Array<{ id: string; payment_method_id: string; amount: string; reference_number: string }>,
+    targetTotal: number
+  ) {
+    if (items.length <= 1) return items
+    const lastIdx = items.length - 1
+    const sumBeforeLast = items.slice(0, lastIdx).reduce((s, it) => s + (Number(it.amount) || 0), 0)
+    const remaining = Math.max(0, targetTotal - sumBeforeLast)
+    const updated = [...items]
+    updated[lastIdx] = {
+      ...updated[lastIdx],
+      amount: remaining > 0 ? String(remaining) : "",
+    }
+    return updated
+  }
+
   const [startTime, setStartTime] = useState<string>(() => getInitialRoundedTime())
   const [notes, setNotes] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -158,6 +215,17 @@ export default function ReservasiPage() {
 
     getDroneRates()
       .then((data) => setDroneRates(data || []))
+      .catch(() => {})
+
+    getPaymentMethods()
+      .then((data) => {
+        setPaymentMethods(data || [])
+        if (data && data.length > 0) {
+          const activeM = data.find((m) => m.is_active) ?? data[0]
+          setDirectPaymentMethodId(String(activeM.payment_method_id))
+          setQuickPayMethodId(String(activeM.payment_method_id))
+        }
+      })
       .catch(() => {})
   }, [])
 
@@ -274,73 +342,139 @@ export default function ReservasiPage() {
       }
     }
 
-    setIsSubmitting(true)
-    try {
-      // Jika mode customer baru, buat data master customer terlebih dahulu
-      if (customerMode === "NEW") {
-        const createdCust = await createCustomer({
-          customer_name: newCustomerName.trim(),
-          phone_number: newCustomerPhone.trim(),
+      // 1. Validasi pembayaran langsung jika opsi 'Bayar Langsung' diaktifkan
+      if (payDirectlyNow) {
+        if (directIsSplit) {
+          if (directSplitItems.length < 2) {
+            toast.error("Split pembayaran membutuhkan minimal 2 metode.")
+            return
+          }
+          for (let i = 0; i < directSplitItems.length; i++) {
+            const item = directSplitItems[i]
+            if (!item.payment_method_id) {
+              toast.error(`Pilih metode pembayaran pada Split #${i + 1}.`)
+              return
+            }
+            const amt = Number(item.amount)
+            if (isNaN(amt) || amt <= 0) {
+              toast.error(`Masukkan nominal valid pada Split #${i + 1}.`)
+              return
+            }
+          }
+          const totalDirectSplit = directSplitItems.reduce((s, it) => s + (Number(it.amount) || 0), 0)
+          if (totalDirectSplit !== grandTotal) {
+            toast.error(`Total split (${formatRupiah(totalDirectSplit)}) harus sama dengan total tagihan (${formatRupiah(grandTotal)}).`)
+            return
+          }
+        } else {
+          if (!directPaymentMethodId) {
+            toast.error("Pilih metode pembayaran.")
+            return
+          }
+        }
+      }
+
+      setIsSubmitting(true)
+      try {
+        // Jika mode customer baru, buat data master customer terlebih dahulu
+        if (customerMode === "NEW") {
+          const createdCust = await createCustomer({
+            customer_name: newCustomerName.trim(),
+            phone_number: newCustomerPhone.trim(),
+          })
+          finalCustomerId = createdCust.customer_id
+
+          // Perbarui list customer lokal
+          setCustomers((prev) => [createdCust, ...prev])
+          setSelectedCustomerId(String(createdCust.customer_id))
+        }
+
+        if (!finalCustomerId) {
+          toast.error("Gagal mendapatkan ID customer.")
+          return
+        }
+
+        const newBooking = await createBooking({
+          customer_id: finalCustomerId,
+          booking_date: selectedDate,
+          start_time: calculatedTimes.startIso,
+          end_time: calculatedTimes.endIso,
+          duration_minutes: durationMinutes,
+          parasailing_rate_id: selectedParasailingRate ? selectedParasailingRate.parasailing_rate_id : undefined,
+          drone_rate_id: selectedDroneRate ? selectedDroneRate.drone_rate_id : undefined,
+          additional_fee: parsedAdditionalFee > 0 ? parsedAdditionalFee : undefined,
+          additional_fee_note: additionalFeeNote.trim() || undefined,
+          discount_percent: parsedDiscountPercent > 0 ? parsedDiscountPercent : undefined,
+          discount_amount: parsedDiscountAmount > 0 ? parsedDiscountAmount : undefined,
+          status: "CONFIRMED",
+          notes: notes || undefined,
+          details: [
+            {
+              jetski_rate_id: selectedJetskiRate.jetski_rate_id,
+              quantity: jetskiQuantity,
+              unit_price: selectedJetskiRate.price,
+              price: selectedJetskiRate.price,
+              duration_minutes: durationMinutes,
+            },
+          ],
         })
-        finalCustomerId = createdCust.customer_id
 
-        // Perbarui list customer lokal
-        setCustomers((prev) => [createdCust, ...prev])
-        setSelectedCustomerId(String(createdCust.customer_id))
+        // 2. Eksekusi Pembayaran Langsung Jika Diaktifkan
+        if (payDirectlyNow && newBooking?.booking_id) {
+          if (directIsSplit) {
+            for (let i = 0; i < directSplitItems.length; i++) {
+              const item = directSplitItems[i]
+              await createPayment({
+                booking_id: newBooking.booking_id,
+                payment_method_id: Number(item.payment_method_id),
+                payment_type: "CUSTOM",
+                amount: Number(item.amount),
+                reference_number: item.reference_number.trim() || undefined,
+                notes: `[Direct Split ${i + 1}/${directSplitItems.length}]`,
+              })
+            }
+          } else {
+            await createPayment({
+              booking_id: newBooking.booking_id,
+              payment_method_id: Number(directPaymentMethodId),
+              payment_type: "FULL",
+              reference_number: directRefNumber.trim() || undefined,
+              notes: "Pembayaran Langsung POS saat Reservasi",
+            })
+          }
+        }
+
+        toast.success(
+          payDirectlyNow
+            ? `Reservasi & Pembayaran Langsung (${formatRupiah(grandTotal)}) Berhasil Diproses (Lunas)!`
+            : customerMode === "NEW"
+            ? `Customer baru (${newCustomerName}) & Reservasi (${jetskiQuantity} unit) berhasil dibuat!`
+            : `Reservasi berhasil dibuat untuk ${jetskiQuantity} unit Jetski!`
+        )
+        setNotes("")
+        setAdditionalFee("")
+        setAdditionalFeeNote("")
+        setDiscountAmount("")
+        setDiscountPercent("")
+        setNewCustomerName("")
+        setNewCustomerPhone("")
+        setCustomerMode("EXISTING")
+        setJetskiQuantity(1)
+        setPayDirectlyNow(false)
+        setDirectRefNumber("")
+        setDirectIsSplit(false)
+        setDirectSplitItems([
+          { id: "1", payment_method_id: "", amount: "", reference_number: "" },
+          { id: "2", payment_method_id: "", amount: "", reference_number: "" },
+        ])
+        loadData(true)
+      } catch (err) {
+        const msg = err instanceof ApiError ? err.message : "Gagal menyimpan reservasi."
+        toast.error(msg)
+      } finally {
+        setIsSubmitting(false)
       }
-
-      if (!finalCustomerId) {
-        toast.error("Gagal mendapatkan ID customer.")
-        return
-      }
-
-      await createBooking({
-        customer_id: finalCustomerId,
-        booking_date: selectedDate,
-        start_time: calculatedTimes.startIso,
-        end_time: calculatedTimes.endIso,
-        duration_minutes: durationMinutes,
-        parasailing_rate_id: selectedParasailingRate ? selectedParasailingRate.parasailing_rate_id : undefined,
-        drone_rate_id: selectedDroneRate ? selectedDroneRate.drone_rate_id : undefined,
-        additional_fee: parsedAdditionalFee > 0 ? parsedAdditionalFee : undefined,
-        additional_fee_note: additionalFeeNote.trim() || undefined,
-        discount_percent: parsedDiscountPercent > 0 ? parsedDiscountPercent : undefined,
-        discount_amount: parsedDiscountAmount > 0 ? parsedDiscountAmount : undefined,
-        status: "CONFIRMED",
-        notes: notes || undefined,
-        details: [
-          {
-            jetski_rate_id: selectedJetskiRate.jetski_rate_id,
-            quantity: jetskiQuantity,
-            unit_price: selectedJetskiRate.price,
-            price: selectedJetskiRate.price,
-            duration_minutes: durationMinutes,
-          },
-        ],
-      })
-
-      toast.success(
-        customerMode === "NEW"
-          ? `Customer baru (${newCustomerName}) & Reservasi (${jetskiQuantity} unit) berhasil dibuat!`
-          : `Reservasi berhasil dibuat untuk ${jetskiQuantity} unit Jetski!`
-      )
-      setNotes("")
-      setAdditionalFee("")
-      setAdditionalFeeNote("")
-      setDiscountAmount("")
-      setDiscountPercent("")
-      setNewCustomerName("")
-      setNewCustomerPhone("")
-      setCustomerMode("EXISTING")
-      setJetskiQuantity(1)
-      loadData(true)
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Gagal menyimpan reservasi."
-      toast.error(msg)
-    } finally {
-      setIsSubmitting(false)
     }
-  }
 
   function formatDurationDisplay(minutes: number) {
     if (minutes < 60) return `${minutes} Menit`
@@ -473,6 +607,23 @@ export default function ReservasiPage() {
       align: "right",
       cell: (item) => (
         <div className="flex items-center justify-end gap-1.5">
+          {item.status !== "CANCELLED" && item.status !== "COMPLETED" && item.status !== "PAYMENT" && (item.order?.payment_status !== "PAID") ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setQuickPayBooking(item)
+                setQuickPayRef("")
+                setQuickPayIsSplit(false)
+                setQuickPaySplitItems([
+                  { id: "1", payment_method_id: directPaymentMethodId, amount: "", reference_number: "" },
+                  { id: "2", payment_method_id: "", amount: "", reference_number: "" },
+                ])
+              }}
+              className="h-8 gap-1 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer shadow-xs"
+            >
+              <CurrencyCircleDollar className="size-4" weight="bold" /> Bayar
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="outline"
@@ -949,6 +1100,204 @@ export default function ReservasiPage() {
                   </div>
                 </div>
 
+                {/* Opsi Langsung Bayar di Form Reservasi */}
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <CurrencyCircleDollar className="size-5 text-emerald-600 dark:text-emerald-400" weight="bold" />
+                      <div>
+                        <p className="text-xs font-bold text-foreground">Langsung Proses Pembayaran (Lunas)</p>
+                        <p className="text-[11px] text-muted-foreground">Otomatis catat transaksi pelunasan tanpa perlu buka menu kasir terpisah</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPayDirectlyNow(!payDirectlyNow)}
+                      className={cn(
+                        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
+                        payDirectlyNow ? "bg-emerald-600" : "bg-muted"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out",
+                          payDirectlyNow ? "translate-x-5" : "translate-x-0"
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {payDirectlyNow ? (
+                    <div className="space-y-3 pt-2.5 border-t border-emerald-500/20">
+                      {/* Toggle Split Direct */}
+                      <div className="flex items-center justify-between bg-card p-2 rounded-lg border border-border">
+                        <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                          <SplitHorizontal className="size-4 text-orange-500" /> Split Metode Pembayaran
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setDirectIsSplit(!directIsSplit)}
+                          className={cn(
+                            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out",
+                            directIsSplit ? "bg-orange-500" : "bg-muted"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out",
+                              directIsSplit ? "translate-x-4" : "translate-x-0"
+                            )}
+                          />
+                        </button>
+                      </div>
+
+                      {directIsSplit ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-foreground">Daftar Pecahan ({directSplitItems.length} metode):</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                if (directSplitItems.length >= 5) return
+                                const defM = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+                                setDirectSplitItems((prev) => {
+                                  const n = [
+                                    ...prev,
+                                    { id: String(Date.now()), payment_method_id: String(defM), amount: "", reference_number: "" },
+                                  ]
+                                  return recalculateSplitList(n, grandTotal)
+                                })
+                              }}
+                              disabled={directSplitItems.length >= 5}
+                              className="h-6 px-2 text-[11px] text-orange-600 border-orange-500/40"
+                            >
+                              <Plus className="size-3" /> Tambah
+                            </Button>
+                          </div>
+
+                          {directSplitItems.map((item, idx) => (
+                            <div key={item.id} className="p-2.5 rounded-lg border border-border/80 bg-card space-y-1.5 relative text-xs">
+                              <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                                <span>SPLIT #{idx + 1}</span>
+                                {directSplitItems.length > 2 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDirectSplitItems((prev) =>
+                                        recalculateSplitList(
+                                          prev.filter((_, i) => i !== idx),
+                                          grandTotal
+                                        )
+                                      )
+                                    }
+                                    className="text-red-500 hover:text-red-600 p-0.5"
+                                  >
+                                    <Trash className="size-3" />
+                                  </button>
+                                ) : null}
+                              </div>
+                              <div className="grid gap-2 grid-cols-2">
+                                <Select
+                                  value={item.payment_method_id}
+                                  onValueChange={(val) => {
+                                    setDirectSplitItems((prev) => {
+                                      const n = [...prev]
+                                      n[idx] = { ...n[idx], payment_method_id: val ?? "" }
+                                      return n
+                                    })
+                                  }}
+                                >
+                                  <SelectTrigger className="h-7 text-[11px] bg-background">
+                                    <SelectValue placeholder="Metode" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                      <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                        {m.payment_method_name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  placeholder="Nominal (Rp)"
+                                  value={item.amount}
+                                  onChange={(e) => {
+                                    const v = e.target.value
+                                    setDirectSplitItems((prev) => {
+                                      const n = [...prev]
+                                      n[idx] = { ...n[idx], amount: v }
+                                      if (idx < n.length - 1) {
+                                        return recalculateSplitList(n, grandTotal)
+                                      }
+                                      return n
+                                    })
+                                  }}
+                                  className="h-7 text-[11px] font-mono font-semibold bg-background"
+                                  required
+                                />
+                              </div>
+                              <Input
+                                placeholder="No. Referensi / EDC (opsional)"
+                                value={item.reference_number}
+                                onChange={(e) => {
+                                  const v = e.target.value
+                                  setDirectSplitItems((prev) => {
+                                    const n = [...prev]
+                                    n[idx] = { ...n[idx], reference_number: v }
+                                    return n
+                                  })
+                                }}
+                                className="h-6 text-[10px] bg-background"
+                              />
+                            </div>
+                          ))}
+
+                          <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2 text-xs flex justify-between">
+                            <span>Akumulasi Split:</span>
+                            <span className="font-mono font-bold">
+                              {formatRupiah(directSplitItems.reduce((s, it) => s + (Number(it.amount) || 0), 0))} / {formatRupiah(grandTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Metode Pembayaran *</label>
+                            <Select value={directPaymentMethodId} onValueChange={(val) => setDirectPaymentMethodId(val ?? "")}>
+                              <SelectTrigger className="mt-1 h-8 text-xs bg-background">
+                                <SelectValue placeholder="Pilih Metode Pembayaran" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                  <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                    {m.payment_method_name} ({m.payment_method_code})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">No. Referensi / EDC / QRIS ID (opsional)</label>
+                            <Input
+                              placeholder="contoh: TRF-BCA-984128 / QRIS-8821"
+                              value={directRefNumber}
+                              onChange={(e) => setDirectRefNumber(e.target.value)}
+                              className="mt-1 h-8 text-xs bg-background"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground">Catatan / Keterangan</label>
                   <Input
@@ -962,11 +1311,18 @@ export default function ReservasiPage() {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-orange-500 text-white hover:bg-orange-600 gap-2 font-semibold"
+                  className={cn(
+                    "w-full text-white gap-2 font-semibold transition-all",
+                    payDirectlyNow ? "bg-emerald-600 hover:bg-emerald-700" : "bg-orange-500 hover:bg-orange-600"
+                  )}
                 >
                   {isSubmitting ? (
                     <>
-                      <Spinner className="size-4" /> Menyimpan Booking...
+                      <Spinner className="size-4" /> Memproses...
+                    </>
+                  ) : payDirectlyNow ? (
+                    <>
+                      <CurrencyCircleDollar className="size-5" weight="bold" /> Simpan & Bayar Lunas ({formatRupiah(grandTotal)})
                     </>
                   ) : (
                     <>
@@ -989,6 +1345,317 @@ export default function ReservasiPage() {
           searchPlaceholder="Cari nomor booking atau nama tamu..."
         />
       </div>
+
+      {/* QUICK PAY MODAL LANGSUNG DARI TABEL RESERVASI */}
+      {quickPayBooking ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
+          <div className="w-full max-w-md rounded-2xl bg-card border border-border p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="font-heading text-lg font-bold text-foreground flex items-center gap-2">
+                  <CurrencyCircleDollar className="size-5 text-emerald-600 dark:text-emerald-400" weight="bold" />
+                  <span>Bayar Reservasi Langsung</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {quickPayBooking.booking_number} · {quickPayBooking.customer?.customer_name || "Pelanggan"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuickPayBooking(null)}
+                className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-muted"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            {/* Ringkasan Tagihan */}
+            <div className="rounded-xl bg-orange-500/10 border border-orange-500/30 p-3 text-xs space-y-1">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Paket Jetski:</span>
+                <span className="font-medium text-foreground">
+                  {quickPayBooking.details?.reduce((s, d) => s + (d.quantity || 1), 0) || 1} Unit ({quickPayBooking.details?.[0]?.rate_name_snapshot || quickPayBooking.details?.[0]?.jetski_rate?.rate_name || "Paket"})
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-orange-500/20 pt-1 font-bold text-foreground">
+                <span>Total Tagihan (Harus Lunas):</span>
+                <span className="text-base font-mono text-orange-600 dark:text-orange-400">
+                  {formatRupiah(quickPayBooking.grand_total || 0)}
+                </span>
+              </div>
+            </div>
+
+            {/* Toggle Split Modal */}
+            <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <SplitHorizontal className="size-4 text-orange-500" />
+                  <div>
+                    <p className="text-xs font-bold text-foreground">Split Metode Pembayaran</p>
+                    <p className="text-[10px] text-muted-foreground">Bagi ke 2 atau lebih metode</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuickPayIsSplit(!quickPayIsSplit)}
+                  className={cn(
+                    "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out",
+                    quickPayIsSplit ? "bg-orange-500" : "bg-muted"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out",
+                      quickPayIsSplit ? "translate-x-4" : "translate-x-0"
+                    )}
+                  />
+                </button>
+              </div>
+
+              {quickPayIsSplit ? (
+                <div className="space-y-2 pt-2 border-t border-border/60">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-foreground">Pecahan ({quickPaySplitItems.length} metode):</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (quickPaySplitItems.length >= 5) return
+                        const defM = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+                        const targetAmt = quickPayBooking.grand_total || 0
+                        setQuickPaySplitItems((prev) => {
+                          const n = [
+                            ...prev,
+                            { id: String(Date.now()), payment_method_id: String(defM), amount: "", reference_number: "" },
+                          ]
+                          return recalculateSplitList(n, targetAmt)
+                        })
+                      }}
+                      disabled={quickPaySplitItems.length >= 5}
+                      className="h-6 px-2 text-[11px] text-orange-600 border-orange-500/40"
+                    >
+                      <Plus className="size-3" /> Tambah
+                    </Button>
+                  </div>
+
+                  {quickPaySplitItems.map((item, idx) => (
+                    <div key={item.id} className="p-2.5 rounded-lg border border-border/80 bg-background space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                        <span>SPLIT #{idx + 1}</span>
+                        {quickPaySplitItems.length > 2 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetAmt = quickPayBooking.grand_total || 0
+                              setQuickPaySplitItems((prev) =>
+                                recalculateSplitList(
+                                  prev.filter((_, i) => i !== idx),
+                                  targetAmt
+                                )
+                              )
+                            }}
+                            className="text-red-500 hover:text-red-600 p-0.5"
+                          >
+                            <Trash className="size-3" />
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="grid gap-2 grid-cols-2">
+                        <Select
+                          value={item.payment_method_id}
+                          onValueChange={(val) => {
+                            setQuickPaySplitItems((prev) => {
+                              const n = [...prev]
+                              n[idx] = { ...n[idx], payment_method_id: val ?? "" }
+                              return n
+                            })
+                          }}
+                        >
+                          <SelectTrigger className="h-7 text-[11px] bg-background">
+                            <SelectValue placeholder="Metode" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {paymentMethods.filter((m) => m.is_active).map((m) => (
+                              <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                {m.payment_method_name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="Nominal (Rp)"
+                          value={item.amount}
+                          onChange={(e) => {
+                            const v = e.target.value
+                            const targetAmt = quickPayBooking.grand_total || 0
+                            setQuickPaySplitItems((prev) => {
+                              const n = [...prev]
+                              n[idx] = { ...n[idx], amount: v }
+                              if (idx < n.length - 1) {
+                                return recalculateSplitList(n, targetAmt)
+                              }
+                              return n
+                            })
+                          }}
+                          className="h-7 text-[11px] font-mono font-semibold bg-background"
+                          required
+                        />
+                      </div>
+                      <Input
+                        placeholder="No. Referensi / EDC (opsional)"
+                        value={item.reference_number}
+                        onChange={(e) => {
+                          const v = e.target.value
+                          setQuickPaySplitItems((prev) => {
+                            const n = [...prev]
+                            n[idx] = { ...n[idx], reference_number: v }
+                            return n
+                          })
+                        }}
+                        className="h-6 text-[10px] bg-background"
+                      />
+                    </div>
+                  ))}
+
+                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2 text-xs flex justify-between">
+                    <span>Akumulasi Split:</span>
+                    <span className="font-mono font-bold">
+                      {formatRupiah(quickPaySplitItems.reduce((s, it) => s + (Number(it.amount) || 0), 0))} / {formatRupiah(quickPayBooking.grand_total || 0)}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                    <Select value={quickPayMethodId} onValueChange={(val) => setQuickPayMethodId(val ?? "")}>
+                      <SelectTrigger className="mt-1 h-8 text-xs bg-background">
+                        <SelectValue placeholder="Pilih Metode Pembayaran" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {paymentMethods.filter((m) => m.is_active).map((m) => (
+                          <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                            {m.payment_method_name} ({m.payment_method_code})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground">No. Referensi / EDC / QRIS ID (opsional)</label>
+                    <Input
+                      placeholder="contoh: TRF-BCA-984128 / QRIS-8821"
+                      value={quickPayRef}
+                      onChange={(e) => setQuickPayRef(e.target.value)}
+                      className="mt-1 h-8 text-xs bg-background"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQuickPayBooking(null)}
+                className="flex-1 text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                onClick={async () => {
+                  const targetBookingId = quickPayBooking.booking_id
+                  const targetGrandTotal = quickPayBooking.grand_total || 0
+
+                  if (quickPayIsSplit) {
+                    if (quickPaySplitItems.length < 2) {
+                      toast.error("Split pembayaran membutuhkan minimal 2 metode.")
+                      return
+                    }
+                    for (let i = 0; i < quickPaySplitItems.length; i++) {
+                      const item = quickPaySplitItems[i]
+                      if (!item.payment_method_id) {
+                        toast.error(`Pilih metode pembayaran pada Split #${i + 1}.`)
+                        return
+                      }
+                      const amt = Number(item.amount)
+                      if (isNaN(amt) || amt <= 0) {
+                        toast.error(`Masukkan nominal valid pada Split #${i + 1}.`)
+                        return
+                      }
+                    }
+                    const totalModalSplit = quickPaySplitItems.reduce((s, it) => s + (Number(it.amount) || 0), 0)
+                    if (totalModalSplit !== targetGrandTotal) {
+                      toast.error(`Total split (${formatRupiah(totalModalSplit)}) harus sama dengan total tagihan (${formatRupiah(targetGrandTotal)}).`)
+                      return
+                    }
+
+                    setIsProcessingQuickPay(true)
+                    try {
+                      for (let i = 0; i < quickPaySplitItems.length; i++) {
+                        const item = quickPaySplitItems[i]
+                        await createPayment({
+                          booking_id: targetBookingId,
+                          payment_method_id: Number(item.payment_method_id),
+                          payment_type: "CUSTOM",
+                          amount: Number(item.amount),
+                          reference_number: item.reference_number.trim() || undefined,
+                          notes: `[Direct Split ${i + 1}/${quickPaySplitItems.length}]`,
+                        })
+                      }
+                      toast.success(`Pembayaran Split senilai ${formatRupiah(targetGrandTotal)} berhasil diproses (Lunas)!`)
+                      setQuickPayBooking(null)
+                      loadData(true)
+                    } catch (err) {
+                      const msg = err instanceof ApiError ? err.message : "Gagal memproses pembayaran split."
+                      toast.error(msg)
+                    } finally {
+                      setIsProcessingQuickPay(false)
+                    }
+                  } else {
+                    if (!quickPayMethodId) {
+                      toast.error("Pilih metode pembayaran.")
+                      return
+                    }
+                    setIsProcessingQuickPay(true)
+                    try {
+                      await createPayment({
+                        booking_id: targetBookingId,
+                        payment_method_id: Number(quickPayMethodId),
+                        payment_type: "FULL",
+                        reference_number: quickPayRef.trim() || undefined,
+                        notes: "Pembayaran Cepat dari Halaman Reservasi",
+                      })
+                      toast.success(`Pembayaran Pelunasan (${formatRupiah(targetGrandTotal)}) berhasil dicatat!`)
+                      setQuickPayBooking(null)
+                      loadData(true)
+                    } catch (err) {
+                      const msg = err instanceof ApiError ? err.message : "Gagal memproses pembayaran."
+                      toast.error(msg)
+                    } finally {
+                      setIsProcessingQuickPay(false)
+                    }
+                  }
+                }}
+                disabled={isProcessingQuickPay}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs gap-1.5"
+              >
+                {isProcessingQuickPay ? <Spinner className="size-3.5" /> : <CurrencyCircleDollar className="size-4" weight="bold" />}
+                Bayar Lunas Sekarang
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

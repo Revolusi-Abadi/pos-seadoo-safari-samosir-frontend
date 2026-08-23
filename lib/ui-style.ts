@@ -8,6 +8,8 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     available: "success",
     "siap operasi": "success",
     lunas: "success",
+    paid: "success",
+    payment: "success",
     baik: "success",
     aktif: "success",
     "sistem aktif": "success",
@@ -22,6 +24,7 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     
     dipesan: "info",
     reserved: "info",
+    confirmed: "info",
     cicilan: "info",
     terjadwal: "info",
 

@@ -364,21 +364,41 @@ export default function PembayaranPage() {
     setSelectedBookingId(bId)
   }
 
+  function recalculateSplitItems(
+    items: Array<{ id: string; payment_method_id: string; amount: string; reference_number: string }>,
+    targetTotal: number
+  ) {
+    if (items.length <= 1) return items
+    const lastIdx = items.length - 1
+    const sumBeforeLast = items.slice(0, lastIdx).reduce((s, it) => s + (Number(it.amount) || 0), 0)
+    const remaining = Math.max(0, targetTotal - sumBeforeLast)
+    const updated = [...items]
+    updated[lastIdx] = {
+      ...updated[lastIdx],
+      amount: remaining > 0 ? String(remaining) : "",
+    }
+    return updated
+  }
+
   function addSplitItem() {
     if (splitItems.length >= 5) {
       toast.error("Maksimal 5 split metode pembayaran.")
       return
     }
     const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
-    setSplitItems((prev) => [
-      ...prev,
-      {
-        id: String(Date.now()),
-        payment_method_id: String(defaultMethod),
-        amount: "",
-        reference_number: "",
-      },
-    ])
+    const targetBalance = selectedBreakdown?.balanceAmount || 0
+    setSplitItems((prev) => {
+      const next = [
+        ...prev,
+        {
+          id: String(Date.now()),
+          payment_method_id: String(defaultMethod),
+          amount: "",
+          reference_number: "",
+        },
+      ]
+      return recalculateSplitItems(next, targetBalance)
+    })
   }
 
   function removeSplitItem(index: number) {
@@ -386,13 +406,21 @@ export default function PembayaranPage() {
       toast.error("Minimal 2 split metode pembayaran.")
       return
     }
-    setSplitItems((prev) => prev.filter((_, i) => i !== index))
+    const targetBalance = selectedBreakdown?.balanceAmount || 0
+    setSplitItems((prev) => {
+      const filtered = prev.filter((_, i) => i !== index)
+      return recalculateSplitItems(filtered, targetBalance)
+    })
   }
 
   function updateSplitItem(index: number, field: "payment_method_id" | "amount" | "reference_number", value: string) {
+    const targetBalance = selectedBreakdown?.balanceAmount || 0
     setSplitItems((prev) => {
       const next = [...prev]
       next[index] = { ...next[index], [field]: value }
+      if (field === "amount" && index < next.length - 1) {
+        return recalculateSplitItems(next, targetBalance)
+      }
       return next
     })
   }
@@ -1229,7 +1257,7 @@ export default function PembayaranPage() {
                               <Input
                                 type="number"
                                 min="0"
-                                step="1000"
+                                step="any"
                                 placeholder="0"
                                 value={item.amount}
                                 onChange={(e) => updateSplitItem(idx, "amount", e.target.value)}
