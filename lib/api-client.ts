@@ -753,6 +753,10 @@ export function createBooking(input: CreateBookingInput) {
   return apiPost<Booking>("/backoffice/bookings", input)
 }
 
+export function updateBooking(id: number, input: Partial<CreateBookingInput>) {
+  return apiPut<Booking>(`/backoffice/bookings/${id}`, input)
+}
+
 export function confirmBooking(id: number) {
   return apiPost<Booking>(`/backoffice/bookings/${id}/confirm`)
 }

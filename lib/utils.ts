@@ -12,3 +12,47 @@ export function formatRupiah(amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount)
 }
+
+export function formatWibDate(dateStr?: string | Date | null): string {
+  if (!dateStr) return "-"
+  try {
+    const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr
+    if (isNaN(d.getTime())) {
+      // Fallback jika format string date murni YYYY-MM-DD
+      if (typeof dateStr === "string" && dateStr.includes("-")) {
+        const [year, month, day] = dateStr.split("T")[0].split("-")
+        return `${day}/${month}/${year}`
+      }
+      return String(dateStr)
+    }
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(d)
+  } catch {
+    return String(dateStr)
+  }
+}
+
+export function formatWibTime(dateStr?: string | Date | null): string {
+  if (!dateStr) return "-"
+  try {
+    const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr
+    if (isNaN(d.getTime())) return "-"
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(d)
+  } catch {
+    return "-"
+  }
+}
+
+export function formatWibDateTime(dateStr?: string | Date | null): string {
+  if (!dateStr) return "-"
+  return `${formatWibDate(dateStr)} ${formatWibTime(dateStr)} WIB`
+}
