@@ -1,0 +1,214 @@
+"use client"
+
+import {
+  ArrowClockwise,
+  Printer,
+  ShieldCheck,
+  WarningCircle,
+} from "@phosphor-icons/react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import { ApiError, getAuditLogs, type SystemActivityLog } from "@/lib/api-client"
+import { sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
+
+export default function LaporanAuditPage() {
+  const [startDate, setStartDate] = useState<string>(() => {
+    const d = new Date()
+    d.setDate(1)
+    return d.toISOString().split("T")[0]
+  })
+  const [endDate, setEndDate] = useState<string>(() => {
+    return new Date().toISOString().split("T")[0]
+  })
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [data, setData] = useState<SystemActivityLog[]>([])
+  const [lastUpdated, setLastUpdated] = useState<string>("")
+
+  function loadData(sDate: string, eDate: string, silent = false) {
+    if (!silent) setIsLoading(true)
+    setError(null)
+
+    getAuditLogs(sDate, eDate)
+      .then((res) => {
+        setData(res)
+        setLastUpdated(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })
+        )
+        if (silent) {
+          toast.success("Audit activity log berhasil diperbarui.")
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat audit log."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    loadData(startDate, endDate)
+  }, [])
+
+  function handleDateRangeChange(start: string, end: string) {
+    setStartDate(start)
+    setEndDate(end)
+    loadData(start, end, false)
+  }
+
+  const columns: ColumnDef<SystemActivityLog>[] = [
+    {
+      key: "created_at",
+      header: "Waktu Aktivitas",
+      accessorKey: "created_at",
+      sortable: true,
+      cell: (item) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {item.created_at ? new Date(item.created_at).toLocaleString("id-ID") : "-"}
+        </span>
+      ),
+    },
+    {
+      key: "user",
+      header: "Petugas / User",
+      sortable: true,
+      cell: (item) => (
+        <span className="font-medium text-foreground text-xs">
+          {item.user?.user_name || item.user?.username || `User #${item.user_id || "System"}`}
+        </span>
+      ),
+    },
+    {
+      key: "activity_code",
+      header: "Kode Aktivitas",
+      accessorKey: "activity_code",
+      sortable: true,
+      cell: (item) => (
+        <Badge variant="outline" className="font-mono text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
+          {item.activity_code}
+        </Badge>
+      ),
+    },
+    {
+      key: "entity_type",
+      header: "Entitas Terkait",
+      accessorKey: "entity_type",
+      sortable: true,
+      cell: (item) => (
+        <span className="font-mono text-xs text-foreground">
+          {item.entity_type} #{item.entity_id}
+        </span>
+      ),
+    },
+    {
+      key: "details",
+      header: "Keterangan / Rincian",
+      accessorKey: "details",
+      cell: (item) => <span className="text-xs text-muted-foreground">{item.details || "-"}</span>,
+    },
+    {
+      key: "ip_address",
+      header: "IP Address",
+      align: "right",
+      cell: (item) => <span className="font-mono text-xs text-muted-foreground">{item.ip_address || "-"}</span>,
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      {/* Hero Header */}
+      <div className={sectionHeroClass}>
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">LAPORAN & AUDIT</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Audit Activity Log</h1>
+            <p className="text-muted-foreground">
+              Rekam jejak seluruh aktivitas sistem, perubahan data, aksi pengguna, dan audit keamanan operasional.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadData(startDate, endDate, true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan
+            </Button>
+            <Button
+              onClick={() => window.print()}
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+            >
+              <Printer className="size-4" /> Cetak Laporan
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Log Audit</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {/* KPI Cards */}
+      <MetricCardGrid cols={2}>
+        <MetricCard
+          title="Total Aktivitas Tercatat"
+          value={data.length}
+          description="Seluruh log aktivitas sistem pada periode ini"
+          tone="orange"
+          icon={<ShieldCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Status Keamanan Sistem"
+          value="Aktif & Terpantau"
+          description="Logging mutasi dan audit berjalan normal"
+          tone="emerald"
+          icon={<ShieldCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
+
+      {/* Data Table dengan Built-in Date Range Filter */}
+      <DataTable
+        title="Daftar Audit Activity Log"
+        lastUpdated={lastUpdated}
+        icon={<ShieldCheck className="size-5 text-orange-500" />}
+        data={data}
+        columns={columns}
+        isLoading={isLoading}
+        showDateFilter
+        startDate={startDate}
+        endDate={endDate}
+        onDateRangeChange={handleDateRangeChange}
+        searchPlaceholder="Cari kode aktivitas, entitas, user, atau keterangan..."
+        searchableKey={(item) => `${item.activity_code} ${item.entity_type} ${item.details || ""} ${item.user?.username || ""}`}
+        emptyTitle="Belum Ada Log Aktivitas"
+        emptyDescription="Tidak ditemukan rekam jejak aktivitas sistem pada periode tanggal ini."
+      />
+    </div>
+  )
+}

@@ -40,7 +40,6 @@ import { cn } from "@/lib/utils"
 
 const statusLabels: Record<string, string> = {
   AVAILABLE: "Tersedia",
-  RESERVED: "Dipesan",
   IN_USE: "Digunakan",
   MAINTENANCE: "Maintenance",
   OUT_OF_SERVICE: "Tidak Aktif",
@@ -49,7 +48,6 @@ const statusLabels: Record<string, string> = {
 const statusFilterOptions = [
   { value: "ALL", label: "Semua Status" },
   { value: "AVAILABLE", label: "Tersedia" },
-  { value: "RESERVED", label: "Dipesan" },
   { value: "IN_USE", label: "Digunakan" },
   { value: "MAINTENANCE", label: "Maintenance" },
   { value: "OUT_OF_SERVICE", label: "Tidak Aktif" },
@@ -95,7 +93,6 @@ export default function JetskiPage() {
   const counts = useMemo(() => {
     const map: Record<string, number> = {
       AVAILABLE: 0,
-      RESERVED: 0,
       IN_USE: 0,
       MAINTENANCE: 0,
       OUT_OF_SERVICE: 0,
@@ -113,18 +110,11 @@ export default function JetskiPage() {
 
   const columns: ColumnDef<Jetski>[] = [
     {
-      key: "jetski_code",
-      header: "Kode Unit",
-      accessorKey: "jetski_code",
-      sortable: true,
-      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
-    },
-    {
       key: "jetski_name",
       header: "Nama Unit / Model",
       accessorKey: "jetski_name",
       sortable: true,
-      className: "font-medium text-foreground",
+      className: "font-semibold text-foreground",
     },
     {
       key: "registration_number",
@@ -210,22 +200,14 @@ export default function JetskiPage() {
         </Alert>
       ) : null}
 
-      {/* 5 Status Metric Summary Cards */}
-      <MetricCardGrid cols={5}>
+      {/* 4 Status Metric Summary Cards */}
+      <MetricCardGrid cols={4}>
         <MetricCard
           title="Tersedia"
           value={counts.AVAILABLE}
           description="Siap disewakan"
           tone="emerald"
           icon={<CheckCircle className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Dipesan"
-          value={counts.RESERVED}
-          description="Ada jadwal booking"
-          tone="amber"
-          icon={<Clock className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
@@ -260,7 +242,7 @@ export default function JetskiPage() {
         columns={columns}
         data={filteredUnits}
         isLoading={isLoading}
-        searchPlaceholder="Cari kode, nama model, atau no. lambung..."
+        searchPlaceholder="Cari nama model atau no. lambung..."
         filterSlot={
           <Select
             value={statusFilter}

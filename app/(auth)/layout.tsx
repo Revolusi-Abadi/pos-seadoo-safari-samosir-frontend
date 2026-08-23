@@ -5,5 +5,6 @@ export default function AuthLayout({
 }: {
   children: ReactNode
 }) {
-  return <div className="min-h-svh bg-background">{children}</div>
+  return <div className="min-h-svh">{children}</div>
 }
+

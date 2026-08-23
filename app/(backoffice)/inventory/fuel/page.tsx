@@ -279,6 +279,8 @@ export default function FuelInventoryPage() {
         columns={columns}
         data={transactions}
         isLoading={isLoading}
+        showDateFilter
+        dateKey="transaction_date"
         searchPlaceholder="Cari kode transaksi atau armada jetski..."
         actionSlot={
           <Button

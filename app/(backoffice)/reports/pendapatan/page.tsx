@@ -1,0 +1,229 @@
+"use client"
+
+import {
+  ArrowClockwise,
+  CurrencyCircleDollar,
+  Printer,
+  WarningCircle,
+} from "@phosphor-icons/react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ApiError, getRevenueReport, type RevenueReportResponse } from "@/lib/api-client"
+import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { cn, formatRupiah } from "@/lib/utils"
+
+export default function LaporanPendapatanPage() {
+  const [startDate, setStartDate] = useState<string>(() => {
+    const d = new Date()
+    d.setDate(1)
+    return d.toISOString().split("T")[0]
+  })
+  const [endDate, setEndDate] = useState<string>(() => {
+    return new Date().toISOString().split("T")[0]
+  })
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [report, setReport] = useState<RevenueReportResponse | null>(null)
+
+  function loadData(sDate: string, eDate: string, silent = false) {
+    if (!silent) setIsLoading(true)
+    setError(null)
+
+    getRevenueReport(sDate, eDate)
+      .then((res) => {
+        setReport(res)
+        if (silent) {
+          toast.success("Laporan pendapatan berhasil diperbarui.")
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat laporan pendapatan."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    loadData(startDate, endDate)
+  }, [])
+
+  function handleDateRangeChange(start: string, end: string) {
+    setStartDate(start)
+    setEndDate(end)
+    loadData(start, end, false)
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Hero Header */}
+      <div className={sectionHeroClass}>
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">LAPORAN & AUDIT</p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Laporan Pendapatan & Kasir</h1>
+            <p className="text-muted-foreground">
+              Rekapitulasi penerimaan uang masuk, metode pembayaran kasir, dan transaksi yang dibatalkan (void).
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadData(startDate, endDate, true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan
+            </Button>
+            <Button
+              onClick={() => window.print()}
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+            >
+              <Printer className="size-4" /> Cetak Laporan
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Laporan</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {/* KPI Cards */}
+      <MetricCardGrid cols={3}>
+        <MetricCard
+          title="Pendapatan Terkumpul"
+          value={formatRupiah(report?.total_collected_revenue ?? 0)}
+          description="Total uang riil masuk ke kasir"
+          tone="emerald"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Total Pembatalan (Void)"
+          value={formatRupiah(report?.total_void_amount ?? 0)}
+          description="Akumulasi dana transaksi dibatalkan"
+          tone="rose"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Jumlah Transaksi Selesai"
+          value={report?.payments?.length ?? 0}
+          description="Total struk pembayaran berhasil"
+          tone="orange"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
+
+      {/* Breakdown Per Metode Pembayaran & Rincian dengan Date Filter */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className={sectionCardClass}>
+          <CardHeader className="border-b border-border/80 pb-4">
+            <CardTitle className="text-base font-semibold text-foreground">Metode Pembayaran</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <div className="space-y-4">
+              {(report?.method_breakdowns ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">Tidak ada data pembayaran.</p>
+              ) : (
+                (report?.method_breakdowns ?? []).map((method) => (
+                  <div key={method.payment_method_name} className="flex items-center justify-between border-b border-border/50 pb-2">
+                    <div>
+                      <p className="font-medium text-sm text-foreground">{method.payment_method_name}</p>
+                      <p className="text-xs text-muted-foreground">{method.transaction_count} Transaksi</p>
+                    </div>
+                    <p className="font-mono font-semibold text-sm text-emerald-600 dark:text-emerald-400">
+                      {formatRupiah(method.total_amount)}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Tabel Rincian Pembayaran */}
+        <div className="lg:col-span-2">
+          <DataTable
+            title="Rincian Transaksi Pembayaran"
+            data={report?.payments ?? []}
+            showDateFilter
+            startDate={startDate}
+            endDate={endDate}
+            onDateRangeChange={handleDateRangeChange}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nomor kwitansi atau keterangan..."
+            searchableKey={(item) => `${item.payment_number} ${item.payment_method?.payment_method_name || ""}`}
+            columns={[
+              {
+                key: "payment_number",
+                header: "No. Kwitansi",
+                accessorKey: "payment_number",
+                sortable: true,
+                className: "font-mono font-semibold text-xs text-orange-600 dark:text-orange-400",
+              },
+              {
+                key: "method",
+                header: "Metode",
+                sortable: true,
+                cell: (item) => (
+                  <span className="font-medium text-xs text-foreground">
+                    {item.payment_method?.payment_method_name || "Kasir"}
+                  </span>
+                ),
+              },
+              {
+                key: "payment_date",
+                header: "Tanggal Bayar",
+                accessorKey: "payment_date",
+                sortable: true,
+                cell: (item) => (
+                  <span className="text-xs text-muted-foreground">
+                    {item.payment_date ? new Date(item.payment_date).toLocaleString("id-ID") : "-"}
+                  </span>
+                ),
+              },
+              {
+                key: "amount",
+                header: "Nominal",
+                align: "right",
+                sortable: true,
+                className: "text-right font-mono font-medium text-xs text-foreground",
+                cell: (item) => formatRupiah(item.amount),
+              },
+            ]}
+            emptyTitle="Tidak Ada Transaksi Pembayaran"
+            emptyDescription="Tidak ada data pembayaran yang tercatat pada rentang tanggal ini."
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

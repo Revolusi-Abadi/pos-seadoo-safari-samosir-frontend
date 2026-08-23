@@ -63,7 +63,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     statusText = "LUNAS"
     badgeTone = "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
   } else if (paid > 0 || b.status === "PAYMENT") {
-    statusText = `DP (${formatRupiah(paid)})`
+    statusText = `DP/SEBAGIAN (${formatRupiah(paid)})`
     badgeTone = "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30"
   }
 
@@ -77,7 +77,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     isFullyPaid: balance <= 0 && grandTotal > 0,
     isPartial: paid > 0 && balance > 0,
     isUnpaid: paid === 0,
-    canPayDp: paid < halfDp && balance > halfDp,
+    canPayDp: balance > 0,
   }
 }
 
@@ -87,7 +87,8 @@ export default function PembayaranPage() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
   const [selectedBookingId, setSelectedBookingId] = useState<string>("")
   const [selectedMethodId, setSelectedMethodId] = useState<string>("")
-  const [paymentType, setPaymentType] = useState<"FULL" | "DP">("FULL")
+  const [paymentType, setPaymentType] = useState<"FULL" | "DP" | "CUSTOM">("FULL")
+  const [customAmount, setCustomAmount] = useState<string>("")
   const [refNumber, setRefNumber] = useState<string>("")
   const [payNotes, setPayNotes] = useState<string>("")
 
@@ -192,23 +193,47 @@ export default function PembayaranPage() {
       return
     }
 
+    let explicitAmount: number | undefined = undefined
+
+    if (paymentType === "CUSTOM") {
+      const parsed = Number(customAmount)
+      if (isNaN(parsed) || parsed < 0) {
+        toast.error("Nominal DP tidak boleh negatif.")
+        return
+      }
+      if (parsed > (selectedBreakdown?.balanceAmount || 0)) {
+        toast.error(`Nominal pembayaran tidak boleh melebihi sisa tagihan (${formatRupiah(selectedBreakdown?.balanceAmount || 0)}).`)
+        return
+      }
+      if (parsed === 0) {
+        toast.info("DP bernilai Rp 0 dicatat (tanpa tagihan uang masuk saat ini).")
+        // Booking tetap bisa di-confirm/proses
+      }
+      explicitAmount = parsed
+    }
+
     setIsSubmitting(true)
     try {
       await createPayment({
         booking_id: Number(selectedBookingId),
         payment_method_id: Number(selectedMethodId),
         payment_type: paymentType,
+        amount: explicitAmount,
         reference_number: refNumber || undefined,
         notes: payNotes || undefined,
       })
 
-      toast.success(
-        paymentType === "DP"
-          ? "Pembayaran DP (50%) berhasil dicatat di sistem!"
-          : "Pembayaran Pelunasan (100%) berhasil dicatat!"
-      )
+      const successMsg =
+        paymentType === "FULL"
+          ? "Pembayaran Pelunasan (100%) berhasil dicatat!"
+          : paymentType === "DP"
+          ? "Pembayaran DP (50%) berhasil dicatat!"
+          : `Pembayaran DP (${formatRupiah(explicitAmount ?? 0)}) berhasil dicatat!`
+
+      toast.success(successMsg)
       setRefNumber("")
       setPayNotes("")
+      setCustomAmount("")
       loadData()
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Gagal memproses pembayaran."
@@ -474,34 +499,34 @@ export default function PembayaranPage() {
             ) : null}
 
             <form onSubmit={handleProcessPayment} className="space-y-4">
-              {/* Opsi Pembayaran: Hanya 2 Opsi (Bayar Full / DP 50%) */}
+              {/* Opsi Pembayaran: Lunas / DP 50% / DP Bebas */}
               <div>
                 <label className="text-xs font-semibold text-muted-foreground block mb-2">
-                  Tipe Pembayaran (Otomatis Dihitung Server) *
+                  Pilih Skema Pembayaran *
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   {/* Opsi FULL */}
                   <button
                     type="button"
                     onClick={() => setPaymentType("FULL")}
                     className={cn(
-                      "flex flex-col items-start p-3 rounded-xl border text-left transition-all",
+                      "flex flex-col items-start p-2.5 rounded-xl border text-left transition-all",
                       paymentType === "FULL"
                         ? "border-orange-500 bg-orange-500/10 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 ring-2 ring-orange-500/20"
                         : "border-border bg-card hover:bg-muted/50 text-foreground"
                     )}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className="text-xs font-bold uppercase">
-                        {selectedBreakdown?.isPartial ? "Pelunasan (100%)" : "Bayar Lunas (100%)"}
+                      <span className="text-[11px] font-bold uppercase">
+                        {selectedBreakdown?.isPartial ? "Pelunasan" : "Lunas 100%"}
                       </span>
-                      <CheckCircle className={cn("size-4", paymentType === "FULL" ? "text-orange-500" : "text-muted-foreground opacity-30")} weight="fill" />
+                      <CheckCircle className={cn("size-3.5", paymentType === "FULL" ? "text-orange-500" : "text-muted-foreground opacity-30")} weight="fill" />
                     </div>
-                    <span className="text-sm font-bold font-mono mt-1 text-foreground">
+                    <span className="text-xs font-bold font-mono mt-1 text-foreground">
                       {selectedBreakdown ? formatRupiah(selectedBreakdown.balanceAmount) : "Rp 0"}
                     </span>
                     <span className="text-[10px] text-muted-foreground mt-0.5">
-                      {selectedBreakdown?.isPartial ? "Sisa saldo lunas 100%" : "Seluruh tagihan booking"}
+                      {selectedBreakdown?.isPartial ? "Sisa s/d 100%" : "Seluruh tagihan"}
                     </span>
                   </button>
 
@@ -511,7 +536,7 @@ export default function PembayaranPage() {
                     disabled={!selectedBreakdown?.canPayDp}
                     onClick={() => setPaymentType("DP")}
                     className={cn(
-                      "flex flex-col items-start p-3 rounded-xl border text-left transition-all",
+                      "flex flex-col items-start p-2.5 rounded-xl border text-left transition-all",
                       paymentType === "DP"
                         ? "border-sky-500 bg-sky-500/10 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 ring-2 ring-sky-500/20"
                         : "border-border bg-card hover:bg-muted/50 text-foreground",
@@ -519,17 +544,70 @@ export default function PembayaranPage() {
                     )}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className="text-xs font-bold uppercase">Uang Muka (DP 50%)</span>
-                      <Percent className={cn("size-4", paymentType === "DP" ? "text-sky-500" : "text-muted-foreground opacity-30")} weight="bold" />
+                      <span className="text-[11px] font-bold uppercase">DP 50%</span>
+                      <Percent className={cn("size-3.5", paymentType === "DP" ? "text-sky-500" : "text-muted-foreground opacity-30")} weight="bold" />
                     </div>
-                    <span className="text-sm font-bold font-mono mt-1 text-foreground">
+                    <span className="text-xs font-bold font-mono mt-1 text-foreground">
                       {selectedBreakdown ? formatRupiah(selectedBreakdown.halfDpAmount) : "Rp 0"}
                     </span>
                     <span className="text-[10px] text-muted-foreground mt-0.5">
-                      {selectedBreakdown?.canPayDp ? "Setengah harga sewa" : "DP sudah terpenuhi"}
+                      Setengah tagihan
+                    </span>
+                  </button>
+
+                  {/* Opsi DP Custom (Nominal Bebas) */}
+                  <button
+                    type="button"
+                    disabled={!selectedBreakdown?.canPayDp}
+                    onClick={() => setPaymentType("CUSTOM")}
+                    className={cn(
+                      "flex flex-col items-start p-2.5 rounded-xl border text-left transition-all",
+                      paymentType === "CUSTOM"
+                        ? "border-purple-500 bg-purple-500/10 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 ring-2 ring-purple-500/20"
+                        : "border-border bg-card hover:bg-muted/50 text-foreground",
+                      !selectedBreakdown?.canPayDp && "opacity-40 cursor-not-allowed"
+                    )}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="text-[11px] font-bold uppercase">DP Bebas</span>
+                      <HandCoins className={cn("size-3.5", paymentType === "CUSTOM" ? "text-purple-500" : "text-muted-foreground opacity-30")} weight="bold" />
+                    </div>
+                    <span className="text-xs font-bold font-mono mt-1 text-foreground">
+                      {customAmount ? formatRupiah(Number(customAmount) || 0) : "Rp Kustom"}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground mt-0.5">
+                      Bebas (0 s/d &lt; Total)
                     </span>
                   </button>
                 </div>
+
+                {/* Input Khusus DP Bebas jika dipilih */}
+                {paymentType === "CUSTOM" ? (
+                  <div className="mt-3 p-3 rounded-xl border border-purple-500/30 bg-purple-500/5 space-y-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <label className="font-semibold text-purple-600 dark:text-purple-400 flex items-center gap-1">
+                        <HandCoins className="size-4" /> Masukkan Nominal DP Yang Dibayarkan (Rp)
+                      </label>
+                      <span className="text-muted-foreground text-[11px]">
+                        Maks: {formatRupiah(selectedBreakdown?.balanceAmount || 0)}
+                      </span>
+                    </div>
+                    <Input
+                      type="number"
+                      min="0"
+                      max={selectedBreakdown?.balanceAmount || 0}
+                      step="1000"
+                      placeholder="0 (misal: 200000 atau boleh 0)"
+                      value={customAmount}
+                      onChange={(e) => setCustomAmount(e.target.value)}
+                      className="font-mono text-sm font-bold bg-background"
+                      required={paymentType === "CUSTOM"}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      * Nominal DP boleh berapa saja yang disetujui bersama customer (boleh 0 jika belum ada titipan uang tunai/transfer).
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
               <div>
@@ -575,7 +653,11 @@ export default function PembayaranPage() {
                   className="w-full bg-orange-500 text-white hover:bg-orange-600 gap-2 mt-3 font-semibold"
                 >
                   {isSubmitting ? <Spinner className="size-4" /> : <CurrencyCircleDollar className="size-5" weight="bold" />}
-                  {paymentType === "DP" ? "Proses Pembayaran DP 50%" : "Proses Pembayaran Pelunasan"}
+                  {paymentType === "FULL"
+                    ? "Proses Pembayaran Pelunasan"
+                    : paymentType === "DP"
+                    ? "Proses Pembayaran DP 50%"
+                    : `Proses Pembayaran DP (${formatRupiah(Number(customAmount) || 0)})`}
                 </Button>
               </PermissionGate>
             </form>
@@ -589,6 +671,8 @@ export default function PembayaranPage() {
           columns={columns}
           data={payments}
           isLoading={isLoading}
+          showDateFilter
+          dateKey="payment_date"
           searchPlaceholder="Cari nomor payment, pelanggan, atau booking..."
           searchableKey={(p) =>
             `${p.payment_number} ${p.booking?.customer?.customer_name || ""} ${p.order?.customer?.customer_name || ""} ${p.booking?.booking_number || ""} ${p.order?.order_number || ""} ${p.payment_method?.payment_method_name || ""}`
