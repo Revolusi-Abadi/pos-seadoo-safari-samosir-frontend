@@ -40,6 +40,7 @@ import { Spinner } from "@/components/ui/spinner"
 import {
   ApiError,
   createBooking,
+  createCustomer,
   getBookings,
   getCustomers,
   getDroneRates,
@@ -74,7 +75,11 @@ export default function ReservasiPage() {
   const [error, setError] = useState<string | null>(null)
 
   // Form State
+  const [customerMode, setCustomerMode] = useState<"EXISTING" | "NEW">("EXISTING")
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("")
+  const [newCustomerName, setNewCustomerName] = useState<string>("")
+  const [newCustomerPhone, setNewCustomerPhone] = useState<string>("")
+
   const [selectedJetskiRateId, setSelectedJetskiRateId] = useState<string>("")
   const [jetskiQuantity, setJetskiQuantity] = useState<number>(1)
   const [selectedParasailingRateId, setSelectedParasailingRateId] = useState<string>("")
@@ -198,10 +203,25 @@ export default function ReservasiPage() {
   async function handleCreateBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!selectedCustomerId) {
-      toast.error("Pilih customer terlebih dahulu.")
-      return
+    let finalCustomerId: number | null = null
+
+    if (customerMode === "NEW") {
+      if (!newCustomerName.trim()) {
+        toast.error("Nama customer baru wajib diisi.")
+        return
+      }
+      if (!newCustomerPhone.trim()) {
+        toast.error("Nomor telepon customer baru wajib diisi.")
+        return
+      }
+    } else {
+      if (!selectedCustomerId) {
+        toast.error("Pilih customer terlebih dahulu.")
+        return
+      }
+      finalCustomerId = Number(selectedCustomerId)
     }
+
     if (!selectedJetskiRate) {
       toast.error("Pilih paket tarif jetski terlebih dahulu.")
       return
@@ -213,8 +233,26 @@ export default function ReservasiPage() {
 
     setIsSubmitting(true)
     try {
+      // Jika mode customer baru, buat data master customer terlebih dahulu
+      if (customerMode === "NEW") {
+        const createdCust = await createCustomer({
+          customer_name: newCustomerName.trim(),
+          phone_number: newCustomerPhone.trim(),
+        })
+        finalCustomerId = createdCust.customer_id
+
+        // Perbarui list customer lokal
+        setCustomers((prev) => [createdCust, ...prev])
+        setSelectedCustomerId(String(createdCust.customer_id))
+      }
+
+      if (!finalCustomerId) {
+        toast.error("Gagal mendapatkan ID customer.")
+        return
+      }
+
       await createBooking({
-        customer_id: Number(selectedCustomerId),
+        customer_id: finalCustomerId,
         booking_date: selectedDate,
         start_time: calculatedTimes.startIso,
         end_time: calculatedTimes.endIso,
@@ -236,10 +274,17 @@ export default function ReservasiPage() {
         ],
       })
 
-      toast.success(`Reservasi berhasil dibuat untuk ${jetskiQuantity} unit Jetski!`)
+      toast.success(
+        customerMode === "NEW"
+          ? `Customer baru (${newCustomerName}) & Reservasi (${jetskiQuantity} unit) berhasil dibuat!`
+          : `Reservasi berhasil dibuat untuk ${jetskiQuantity} unit Jetski!`
+      )
       setNotes("")
       setAdditionalFee("")
       setAdditionalFeeNote("")
+      setNewCustomerName("")
+      setNewCustomerPhone("")
+      setCustomerMode("EXISTING")
       setJetskiQuantity(1)
       loadData(true)
     } catch (err) {
@@ -321,21 +366,26 @@ export default function ReservasiPage() {
         }
 
         return (
-          <div className="space-y-1 text-[11px]">
+          <div className="flex flex-col gap-1 py-0.5 text-xs">
             {hasParasailing ? (
-              <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 font-medium">
-                <Parachute className="size-3" /> Parasailing ({item.parasailing_rate?.rate_name || "Aktif"})
-              </span>
+              <div className="flex items-center gap-1.5 text-sky-600 dark:text-sky-400 font-medium">
+                <Parachute className="size-3.5 shrink-0" />
+                <span>Parasailing ({item.parasailing_rate?.rate_name || "Aktif"})</span>
+              </div>
             ) : null}
             {hasDrone ? (
-              <span className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400 font-medium">
-                <AirplaneTilt className="size-3" /> Drone ({item.drone_rate?.rate_name || "Aktif"})
-              </span>
+              <div className="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-medium">
+                <AirplaneTilt className="size-3.5 shrink-0" />
+                <span>Drone ({item.drone_rate?.rate_name || "Aktif"})</span>
+              </div>
             ) : null}
             {hasExtraFee ? (
-              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
-                <Plus className="size-3" /> Extra: {formatRupiah(item.additional_fee ?? 0)} {item.additional_fee_note ? `(${item.additional_fee_note})` : ""}
-              </span>
+              <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium">
+                <Plus className="size-3.5 shrink-0" />
+                <span>
+                  Extra: {formatRupiah(item.additional_fee ?? 0)} {item.additional_fee_note ? `(${item.additional_fee_note})` : ""}
+                </span>
+              </div>
             ) : null}
           </div>
         )
@@ -484,20 +534,90 @@ export default function ReservasiPage() {
 
             <CardContent>
               <form onSubmit={handleCreateBooking} className="space-y-4">
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Pilih Customer *</label>
-                  <Select value={selectedCustomerId} onValueChange={(val) => setSelectedCustomerId(val ?? "")}>
-                    <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="Pilih Pelanggan" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((c) => (
-                        <SelectItem key={c.customer_id} value={String(c.customer_id)}>
-                          {c.customer_name} ({c.customer_code} - {c.phone_number ?? "No HP -"})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                {/* Dynamic Customer Selection / Input */}
+                <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <User className="size-4 text-orange-500" />
+                      <span>Data Pelanggan (Customer) *</span>
+                    </label>
+                    <div className="flex items-center gap-1 text-xs">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={customerMode === "EXISTING" ? "default" : "outline"}
+                        onClick={() => setCustomerMode("EXISTING")}
+                        className={cn(
+                          "h-7 px-2.5 text-xs font-semibold",
+                          customerMode === "EXISTING" && "bg-orange-500 text-white hover:bg-orange-600"
+                        )}
+                      >
+                        Pilih Terdaftar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={customerMode === "NEW" ? "default" : "outline"}
+                        onClick={() => setCustomerMode("NEW")}
+                        className={cn(
+                          "h-7 px-2.5 text-xs font-semibold gap-1",
+                          customerMode === "NEW" && "bg-orange-500 text-white hover:bg-orange-600"
+                        )}
+                      >
+                        <Plus className="size-3" /> Pelanggan Baru
+                      </Button>
+                    </div>
+                  </div>
+
+                  {customerMode === "EXISTING" ? (
+                    <div>
+                      <Select value={selectedCustomerId} onValueChange={(val) => setSelectedCustomerId(val ?? "")}>
+                        <SelectTrigger className="bg-background">
+                          <SelectValue placeholder="Pilih Pelanggan Terdaftar" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {customers.map((c) => (
+                            <SelectItem key={c.customer_id} value={String(c.customer_id)}>
+                              {c.customer_name} ({c.customer_code} - {c.phone_number ?? "No HP -"})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        Pilih dari {customers.length} data customer yang telah tersimpan di master.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid gap-2.5 sm:grid-cols-2 pt-0.5">
+                      <div>
+                        <label className="text-[11px] font-semibold text-muted-foreground">
+                          Nama Lengkap Customer *
+                        </label>
+                        <Input
+                          placeholder="Contoh: Budi Pratama"
+                          value={newCustomerName}
+                          onChange={(e) => setNewCustomerName(e.target.value)}
+                          className="mt-1 text-xs bg-background"
+                          required={customerMode === "NEW"}
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-muted-foreground">
+                          Nomor Telepon / WhatsApp *
+                        </label>
+                        <Input
+                          placeholder="Contoh: 081234567890"
+                          value={newCustomerPhone}
+                          onChange={(e) => setNewCustomerPhone(e.target.value)}
+                          className="mt-1 font-mono text-xs bg-background"
+                          required={customerMode === "NEW"}
+                        />
+                      </div>
+                      <p className="col-span-full text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                        * Data customer baru ini akan langsung otomatis disimpan ke master data customer & siap ditransaksikan.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
