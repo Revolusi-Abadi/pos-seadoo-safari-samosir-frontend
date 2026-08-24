@@ -8,6 +8,7 @@ import {
   CreditCard,
   Eye,
   Info,
+  NavigationArrow,
   NotePencil,
   Parachute,
   Percent,
@@ -146,6 +147,55 @@ export function BookingDetailModal({
             </div>
           </div>
 
+          {/* 1.5. Kru Pemandu & Operasional Trip (Komponen Terpisah) */}
+          {(() => {
+            const jetskiCrews = (booking.crews || [])
+              .filter((c) => c.crew_role === "PILOT_JETSKI" && c.pilot_jetski?.name)
+              .map((c) => c.pilot_jetski?.name)
+            const fallbackJetskiPilot = booking.pilot_jetski?.name || booking.captain_jetski?.name
+            const finalJetskiPilots = jetskiCrews.length > 0 ? jetskiCrews.join(", ") : fallbackJetskiPilot
+
+            const parasailingCrews = (booking.crews || [])
+              .filter((c) => c.crew_role === "PILOT_PARASAILING" && c.pilot_parasailing?.name)
+              .map((c) => c.pilot_parasailing?.name)
+            const fallbackParasailingPilot = booking.pilot_parasailing?.name || booking.captain_parasailing?.name
+            const finalParasailingPilots = parasailingCrews.length > 0 ? parasailingCrews.join(", ") : fallbackParasailingPilot
+
+            if (!finalJetskiPilots && !finalParasailingPilots) return null
+
+            return (
+              <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
+                <span className="font-bold text-foreground flex items-center gap-1.5 text-xs">
+                  <NavigationArrow className="size-4 text-orange-500" weight="fill" />
+                  <span>Kru Pemandu Trip (Tingkat Reservasi)</span>
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                  {finalJetskiPilots ? (
+                    <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-2.5 space-y-1">
+                      <span className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 block">
+                        Pilot Jetski (Pemandu Trip):
+                      </span>
+                      <p className="text-xs font-bold text-foreground">
+                        {finalJetskiPilots}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {finalParasailingPilots ? (
+                    <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5 space-y-1">
+                      <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 block">
+                        Pilot Speedboat (Parasailing):
+                      </span>
+                      <p className="text-xs font-bold text-foreground">
+                        {finalParasailingPilots}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            )
+          })()}
+
           {/* 2. Rincian Paket Wisata (Jetski, Parasailing, Drone) */}
           <div className="space-y-2.5">
             <span className="font-bold text-foreground flex items-center gap-1.5 px-0.5">
@@ -205,16 +255,11 @@ export function BookingDetailModal({
                                   {!hidePricing ? ` · ${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
                                 </p>
 
-                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || d.pilot_jetski?.name || d.captain_jetski?.name || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
+                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
                                     {d.jetski?.jetski_code || d.jetski_code_snapshot ? (
                                       <span className="font-mono text-orange-600 dark:text-orange-400 font-semibold bg-orange-500/10 px-1.5 py-0.5 rounded border border-orange-500/30">
                                         Armada: {d.jetski?.jetski_code || d.jetski_code_snapshot}
-                                      </span>
-                                    ) : null}
-                                    {d.pilot_jetski?.name || d.captain_jetski?.name ? (
-                                      <span className="text-foreground font-medium bg-muted/80 px-1.5 py-0.5 rounded border border-border">
-                                        Pilot: <strong className="text-foreground">{d.pilot_jetski?.name || d.captain_jetski?.name}</strong>
                                       </span>
                                     ) : null}
                                     {d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED") ? (
@@ -303,14 +348,6 @@ export function BookingDetailModal({
                                     {!hidePricing ? `${d.duration_minutes ? " · " : ""}${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
                                   </p>
 
-                                  {d.pilot_parasailing?.name || d.captain_parasailing?.name || booking.pilot_parasailing?.name || booking.captain_parasailing?.name ? (
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
-                                      <span className="text-foreground font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-500/30">
-                                        Pilot Speedboat: <strong className="text-foreground">{d.pilot_parasailing?.name || d.captain_parasailing?.name || booking.pilot_parasailing?.name || booking.captain_parasailing?.name}</strong>
-                                      </span>
-                                    </div>
-                                  ) : null}
-
                                   {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
                                     <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
                                       <Tag className="size-3" />
@@ -353,13 +390,6 @@ export function BookingDetailModal({
                                 {booking.parasailing_rate?.duration_minutes ? `${booking.parasailing_rate.duration_minutes} Mnt` : ""}
                                 {!hidePricing ? `${booking.parasailing_rate?.duration_minutes ? " · " : ""}${formatRupiah(booking.parasailing_rate?.price || 0)}/unit` : ""}
                               </p>
-                              {booking.pilot_parasailing?.name || booking.captain_parasailing?.name ? (
-                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
-                                  <span className="text-foreground font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-500/30">
-                                    Pilot Speedboat: <strong className="text-foreground">{booking.pilot_parasailing?.name || booking.captain_parasailing?.name}</strong>
-                                  </span>
-                                </div>
-                              ) : null}
                             </div>
                             {!hidePricing ? (
                               <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">

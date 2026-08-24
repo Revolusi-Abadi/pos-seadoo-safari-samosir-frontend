@@ -726,6 +726,18 @@ export type BookingDetail = {
   pilot?: Captain | null
 }
 
+export type BookingCrew = {
+  booking_crew_id?: number
+  booking_id?: number
+  crew_role: "PILOT_JETSKI" | "PILOT_PARASAILING" | "CAPTAIN"
+  pilot_jetski_id?: number | null
+  pilot_jetski?: PilotJetski | null
+  pilot_parasailing_id?: number | null
+  pilot_parasailing?: PilotParasailing | null
+  captain_id?: number | null
+  captain?: Captain | null
+}
+
 export type Booking = {
   booking_id: number
   booking_number: string
@@ -735,6 +747,10 @@ export type Booking = {
   start_time: string
   end_time: string
   duration_minutes: number
+  pilot_jetski_id?: number | null
+  pilot_jetski?: PilotJetski | null
+  captain_jetski_id?: number | null
+  captain_jetski?: PilotJetski | null
   parasailing_rate_id?: number | null
   parasailing_rate?: ParasailingRate | null
   parasailing_quantity?: number
@@ -761,6 +777,7 @@ export type Booking = {
   grand_total: number
   notes?: string | null
   details?: BookingDetail[]
+  crews?: BookingCrew[]
   order?: Order | null
   payments?: Payment[]
   rental_operations?: RentalOperation[]
@@ -898,6 +915,8 @@ export type StartRentalInput = {
   order_id?: number
   customer_id?: number
   jetski_id?: number
+  pilot_jetski_ids?: number[]
+  pilot_parasailing_ids?: number[]
   pilot_jetski_id?: number
   captain_jetski_id?: number
   pilot_parasailing_id?: number

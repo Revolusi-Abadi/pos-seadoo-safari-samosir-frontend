@@ -20,6 +20,7 @@ import {
   X,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -100,6 +101,7 @@ function getInitialRoundedTime(): string {
 }
 
 export default function ReservasiPage() {
+  const router = useRouter()
   const [customers, setCustomers] = useState<Customer[]>([])
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     const today = new Date()
@@ -731,30 +733,8 @@ export default function ReservasiPage() {
           : `Reservasi Berhasil Dibuat! (Belum Bayar)`
       )
 
-      // Reset Form
-      setNotes("")
-      setAdditionalFee("")
-      setAdditionalFeeNote("")
-      setJetskiRows([
-        {
-          id: "1",
-          jetski_rate_id: jetskiRates[0] ? String(jetskiRates[0].jetski_rate_id) : "",
-          quantity: 1,
-          discount_amount: "",
-          discount_percent: "",
-        },
-      ])
-      setParasailingRows([])
-      setEnableParasailing(false)
-      setDroneRows([])
-      setEnableDrone(false)
-      setDpAmount("")
-      setPaymentOption("NONE")
-      setPaymentRefNumber("")
-      setIsSplitPayment(false)
-      setNewCustomerName("")
-      setNewCustomerPhone("")
-      setCustomerMode("EXISTING")
+      // Arahkan langsung ke halaman Pembayaran
+      router.push("/pembayaran")
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Gagal menyimpan reservasi."
       toast.error(msg)
