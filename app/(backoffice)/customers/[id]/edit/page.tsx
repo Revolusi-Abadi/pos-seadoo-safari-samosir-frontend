@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import { ApiError, getCustomers, type Customer, updateCustomer } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
@@ -232,23 +233,22 @@ export default function EditCustomerPage({ params }: { params: Promise<{ id: str
                 />
               </Field>
 
-              <Field>
-                <FieldLabel htmlFor="is_active">
-                  Status Member <span className="text-rose-500">*</span>
-                </FieldLabel>
-                <Select
-                  name="is_active"
-                  value={isActive ? "ACTIVE" : "INACTIVE"}
-                  onValueChange={(val) => setIsActive(val === "ACTIVE")}
-                >
-                  <SelectTrigger id="is_active" className="w-full">
-                    <SelectValue placeholder="Pilih status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Aktif</SelectItem>
-                    <SelectItem value="INACTIVE">Nonaktif</SelectItem>
-                  </SelectContent>
-                </Select>
+              <Field className="md:col-span-2">
+                <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+                  <div className="space-y-0.5">
+                    <FieldLabel htmlFor="is_active" className="font-semibold text-foreground cursor-pointer">
+                      Status Keanggotaan Member
+                    </FieldLabel>
+                    <p className="text-xs text-muted-foreground">
+                      {isActive ? "Customer berstatus aktif dan dapat melakukan reservasi/transaksi." : "Customer dinonaktifkan."}
+                    </p>
+                  </div>
+                  <Switch
+                    id="is_active"
+                    checked={isActive}
+                    onCheckedChange={setIsActive}
+                  />
+                </div>
               </Field>
 
               <Field className="md:col-span-2">

@@ -52,6 +52,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import {
   ApiError,
@@ -1286,23 +1287,12 @@ export default function PembayaranPage() {
                       Pecah pelunasan ke 2 atau lebih metode (misal: Tunai + QRIS / Debit)
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isSplitPayment}
-                    onClick={() => setIsSplitPayment(!isSplitPayment)}
-                    className={cn(
-                      "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden",
-                      isSplitPayment ? "bg-orange-500" : "bg-muted-foreground/30"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-lg transform ring-0 transition duration-200 ease-in-out",
-                        isSplitPayment ? "translate-x-5" : "translate-x-0"
-                      )}
-                    />
-                  </button>
+                  <Switch
+                    id="split-payment"
+                    checked={isSplitPayment}
+                    onCheckedChange={setIsSplitPayment}
+                    aria-label="Split Metode Pembayaran"
+                  />
                 </div>
 
                 {isSplitPayment ? (

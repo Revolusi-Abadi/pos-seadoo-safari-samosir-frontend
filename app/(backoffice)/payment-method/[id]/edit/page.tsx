@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import {
   ApiError,
   getPaymentMethods,
@@ -182,22 +183,21 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
               </Field>
 
               <Field className="md:col-span-2">
-                <FieldLabel htmlFor="is_active">
-                  Status Penerimaan di Kasir <span className="text-rose-500">*</span>
-                </FieldLabel>
-                <Select
-                  name="is_active"
-                  value={isActive ? "ACTIVE" : "INACTIVE"}
-                  onValueChange={(val) => setIsActive(val === "ACTIVE")}
-                >
-                  <SelectTrigger id="is_active" className="w-full">
-                    <SelectValue placeholder="Pilih status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Aktif (Tersedia di Kasir)</SelectItem>
-                    <SelectItem value="INACTIVE">Nonaktif (Sembunyikan dari Kasir)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
+                  <div className="space-y-0.5">
+                    <FieldLabel htmlFor="is_active" className="font-semibold text-foreground cursor-pointer">
+                      Status Penerimaan di Kasir
+                    </FieldLabel>
+                    <p className="text-xs text-muted-foreground">
+                      {isActive ? "Metode pembayaran aktif dan dapat dipilih di kasir." : "Metode dinonaktifkan (disembunyikan dari kasir)."}
+                    </p>
+                  </div>
+                  <Switch
+                    id="is_active"
+                    checked={isActive}
+                    onCheckedChange={setIsActive}
+                  />
+                </div>
               </Field>
             </FieldGroup>
 
