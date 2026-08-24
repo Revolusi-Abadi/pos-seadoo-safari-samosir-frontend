@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
-import { ApiError, login, setSession } from "@/lib/api-client"
+import { ApiError, getSessionUser, getToken, login, setSession } from "@/lib/api-client"
+import { getDefaultRoute } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
 function ThemeToggleSkeleton() {
@@ -35,12 +36,25 @@ const ThemeToggle = dynamic(
 
 export default function LoginPage() {
   const router = useRouter()
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
     document.title = "Masuk / Login | Seadoo Safari Samosir"
-  }, [])
+
+    // Periksa apakah user sudah memiliki JWT token yang valid dan belum expired
+    const token = getToken()
+    const sessionUser = getSessionUser()
+
+    if (token && sessionUser) {
+      const targetRoute = getDefaultRoute(sessionUser) || "/dashboard"
+      router.replace(targetRoute)
+      return
+    }
+
+    setIsCheckingAuth(false)
+  }, [router])
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -60,11 +74,26 @@ export default function LoginPage() {
     try {
       const result = await login(username, password)
       setSession(result.token, result.outlet_id)
-      router.push("/dashboard")
+      const sessionUser = getSessionUser()
+      const targetRoute = getDefaultRoute(sessionUser) || "/dashboard"
+      router.push(targetRoute)
     } catch (error) {
       setFormError(error instanceof ApiError ? error.message : "Gagal terhubung ke server.")
       setIsSubmitting(false)
     }
+  }
+
+  if (isCheckingAuth) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-lg animate-pulse">
+            <Waves className="size-6" weight="fill" />
+          </div>
+          <p className="text-xs font-medium text-muted-foreground">Memeriksa status sesi login...</p>
+        </div>
+      </div>
+    )
   }
 
   return (
