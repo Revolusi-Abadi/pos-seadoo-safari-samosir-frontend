@@ -16,18 +16,13 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getUtilizationReport, type JetskiUtilizationDTO } from "@/lib/api-client"
+import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
-import { cn } from "@/lib/utils"
+import { cn, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
 
 export default function LaporanUtilisasiPage() {
-  const [startDate, setStartDate] = useState<string>(() => {
-    const d = new Date()
-    d.setDate(1)
-    return d.toISOString().split("T")[0]
-  })
-  const [endDate, setEndDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0]
-  })
+  const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
+  const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -141,6 +136,71 @@ export default function LaporanUtilisasiPage() {
     },
   ]
 
+  function handlePrintReport() {
+    if (data.length === 0) {
+      toast.error("Data laporan belum tersedia.")
+      return
+    }
+
+    const totalRentals = data.reduce((acc, curr) => acc + (curr.total_rentals || 0), 0)
+    const totalHours = data.reduce((acc, curr) => acc + (curr.total_engine_hours_used || 0), 0)
+    const totalFuel = data.reduce((acc, curr) => acc + (curr.total_fuel_consumed || 0), 0)
+
+    printReportDocument({
+      title: "Laporan Utilisasi Armada Jetski",
+      subtitle: "Evaluasi produktivitas unit armada, total sewa, durasi operasional, dan jam mesin",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        {
+          label: "Total Unit Armada",
+          value: `${data.length} Jetski`,
+          description: "Jumlah armada terdaftar",
+        },
+        {
+          label: "Total Sesi Rental",
+          value: `${totalRentals} Sesi`,
+          description: "Akumulasi trip penyewaan",
+        },
+        {
+          label: "Total Jam Mesin",
+          value: `${totalHours.toFixed(1)} Jam`,
+          description: "Total engine hour usage",
+        },
+        {
+          label: "Total Konsumsi BBM",
+          value: `${totalFuel.toFixed(1)} Liter`,
+          description: "BBM terpakai di danau",
+        },
+      ],
+      sections: [
+        {
+          title: "Rincian Utilisasi per Unit Jetski",
+          headers: [
+            "Kode Unit",
+            "Nama Armada",
+            "Status",
+            "Hour Meter Saat Ini",
+            "Total Rental",
+            "Jam Mesin (Pakai)",
+            "Jarak (KM)",
+            "Konsumsi BBM",
+          ],
+          rows: data.map((j) => [
+            j.jetski_code,
+            j.jetski_name,
+            j.current_status,
+            `${j.current_hour_meter || 0} Jam`,
+            `${j.total_rentals || 0} Sesi`,
+            `${(j.total_engine_hours_used || 0).toFixed(1)} Jam`,
+            `${(j.total_kilometer_used || 0).toFixed(1)} KM`,
+            `${(j.total_fuel_consumed || 0).toFixed(1)} L`,
+          ]),
+          alignments: ["left", "left", "center", "right", "center", "right", "right", "right"],
+        },
+      ],
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -165,9 +225,10 @@ export default function LaporanUtilisasiPage() {
               Segarkan
             </Button>
             <Button
-              onClick={() => window.print()}
+              onClick={handlePrintReport}
               variant="outline"
               size="sm"
+              disabled={isLoading || data.length === 0}
               className="gap-1.5"
             >
               <Printer className="size-4" /> Cetak Laporan

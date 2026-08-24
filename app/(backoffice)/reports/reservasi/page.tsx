@@ -17,18 +17,13 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getBookingReport, type Booking, type BookingReportResponse } from "@/lib/api-client"
+import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
 
 export default function LaporanReservasiPage() {
-  const [startDate, setStartDate] = useState<string>(() => {
-    const d = new Date()
-    d.setDate(1)
-    return d.toISOString().split("T")[0]
-  })
-  const [endDate, setEndDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0]
-  })
+  const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
+  const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -96,9 +91,12 @@ export default function LaporanReservasiPage() {
     {
       key: "booking_date",
       header: "Tanggal Sewa",
-      accessorKey: "booking_date",
       sortable: true,
-      cell: (item) => <span className="text-muted-foreground">{item.booking_date}</span>,
+      cell: (item) => (
+        <span className="text-foreground font-medium whitespace-nowrap">
+          {formatWibDate(item.start_time || item.booking_date)}
+        </span>
+      ),
     },
     {
       key: "duration_minutes",
@@ -146,6 +144,57 @@ export default function LaporanReservasiPage() {
     },
   ]
 
+  function handlePrintReport() {
+    if (!report) {
+      toast.error("Data laporan belum dimuat.")
+      return
+    }
+
+    printReportDocument({
+      title: "Laporan Reservasi & Booking",
+      subtitle: "Rekapitulasi seluruh pemesanan sewa jetski, parasailing, dan drone",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        {
+          label: "Total Reservasi",
+          value: `${report.total_bookings || 0} Booking`,
+          description: "Seluruh booking periode ini",
+        },
+        {
+          label: "Total Nilai Booking",
+          value: formatRupiah(report.total_revenue || 0),
+          description: "Akumulasi nilai transaksi",
+        },
+        {
+          label: "Selesai (Completed)",
+          value: `${report.completed_count || 0} Selesai`,
+          description: "Booking berlayar sukses",
+        },
+        {
+          label: "Dibatalkan (Cancelled)",
+          value: `${report.cancelled_count || 0} Batal`,
+          description: "Booking dibatalkan",
+        },
+      ],
+      sections: [
+        {
+          title: "Daftar Reservasi",
+          headers: ["No. Booking", "Nama Pelanggan", "Tanggal", "Jadwal", "Durasi", "Status", "Total Nilai"],
+          rows: (report.bookings || []).map((b) => [
+            b.booking_number || "-",
+            b.customer?.customer_name || "Tamu Walk-in",
+            formatWibDate(b.start_time || b.booking_date),
+            `${formatWibTime(b.start_time)} - ${formatWibTime(b.end_time)}`,
+            `${b.duration_minutes} Mnt`,
+            b.status,
+            formatRupiah(b.grand_total),
+          ]),
+          alignments: ["left", "left", "left", "left", "center", "center", "right"],
+        },
+      ],
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -170,9 +219,10 @@ export default function LaporanReservasiPage() {
               Segarkan
             </Button>
             <Button
-              onClick={() => window.print()}
+              onClick={handlePrintReport}
               variant="outline"
               size="sm"
+              disabled={isLoading || !report}
               className="gap-1.5"
             >
               <Printer className="size-4" /> Cetak Laporan

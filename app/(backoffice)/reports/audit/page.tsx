@@ -15,18 +15,13 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getAuditLogs, type SystemActivityLog } from "@/lib/api-client"
+import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
-import { cn } from "@/lib/utils"
+import { cn, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
 
 export default function LaporanAuditPage() {
-  const [startDate, setStartDate] = useState<string>(() => {
-    const d = new Date()
-    d.setDate(1)
-    return d.toISOString().split("T")[0]
-  })
-  const [endDate, setEndDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0]
-  })
+  const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
+  const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -129,6 +124,40 @@ export default function LaporanAuditPage() {
     },
   ]
 
+  function handlePrintReport() {
+    if (data.length === 0) {
+      toast.error("Data log audit belum tersedia.")
+      return
+    }
+
+    printReportDocument({
+      title: "Audit Activity Log",
+      subtitle: "Rekam jejak seluruh aktivitas sistem, perubahan data, dan aksi pengguna",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        {
+          label: "Total Aktivitas",
+          value: `${data.length} Aktivitas`,
+          description: "Log tercatat pada periode ini",
+        },
+      ],
+      sections: [
+        {
+          title: "Daftar Aktivitas Audit",
+          headers: ["Waktu", "Pengguna (User)", "Aktivitas", "Modul / Entitas", "Keterangan"],
+          rows: data.map((log) => [
+            formatWibDateTime(log.created_at),
+            log.user?.user_name || log.user?.username || `User #${log.user_id || "System"}`,
+            log.activity_code,
+            `${log.entity_type} #${log.entity_id}`,
+            log.details || "-",
+          ]),
+          alignments: ["left", "left", "left", "left", "left"],
+        },
+      ],
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -153,9 +182,10 @@ export default function LaporanAuditPage() {
               Segarkan
             </Button>
             <Button
-              onClick={() => window.print()}
+              onClick={handlePrintReport}
               variant="outline"
               size="sm"
+              disabled={isLoading || data.length === 0}
               className="gap-1.5"
             >
               <Printer className="size-4" /> Cetak Laporan

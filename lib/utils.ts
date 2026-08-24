@@ -84,3 +84,26 @@ export function formatWibDateTimeFull(dateStr?: string | Date | null): string {
   if (!dateStr) return "-"
   return `${formatWibDateFull(dateStr)}, ${formatWibTime(dateStr)} WIB`
 }
+
+/**
+ * Mengembalikan tanggal hari ini dalam format YYYY-MM-DD sesuai zona waktu Asia/Jakarta (WIB).
+ * Menghindari bug toISOString() yang berbasis UTC (bergeser ke kemarin pada jam dini hari).
+ */
+export function getTodayWibDateString(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date())
+  return parts // format en-CA menghasilkan YYYY-MM-DD
+}
+
+/**
+ * Mengembalikan tanggal 1 bulan berjalan dalam format YYYY-MM-DD sesuai zona waktu Asia/Jakarta (WIB).
+ */
+export function getFirstDayOfCurrentMonthWibDateString(): string {
+  const todayWib = getTodayWibDateString() // e.g. "2026-08-25"
+  const [year, month] = todayWib.split("-")
+  return `${year}-${month}-01`
+}

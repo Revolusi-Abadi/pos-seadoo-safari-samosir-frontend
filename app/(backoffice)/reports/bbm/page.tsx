@@ -15,18 +15,13 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getFuelReport, type FuelJetskiSummary } from "@/lib/api-client"
+import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
 
 export default function LaporanBBMPage() {
-  const [startDate, setStartDate] = useState<string>(() => {
-    const d = new Date()
-    d.setDate(1)
-    return d.toISOString().split("T")[0]
-  })
-  const [endDate, setEndDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0]
-  })
+  const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
+  const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -141,6 +136,69 @@ export default function LaporanBBMPage() {
     },
   ]
 
+  function handlePrintReport() {
+    if (data.length === 0) {
+      toast.error("Data laporan belum tersedia.")
+      return
+    }
+
+    const totalAdded = data.reduce((acc, curr) => acc + (curr.total_fuel_added || 0), 0)
+    const totalUsed = data.reduce((acc, curr) => acc + (curr.total_fuel_used || curr.operation_total_consumption || 0), 0)
+    const totalCost = data.reduce((acc, curr) => acc + (curr.total_fuel_cost || 0), 0)
+
+    printReportDocument({
+      title: "Laporan BBM & Bahan Bakar",
+      subtitle: "Pemantauan pengisian bensin, total liter yang terpakai, dan estimasi biaya bahan bakar",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        {
+          label: "Total Unit Terdata",
+          value: `${data.length} Jetski`,
+          description: "Armada yang beroperasi",
+        },
+        {
+          label: "Total BBM Diisi",
+          value: `${totalAdded.toFixed(1)} Liter`,
+          description: "Akumulasi pengisian bensin",
+        },
+        {
+          label: "Total BBM Terpakai",
+          value: `${totalUsed.toFixed(1)} Liter`,
+          description: "BBM terpakai saat sewa",
+        },
+        {
+          label: "Total Estimasi Biaya",
+          value: formatRupiah(totalCost),
+          description: "Biaya pembelian bahan bakar",
+        },
+      ],
+      sections: [
+        {
+          title: "Rincian Konsumsi BBM per Unit Jetski",
+          headers: [
+            "Kode Unit",
+            "Nama Armada",
+            "BBM Diisi (L)",
+            "BBM Terpakai (L)",
+            "Awal Operasi (L)",
+            "Akhir Operasi (L)",
+            "Estimasi Biaya",
+          ],
+          rows: data.map((j) => [
+            j.jetski_code,
+            j.jetski_name,
+            `${(j.total_fuel_added || 0).toFixed(1)} L`,
+            `${(j.total_fuel_used || j.operation_total_consumption || 0).toFixed(1)} L`,
+            `${(j.operation_fuel_start || 0).toFixed(1)} L`,
+            `${(j.operation_fuel_end || 0).toFixed(1)} L`,
+            formatRupiah(j.total_fuel_cost || 0),
+          ]),
+          alignments: ["left", "left", "right", "right", "right", "right", "right"],
+        },
+      ],
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -165,9 +223,10 @@ export default function LaporanBBMPage() {
               Segarkan
             </Button>
             <Button
-              onClick={() => window.print()}
+              onClick={handlePrintReport}
               variant="outline"
               size="sm"
+              disabled={isLoading || data.length === 0}
               className="gap-1.5"
             >
               <Printer className="size-4" /> Cetak Laporan

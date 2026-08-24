@@ -1071,6 +1071,26 @@ export default function PembayaranPage() {
       ),
     },
     {
+      key: "detail",
+      header: "Detail",
+      align: "center",
+      cell: (item) => (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setSelectedBookingForDetail(item.rawBooking)
+            setDetailModalOpen(true)
+          }}
+          className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
+          title="Lihat detail lengkap reservasi"
+        >
+          <Eye className="size-3.5 text-muted-foreground" />
+          <span>Detail</span>
+        </Button>
+      ),
+    },
+    {
       key: "action",
       header: "Aksi",
       align: "right",
@@ -1079,21 +1099,6 @@ export default function PembayaranPage() {
 
         return (
           <div className="flex items-center justify-end gap-1.5">
-            {/* 1.8.0 Tombol Detail */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setSelectedBookingForDetail(item.rawBooking)
-                setDetailModalOpen(true)
-              }}
-              className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
-              title="Lihat detail lengkap reservasi"
-            >
-              <Eye className="size-3.5 text-muted-foreground" />
-              <span>Detail</span>
-            </Button>
-
             {/* 1.8.1 Tombol Bayar (Jika belum lunas) */}
             {item.balance_amount > 0 ? (
               <PermissionGate permission="PAYMENT_MANAGE">
@@ -1128,7 +1133,7 @@ export default function PembayaranPage() {
                   className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold gap-1 text-xs h-8"
                 >
                   <NotePencil className="size-3.5" />
-                  <span>Ubah</span>
+                  <span>Request Edit</span>
                 </Button>
               ) : null
             ) : null}

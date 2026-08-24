@@ -23,18 +23,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ApiError, getRevenueReport, type RevenueReportResponse } from "@/lib/api-client"
+import { printReportDocument } from "@/lib/report-printer"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
 
 export default function LaporanPendapatanPage() {
-  const [startDate, setStartDate] = useState<string>(() => {
-    const d = new Date()
-    d.setDate(1)
-    return d.toISOString().split("T")[0]
-  })
-  const [endDate, setEndDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0]
-  })
+  const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
+  const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -71,6 +66,61 @@ export default function LaporanPendapatanPage() {
     loadData(start, end, false)
   }
 
+  function handlePrintReport() {
+    if (!report) {
+      toast.error("Data laporan belum dimuat.")
+      return
+    }
+
+    printReportDocument({
+      title: "Laporan Pendapatan & Kasir",
+      subtitle: "Rekapitulasi penerimaan uang kasir dan breakdown metode pembayaran",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        {
+          label: "Pendapatan Terkumpul",
+          value: formatRupiah(report.total_collected_revenue || 0),
+          description: "Total uang riil masuk",
+        },
+        {
+          label: "Total Void / Batal",
+          value: formatRupiah(report.total_void_amount || 0),
+          description: "Akumulasi pembatalan",
+        },
+        {
+          label: "Jumlah Transaksi",
+          value: `${report.payments?.length || 0} Transaksi`,
+          description: "Total transaksi pembayaran",
+        },
+      ],
+      sections: [
+        {
+          title: "Breakdown Metode Pembayaran",
+          headers: ["Metode Pembayaran", "Jumlah Transaksi", "Total Penerimaan"],
+          rows: (report.method_breakdowns || []).map((m) => [
+            m.payment_method_name,
+            `${m.transaction_count} Transaksi`,
+            formatRupiah(m.total_amount),
+          ]),
+          alignments: ["left", "center", "right"],
+        },
+        {
+          title: "Rincian Transaksi Pembayaran",
+          headers: ["No. Transaksi", "No. Booking", "Tanggal & Waktu", "Metode", "Status", "Nominal"],
+          rows: (report.payments || []).map((p) => [
+            p.payment_number || "-",
+            p.booking?.booking_number || "-",
+            formatWibDateTime(p.payment_date),
+            p.payment_method?.payment_method_name || "-",
+            p.status,
+            formatRupiah(p.amount),
+          ]),
+          alignments: ["left", "left", "left", "left", "center", "right"],
+        },
+      ],
+    })
+  }
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -95,9 +145,10 @@ export default function LaporanPendapatanPage() {
               Segarkan
             </Button>
             <Button
-              onClick={() => window.print()}
+              onClick={handlePrintReport}
               variant="outline"
               size="sm"
+              disabled={isLoading || !report}
               className="gap-1.5"
             >
               <Printer className="size-4" /> Cetak Laporan
