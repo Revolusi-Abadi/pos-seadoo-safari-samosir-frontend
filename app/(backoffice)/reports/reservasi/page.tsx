@@ -2,6 +2,7 @@
 
 import {
   ArrowClockwise,
+  Eye,
   FileText,
   Printer,
   WarningCircle,
@@ -9,6 +10,7 @@ import {
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,9 +34,11 @@ export default function LaporanReservasiPage() {
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<BookingReportResponse | null>(null)
   const [lastUpdated, setLastUpdated] = useState<string>("")
+  const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
 
-  function loadData(sDate: string, eDate: string, silent = false) {
-    if (!silent) setIsLoading(true)
+  function loadData(sDate: string, eDate: string, isManual = false) {
+    setIsLoading(true)
     setError(null)
 
     getBookingReport(sDate, eDate)
@@ -47,7 +51,7 @@ export default function LaporanReservasiPage() {
             second: "2-digit",
           })
         )
-        if (silent) {
+        if (isManual) {
           toast.success("Laporan reservasi berhasil diperbarui.")
         }
       })
@@ -117,6 +121,28 @@ export default function LaporanReservasiPage() {
       align: "center",
       sortable: true,
       cell: (item) => <StatusBadge status={item.status} />,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "right",
+      cell: (item) => (
+        <div className="flex items-center justify-end">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setSelectedBookingForDetail(item)
+              setDetailModalOpen(true)
+            }}
+            className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
+            title="Lihat detail lengkap reservasi"
+          >
+            <Eye className="size-3.5 text-muted-foreground" />
+            <span>Detail</span>
+          </Button>
+        </div>
+      ),
     },
   ]
 
@@ -199,6 +225,16 @@ export default function LaporanReservasiPage() {
         searchableKey={(item) => `${item.booking_number} ${item.customer?.customer_name || ""}`}
         emptyTitle="Tidak Ada Transaksi Reservasi"
         emptyDescription="Tidak ada data reservasi tercatat pada rentang tanggal yang dipilih."
+      />
+
+      {/* MODAL POP-UP: DETAIL LENGKAP RESERVASI */}
+      <BookingDetailModal
+        booking={selectedBookingForDetail}
+        open={detailModalOpen}
+        onOpenChange={(open) => {
+          setDetailModalOpen(open)
+          if (!open) setSelectedBookingForDetail(null)
+        }}
       />
     </div>
   )

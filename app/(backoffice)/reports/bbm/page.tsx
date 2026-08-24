@@ -33,8 +33,8 @@ export default function LaporanBBMPage() {
   const [data, setData] = useState<FuelJetskiSummary[]>([])
   const [lastUpdated, setLastUpdated] = useState<string>("")
 
-  function loadData(sDate: string, eDate: string, silent = false) {
-    if (!silent) setIsLoading(true)
+  function loadData(sDate: string, eDate: string, isManual = false) {
+    setIsLoading(true)
     setError(null)
 
     getFuelReport(sDate, eDate)
@@ -47,7 +47,7 @@ export default function LaporanBBMPage() {
             second: "2-digit",
           })
         )
-        if (silent) {
+        if (isManual) {
           toast.success("Laporan BBM berhasil diperbarui.")
         }
       })

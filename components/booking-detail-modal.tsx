@@ -36,6 +36,7 @@ interface BookingDetailModalProps {
   onOpenChange: (open: boolean) => void
   booking: Booking | null
   onOpenEdit?: (booking: Booking) => void
+  hidePricing?: boolean
 }
 
 export function BookingDetailModal({
@@ -43,6 +44,7 @@ export function BookingDetailModal({
   onOpenChange,
   booking,
   onOpenEdit,
+  hidePricing = false,
 }: BookingDetailModalProps) {
   if (!booking) return null
 
@@ -86,18 +88,18 @@ export function BookingDetailModal({
         <div className="space-y-4 my-2 text-xs">
           {/* Header Ringkasan Booking */}
           <div className="rounded-xl border border-orange-500/30 bg-orange-50/60 dark:bg-orange-950/30 p-3.5 space-y-2">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
                     {booking.booking_number.slice(-7)}
                   </span>
-                  <span className="text-[11px] text-muted-foreground font-mono">
+                  <span className="text-[11px] text-muted-foreground font-mono truncate">
                     ({booking.booking_number})
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 mt-1 font-semibold text-foreground text-sm">
-                  <User className="size-4 text-muted-foreground" />
+                <div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground text-sm pt-0.5">
+                  <User className="size-4 text-muted-foreground shrink-0" />
                   <span>{booking.customer?.customer_name || "Tamu Walk-in"}</span>
                   {booking.customer?.phone_number ? (
                     <span className="text-xs text-muted-foreground font-normal">
@@ -107,7 +109,7 @@ export function BookingDetailModal({
                 </div>
               </div>
 
-              <div className="flex flex-col items-end gap-1">
+              <div className="flex items-center sm:flex-col sm:items-end gap-1 shrink-0 pt-1 sm:pt-0">
                 <Badge className={cn("border font-bold text-[10px]", breakdown.badgeTone)}>
                   {breakdown.statusText}
                 </Badge>
@@ -151,116 +153,352 @@ export function BookingDetailModal({
               <span>Rincian Paket & Layanan Wisata</span>
             </span>
 
-            {/* 2.1 Paket Safari Jetski */}
-            {booking.details && booking.details.length > 0 ? (
-              <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
-                <div className="flex items-center justify-between border-b border-orange-500/20 pb-1.5">
-                  <span className="font-bold text-foreground flex items-center gap-1.5">
-                    <Waves className="size-3.5 text-orange-500" />
-                    <span>Paket Safari Jetski ({booking.details.length} Jenis Paket)</span>
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Total Unit: {booking.details.reduce((s, d) => s + (d.quantity || 1), 0)} Unit
-                  </span>
-                </div>
+            {/* Filter details berdasarkan ItemType */}
+            {(() => {
+              const allDetails = booking.details || []
+              const jetskiDetails = allDetails.filter((d) => !d.item_type || d.item_type === "JETSKI")
+              const parasailingDetails = allDetails.filter((d) => d.item_type === "PARASAILING")
+              const droneDetails = allDetails.filter((d) => d.item_type === "DRONE")
 
-                <div className="space-y-1.5">
-                  {booking.details.map((d, idx) => {
-                    const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
-                    const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
-                    const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
-                    const lineNet = Math.max(0, linePrice - disc)
+              // Fallback legacy jika parasailing/drone belum masuk ke details
+              const hasParasailing = parasailingDetails.length > 0 || !!booking.parasailing_rate_id
+              const hasDrone = droneDetails.length > 0 || !!booking.drone_rate_id
 
-                    return (
-                      <div
-                        key={d.booking_detail_id || idx}
-                        className="rounded-lg border border-border/80 bg-background p-2.5 flex items-center justify-between"
-                      >
-                        <div className="space-y-0.5">
-                          <div className="font-semibold text-foreground flex items-center gap-1.5">
-                            <span className="text-orange-600 dark:text-orange-400 font-bold">#{idx + 1}</span>
-                            <span>{d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Jetski"}</span>
-                            <Badge variant="outline" className="text-[10px] font-mono">
-                              {d.quantity} Unit
-                            </Badge>
-                          </div>
-                          <p className="text-[11px] text-muted-foreground">
-                            {d.duration_minutes} Mnt · {formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit
-                            {d.jetski?.jetski_code ? (
-                              <span className="font-mono text-orange-600 font-semibold ml-1.5">
-                                [Armada: {d.jetski.jetski_code}]
-                              </span>
-                            ) : null}
-                          </p>
-                          {(d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0) ? (
-                            <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                              <Tag className="size-3" />
-                              <span>
-                                Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
-                                {d.discount_percent && d.discount_amount ? " + " : ""}
-                                {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
-                              </span>
-                            </p>
-                          ) : null}
-                        </div>
-
-                        <div className="text-right">
-                          {disc > 0 ? (
-                            <p className="line-through text-muted-foreground text-[10px]">
-                              {formatRupiah(linePrice)}
-                            </p>
-                          ) : null}
-                          <span className="font-mono font-bold text-foreground text-sm">
-                            {formatRupiah(lineNet)}
-                          </span>
-                        </div>
+              return (
+                <>
+                  {/* 2.1 Paket Safari Jetski */}
+                  {jetskiDetails.length > 0 ? (
+                    <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-orange-500/20 pb-1.5">
+                        <span className="font-bold text-foreground flex items-center gap-1.5">
+                          <Waves className="size-3.5 text-orange-500" />
+                          <span>Paket Safari Jetski ({jetskiDetails.length} Jenis Paket)</span>
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Total Unit: {jetskiDetails.reduce((s, d) => s + (d.quantity || 1), 0)} Unit
+                        </span>
                       </div>
-                    )
-                  })}
-                </div>
-              </div>
-            ) : null}
 
-            {/* 2.2 Parasailing */}
-            {booking.parasailing_rate_id ? (
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Parachute className="size-4 text-sky-500" />
-                    <span>{booking.parasailing_rate?.rate_name || "Paket Parasailing"}</span>
-                    <Badge variant="outline" className="text-[10px] border-sky-500/40 text-sky-600 bg-sky-500/10">
-                      Parasailing
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">Layanan Parasailing Danau Toba</p>
-                </div>
-                <span className="font-mono font-bold text-foreground text-sm">
-                  {formatRupiah(booking.parasailing_price || booking.parasailing_rate?.price || 0)}
-                </span>
-              </div>
-            ) : null}
+                      <div className="space-y-1.5">
+                        {jetskiDetails.map((d, idx) => {
+                          const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
+                          const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
+                          const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
+                          const lineNet = Math.max(0, linePrice - disc)
 
-            {/* 2.3 Drone */}
-            {booking.drone_rate_id ? (
-              <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3 flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <div className="font-semibold text-foreground flex items-center gap-1.5">
-                    <AirplaneTilt className="size-4 text-purple-500" />
-                    <span>{booking.drone_rate?.rate_name || "Dokumentasi Drone"}</span>
-                    <Badge variant="outline" className="text-[10px] border-purple-500/40 text-purple-600 bg-purple-500/10">
-                      Drone
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">Dokumentasi Video & Foto Udara</p>
-                </div>
-                <span className="font-mono font-bold text-foreground text-sm">
-                  {formatRupiah(booking.drone_price || booking.drone_rate?.price || 0)}
-                </span>
-              </div>
-            ) : null}
+                          return (
+                            <div
+                              key={d.booking_detail_id || idx}
+                              className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            >
+                              <div className="space-y-1 flex-1 min-w-0">
+                                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                  <span className="text-orange-600 dark:text-orange-400 font-bold">#{idx + 1}</span>
+                                  <span>{d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Jetski"}</span>
+                                  <Badge variant="outline" className="text-[10px] font-mono">
+                                    {d.quantity} Unit
+                                  </Badge>
+                                </div>
+
+                                <p className="text-[11px] text-muted-foreground">
+                                  {d.duration_minutes} Mnt
+                                  {!hidePricing ? ` · ${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
+                                </p>
+
+                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || d.captain_jetski?.name || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                                    {d.jetski?.jetski_code || d.jetski_code_snapshot ? (
+                                      <span className="font-mono text-orange-600 dark:text-orange-400 font-semibold bg-orange-500/10 px-1.5 py-0.5 rounded border border-orange-500/30">
+                                        Armada: {d.jetski?.jetski_code || d.jetski_code_snapshot}
+                                      </span>
+                                    ) : null}
+                                    {d.captain_jetski?.name ? (
+                                      <span className="text-foreground font-medium bg-muted/80 px-1.5 py-0.5 rounded border border-border">
+                                        Captain: <strong className="text-foreground">{d.captain_jetski.name}</strong>
+                                      </span>
+                                    ) : null}
+                                    {d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED") ? (
+                                      <span className="text-muted-foreground font-mono bg-muted/50 px-1.5 py-0.5 rounded border border-border/60">
+                                        HM Awal: {d.jetski.hour_meter} Jam
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+
+                                {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
+                                  <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
+                                    <Tag className="size-3" />
+                                    <span>
+                                      Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
+                                      {d.discount_percent && d.discount_amount ? " + " : ""}
+                                      {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
+                                    </span>
+                                  </p>
+                                ) : null}
+                              </div>
+
+                              {!hidePricing ? (
+                                <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                  {disc > 0 ? (
+                                    <p className="line-through text-muted-foreground text-[10px]">
+                                      {formatRupiah(linePrice)}
+                                    </p>
+                                  ) : null}
+                                  <span className="font-mono font-bold text-foreground text-sm">
+                                    {formatRupiah(lineNet)}
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* 2.2 Paket Parasailing */}
+                  {hasParasailing ? (
+                    <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
+                        <span className="font-bold text-foreground flex items-center gap-1.5">
+                          <Parachute className="size-3.5 text-sky-500" />
+                          <span>
+                            Layanan Parasailing
+                            {parasailingDetails.length > 1 ? ` (${parasailingDetails.length} Jenis Paket)` : ""}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Total Unit:{" "}
+                          {parasailingDetails.length > 0
+                            ? parasailingDetails.reduce((s, d) => s + (d.quantity || 1), 0)
+                            : booking.parasailing_quantity || 1}{" "}
+                          Unit
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {parasailingDetails.length > 0 ? (
+                          parasailingDetails.map((d, idx) => {
+                            const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
+                            const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
+                            const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
+                            const lineNet = Math.max(0, linePrice - disc)
+
+                            return (
+                              <div
+                                key={d.booking_detail_id || idx}
+                                className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              >
+                                <div className="space-y-1 flex-1 min-w-0">
+                                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                    <span className="text-sky-600 dark:text-sky-400 font-bold">#{idx + 1}</span>
+                                    <span>{d.rate_name_snapshot || d.parasailing_rate?.rate_name || "Paket Parasailing"}</span>
+                                    <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                                      {d.quantity} Unit
+                                    </Badge>
+                                  </div>
+
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {d.duration_minutes ? `${d.duration_minutes} Mnt` : ""}
+                                    {!hidePricing ? `${d.duration_minutes ? " · " : ""}${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
+                                  </p>
+
+                                  {d.captain_parasailing?.name || booking.captain_parasailing?.name ? (
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                                      <span className="text-foreground font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-500/30">
+                                        Captain Speedboat: <strong className="text-foreground">{d.captain_parasailing?.name || booking.captain_parasailing?.name}</strong>
+                                      </span>
+                                    </div>
+                                  ) : null}
+
+                                  {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
+                                    <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
+                                      <Tag className="size-3" />
+                                      <span>
+                                        Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
+                                        {d.discount_percent && d.discount_amount ? " + " : ""}
+                                        {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
+                                      </span>
+                                    </p>
+                                  ) : null}
+                                </div>
+
+                                {!hidePricing ? (
+                                  <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                    {disc > 0 ? (
+                                      <p className="line-through text-muted-foreground text-[10px]">
+                                        {formatRupiah(linePrice)}
+                                      </p>
+                                    ) : null}
+                                    <span className="font-mono font-bold text-foreground text-sm">
+                                      {formatRupiah(lineNet)}
+                                    </span>
+                                  </div>
+                                ) : null}
+                              </div>
+                            )
+                          })
+                        ) : (
+                          // Fallback single legacy
+                          <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                <span className="text-sky-600 dark:text-sky-400 font-bold">#1</span>
+                                <span>{booking.parasailing_rate?.rate_name || "Paket Parasailing"}</span>
+                                <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                                  {booking.parasailing_quantity || 1} Unit
+                                </Badge>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground">
+                                {booking.parasailing_rate?.duration_minutes ? `${booking.parasailing_rate.duration_minutes} Mnt` : ""}
+                                {!hidePricing ? `${booking.parasailing_rate?.duration_minutes ? " · " : ""}${formatRupiah(booking.parasailing_rate?.price || 0)}/unit` : ""}
+                              </p>
+                              {booking.captain_parasailing?.name ? (
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                                  <span className="text-foreground font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-500/30">
+                                    Captain Speedboat: <strong className="text-foreground">{booking.captain_parasailing.name}</strong>
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
+                            {!hidePricing ? (
+                              <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                <span className="font-mono font-bold text-foreground text-sm">
+                                  {formatRupiah(booking.parasailing_price || booking.parasailing_rate?.price || 0)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* 2.3 Paket Drone */}
+                  {hasDrone ? (
+                    <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-purple-500/20 pb-1.5">
+                        <span className="font-bold text-foreground flex items-center gap-1.5">
+                          <AirplaneTilt className="size-3.5 text-purple-500" />
+                          <span>
+                            Dokumentasi Drone
+                            {droneDetails.length > 1 ? ` (${droneDetails.length} Jenis Paket)` : ""}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Total Unit:{" "}
+                          {droneDetails.length > 0
+                            ? droneDetails.reduce((s, d) => s + (d.quantity || 1), 0)
+                            : booking.drone_quantity || 1}{" "}
+                          Unit
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {droneDetails.length > 0 ? (
+                          droneDetails.map((d, idx) => {
+                            const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
+                            const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
+                            const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
+                            const lineNet = Math.max(0, linePrice - disc)
+
+                            return (
+                              <div
+                                key={d.booking_detail_id || idx}
+                                className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              >
+                                <div className="space-y-1 flex-1 min-w-0">
+                                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                    <span className="text-purple-600 dark:text-purple-400 font-bold">#{idx + 1}</span>
+                                    <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone"}</span>
+                                    <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
+                                      {d.quantity} Unit
+                                    </Badge>
+                                  </div>
+
+                                  {!hidePricing ? (
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit
+                                    </p>
+                                  ) : null}
+
+                                  {d.pilot?.name || booking.pilot?.name ? (
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                                      <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
+                                        Pilot Drone: <strong className="text-foreground">{d.pilot?.name || booking.pilot?.name}</strong>
+                                      </span>
+                                    </div>
+                                  ) : null}
+
+                                  {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
+                                    <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
+                                      <Tag className="size-3" />
+                                      <span>
+                                        Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
+                                        {d.discount_percent && d.discount_amount ? " + " : ""}
+                                        {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
+                                      </span>
+                                    </p>
+                                  ) : null}
+                                </div>
+
+                                {!hidePricing ? (
+                                  <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                    {disc > 0 ? (
+                                      <p className="line-through text-muted-foreground text-[10px]">
+                                        {formatRupiah(linePrice)}
+                                      </p>
+                                    ) : null}
+                                    <span className="font-mono font-bold text-foreground text-sm">
+                                      {formatRupiah(lineNet)}
+                                    </span>
+                                  </div>
+                                ) : null}
+                              </div>
+                            )
+                          })
+                        ) : (
+                          // Fallback single legacy
+                          <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                <span className="text-purple-600 dark:text-purple-400 font-bold">#1</span>
+                                <span>{booking.drone_rate?.rate_name || "Dokumentasi Drone"}</span>
+                                <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
+                                  {booking.drone_quantity || 1} Unit
+                                </Badge>
+                              </div>
+                              {!hidePricing ? (
+                                <p className="text-[11px] text-muted-foreground">
+                                  {formatRupiah(booking.drone_rate?.price || 0)}/unit
+                                </p>
+                              ) : null}
+                              {booking.pilot?.name ? (
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                                  <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
+                                    Pilot Drone: <strong className="text-foreground">{booking.pilot.name}</strong>
+                                  </span>
+                                </div>
+                              ) : null}
+                            </div>
+                            {!hidePricing ? (
+                              <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                <span className="font-mono font-bold text-foreground text-sm">
+                                  {formatRupiah(booking.drone_price || booking.drone_rate?.price || 0)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              )
+            })()}
 
             {/* 2.4 Biaya Tambahan Kustom */}
-            {booking.additional_fee && booking.additional_fee > 0 ? (
+            {!hidePricing && booking.additional_fee && booking.additional_fee > 0 ? (
               <div className="rounded-xl border border-border/80 bg-muted/20 p-2.5 flex items-center justify-between">
                 <div>
                   <span className="font-semibold text-foreground">Biaya Tambahan Lainnya</span>
@@ -276,40 +514,42 @@ export function BookingDetailModal({
           </div>
 
           {/* 3. Rekapitulasi Finansial & Pembayaran */}
-          <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
-            <span className="font-bold text-foreground flex items-center gap-1.5">
-              <Receipt className="size-4 text-orange-500" />
-              <span>Rekapitulasi Keuangan & Pembayaran</span>
-            </span>
+          {!hidePricing ? (
+            <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
+              <span className="font-bold text-foreground flex items-center gap-1.5">
+                <Receipt className="size-4 text-orange-500" />
+                <span>Rekapitulasi Keuangan & Pembayaran</span>
+              </span>
 
-            <div className="space-y-1.5 pt-1 text-muted-foreground">
-              <div className="flex justify-between">
-                <span>Total Nilai Tagihan:</span>
-                <span className="font-mono font-bold text-foreground text-sm">
-                  {formatRupiah(breakdown.grandTotal)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Dana Diterima (DP / Lunas):</span>
-                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  {formatRupiah(breakdown.paidAmount)}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-border pt-1.5 font-bold">
-                <span>Sisa Tagihan yang Harus Dibayar:</span>
-                {breakdown.balanceAmount > 0 ? (
-                  <span className="font-mono text-amber-600 dark:text-amber-400">
-                    {formatRupiah(breakdown.balanceAmount)}
+              <div className="space-y-1.5 pt-1 text-muted-foreground">
+                <div className="flex justify-between">
+                  <span>Total Nilai Tagihan:</span>
+                  <span className="font-mono font-bold text-foreground text-sm">
+                    {formatRupiah(breakdown.grandTotal)}
                   </span>
-                ) : (
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <CheckCircle className="size-3.5" weight="fill" />
-                    <span>LUNAS 100%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Dana Diterima (DP / Lunas):</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {formatRupiah(breakdown.paidAmount)}
                   </span>
-                )}
+                </div>
+                <div className="flex justify-between border-t border-border pt-1.5 font-bold">
+                  <span>Sisa Tagihan yang Harus Dibayar:</span>
+                  {breakdown.balanceAmount > 0 ? (
+                    <span className="font-mono text-amber-600 dark:text-amber-400">
+                      {formatRupiah(breakdown.balanceAmount)}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <CheckCircle className="size-3.5" weight="fill" />
+                      <span>LUNAS 100%</span>
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Catatan Booking */}
           {booking.notes ? (

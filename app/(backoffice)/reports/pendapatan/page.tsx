@@ -40,14 +40,14 @@ export default function LaporanPendapatanPage() {
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<RevenueReportResponse | null>(null)
 
-  function loadData(sDate: string, eDate: string, silent = false) {
-    if (!silent) setIsLoading(true)
+  function loadData(sDate: string, eDate: string, isManual = false) {
+    setIsLoading(true)
     setError(null)
 
     getRevenueReport(sDate, eDate)
       .then((res) => {
         setReport(res)
-        if (silent) {
+        if (isManual) {
           toast.success("Laporan pendapatan berhasil diperbarui.")
         }
       })

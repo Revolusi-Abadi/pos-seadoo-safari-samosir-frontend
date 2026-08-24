@@ -66,8 +66,8 @@ export default function AntreanPage() {
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
 
-  function loadData(silent = false) {
-    if (!silent) setIsLoading(true)
+  function loadData(isManual = false) {
+    setIsLoading(true)
     setError(null)
 
     Promise.all([
@@ -84,7 +84,7 @@ export default function AntreanPage() {
             second: "2-digit",
           })
         )
-        if (silent) {
+        if (isManual) {
           toast.success("Data antrean booking berhasil diperbarui.")
         }
       })

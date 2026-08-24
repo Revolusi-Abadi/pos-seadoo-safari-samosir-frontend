@@ -1,14 +1,17 @@
 "use client"
 
 import {
+  AirplaneTilt,
   ArrowClockwise,
   CalendarCheck,
   CheckCircle,
   Clock,
   CreditCard,
+  Eye,
   HandCoins,
   MagnifyingGlass,
   NavigationArrow,
+  Parachute,
   Plus,
   User,
   Waves,
@@ -19,6 +22,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
+import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -56,12 +60,18 @@ import {
   extendBooking,
   finishRental,
   getBookings,
+  getCaptainJetskis,
+  getCaptainParasailings,
+  getPilots,
   getJetskis,
   getOperations,
   startRental,
   swapJetski,
   type Booking,
+  type CaptainJetski,
+  type CaptainParasailing,
   type Jetski,
+  type Pilot,
   type RentalOperation,
 } from "@/lib/api-client"
 import {
@@ -117,6 +127,9 @@ export default function OperasionalPage() {
   const [jetskis, setJetskis] = useState<Jetski[]>([])
   const [operations, setOperations] = useState<RentalOperation[]>([])
   const [activeBookings, setActiveBookings] = useState<Booking[]>([])
+  const [captainJetskis, setCaptainJetskis] = useState<CaptainJetski[]>([])
+  const [captainParasailings, setCaptainParasailings] = useState<CaptainParasailing[]>([])
+  const [pilots, setPilots] = useState<Pilot[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<string>("")
@@ -126,21 +139,43 @@ export default function OperasionalPage() {
   const [checkInModalOpen, setCheckInModalOpen] = useState(false)
   const [checkOutModalOpen, setCheckOutModalOpen] = useState(false)
   const [extendModalOpen, setExtendModalOpen] = useState(false)
+  const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [activeJetski, setActiveJetski] = useState<Jetski | null>(null)
   const [activeOp, setActiveOp] = useState<RentalOperation | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Check-In Multi-Unit Form States
   type CheckInUnitState = {
+    bookingDetailId?: number
     jetskiId: string
+    captainJetskiId: string
     fuelStart: string
     hourStart: string
     kmStart: string
+    rateName?: string
   }
+
+  type CheckInParasailingUnitState = {
+    bookingDetailId?: number
+    captainParasailingId: string
+    rateName?: string
+  }
+
+  type CheckInDroneUnitState = {
+    bookingDetailId?: number
+    pilotId: string
+    rateName?: string
+  }
+
   const [checkInUnits, setCheckInUnits] = useState<CheckInUnitState[]>([
-    { jetskiId: "", fuelStart: "100", hourStart: "0", kmStart: "0" },
+    { jetskiId: "", captainJetskiId: "", fuelStart: "100", hourStart: "0", kmStart: "0" },
   ])
+  const [checkInParasailingUnits, setCheckInParasailingUnits] = useState<CheckInParasailingUnitState[]>([])
+  const [checkInDroneUnits, setCheckInDroneUnits] = useState<CheckInDroneUnitState[]>([])
   const [checkInBookingId, setCheckInBookingId] = useState<string>("")
+  const [checkInCaptainParasailingId, setCheckInCaptainParasailingId] = useState<string>("")
+  const [checkInPilotId, setCheckInPilotId] = useState<string>("")
 
   // Check-Out Booking Form States (Multi-Unit Check-Out per Booking)
   type CheckOutUnitState = {
@@ -186,11 +221,17 @@ export default function OperasionalPage() {
       getJetskis(),
       getOperations({ status: "IN_USE" }),
       getBookings(),
+      getCaptainJetskis(),
+      getCaptainParasailings(),
+      getPilots(),
     ])
-      .then(([jetskiList, opList, bookingList]) => {
+      .then(([jetskiList, opList, bookingList, cjList, cpList, pList]) => {
         setJetskis(jetskiList)
         setOperations(opList)
         setActiveBookings(bookingList)
+        setCaptainJetskis(cjList || [])
+        setCaptainParasailings(cpList || [])
+        setPilots(pList || [])
         setLastUpdated(
           new Date().toLocaleTimeString("id-ID", {
             hour: "2-digit",
@@ -323,25 +364,84 @@ export default function OperasionalPage() {
       return
     }
 
-    // Hitung total jetski yang dipesan pada booking ini
-    const requiredUnitsCount = booking.details?.reduce((sum, d) => sum + (d.quantity || 1), 0) || 1
+    const allDetails = booking.details || []
+    const jetskiDetails = allDetails.filter((d) => !d.item_type || d.item_type === "JETSKI")
+    const parasailingDetails = allDetails.filter((d) => d.item_type === "PARASAILING")
+    const droneDetails = allDetails.filter((d) => d.item_type === "DRONE")
 
-    // Cari unit jetski AVAILABLE untuk pre-fill
+    // 1. Alokasi Jetski
+    const requiredJetskiCount = jetskiDetails.length > 0
+      ? jetskiDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+      : (booking.details?.length || 1)
+
     const availableUnits = jetskis.filter((j) => j.status === "AVAILABLE")
-    const slots: CheckInUnitState[] = []
+    const jetskiSlots: CheckInUnitState[] = []
 
-    for (let i = 0; i < requiredUnitsCount; i++) {
+    for (let i = 0; i < requiredJetskiCount; i++) {
       const assignedJetski = availableUnits[i] || jetskis[i] || null
-      slots.push({
+      const defaultCaptain = captainJetskis[i % (captainJetskis.length || 1)]
+      const detailItem = jetskiDetails[i]
+      jetskiSlots.push({
+        bookingDetailId: detailItem?.booking_detail_id,
         jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
+        captainJetskiId: detailItem?.captain_jetski_id ? String(detailItem.captain_jetski_id) : (defaultCaptain ? String(defaultCaptain.captain_jetski_id) : ""),
         fuelStart: "100",
         hourStart: String(assignedJetski?.hour_meter || 0),
         kmStart: "0",
+        rateName: detailItem?.rate_name_snapshot || detailItem?.jetski_rate?.rate_name,
       })
     }
 
-    setCheckInUnits(slots)
+    // 2. Alokasi Parasailing
+    const parasailingSlots: CheckInParasailingUnitState[] = []
+    if (parasailingDetails.length > 0) {
+      parasailingDetails.forEach((d, i) => {
+        const defaultCap = captainParasailings[i % (captainParasailings.length || 1)]
+        parasailingSlots.push({
+          bookingDetailId: d.booking_detail_id,
+          captainParasailingId: d.captain_parasailing_id ? String(d.captain_parasailing_id) : (defaultCap ? String(defaultCap.captain_parasailing_id) : ""),
+          rateName: d.rate_name_snapshot || d.parasailing_rate?.rate_name,
+        })
+      })
+    } else if (booking.parasailing_rate_id) {
+      const defaultCap = captainParasailings[0]
+      const count = booking.parasailing_quantity || 1
+      for (let i = 0; i < count; i++) {
+        parasailingSlots.push({
+          captainParasailingId: booking.captain_parasailing_id ? String(booking.captain_parasailing_id) : (defaultCap ? String(defaultCap.captain_parasailing_id) : ""),
+          rateName: booking.parasailing_rate?.rate_name,
+        })
+      }
+    }
+
+    // 3. Alokasi Drone
+    const droneSlots: CheckInDroneUnitState[] = []
+    if (droneDetails.length > 0) {
+      droneDetails.forEach((d, i) => {
+        const defaultP = pilots[i % (pilots.length || 1)]
+        droneSlots.push({
+          bookingDetailId: d.booking_detail_id,
+          pilotId: d.pilot_id ? String(d.pilot_id) : (defaultP ? String(defaultP.pilot_id) : ""),
+          rateName: d.rate_name_snapshot || d.drone_rate?.rate_name,
+        })
+      })
+    } else if (booking.drone_rate_id) {
+      const defaultP = pilots[0]
+      const count = booking.drone_quantity || 1
+      for (let i = 0; i < count; i++) {
+        droneSlots.push({
+          pilotId: booking.pilot_id ? String(booking.pilot_id) : (defaultP ? String(defaultP.pilot_id) : ""),
+          rateName: booking.drone_rate?.rate_name,
+        })
+      }
+    }
+
+    setCheckInUnits(jetskiSlots)
+    setCheckInParasailingUnits(parasailingSlots)
+    setCheckInDroneUnits(droneSlots)
     setCheckInBookingId(String(booking.booking_id))
+    setCheckInCaptainParasailingId(parasailingSlots[0]?.captainParasailingId || "")
+    setCheckInPilotId(droneSlots[0]?.pilotId || "")
     setActiveJetski(availableUnits[0] || jetskis[0] || null)
     setCheckInModalOpen(true)
   }
@@ -352,12 +452,15 @@ export default function OperasionalPage() {
     setCheckInUnits([
       {
         jetskiId: String(jetski.jetski_id),
+        captainJetskiId: captainJetskis[0] ? String(captainJetskis[0].captain_jetski_id) : "",
         fuelStart: "100",
         hourStart: String(jetski.hour_meter || 0),
         kmStart: "0",
       },
     ])
     setCheckInBookingId("WALK_IN")
+    setCheckInCaptainParasailingId("")
+    setCheckInPilotId("")
     setCheckInModalOpen(true)
   }
 
@@ -368,12 +471,15 @@ export default function OperasionalPage() {
     setCheckInUnits([
       {
         jetskiId: readyJetski ? String(readyJetski.jetski_id) : "",
+        captainJetskiId: captainJetskis[0] ? String(captainJetskis[0].captain_jetski_id) : "",
         fuelStart: "100",
         hourStart: String(readyJetski?.hour_meter || 0),
         kmStart: "0",
       },
     ])
     setCheckInBookingId("WALK_IN")
+    setCheckInCaptainParasailingId("")
+    setCheckInPilotId("")
     setCheckInModalOpen(true)
   }
 
@@ -386,6 +492,17 @@ export default function OperasionalPage() {
         ...next[index],
         jetskiId: newJetskiId,
         hourStart: String(found?.hour_meter || next[index].hourStart || 0),
+      }
+      return next
+    })
+  }
+
+  function handleUnitCaptainChange(index: number, newCaptainId: string) {
+    setCheckInUnits((prev) => {
+      const next = [...prev]
+      next[index] = {
+        ...next[index],
+        captainJetskiId: newCaptainId,
       }
       return next
     })
@@ -516,15 +633,35 @@ export default function OperasionalPage() {
   async function handleSubmitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    // Validasi pemilihan unit jetski
+    // Validasi pemilihan unit jetski dan captain jetski
     for (let i = 0; i < checkInUnits.length; i++) {
       if (!checkInUnits[i].jetskiId) {
         toast.error(`Pilih armada jetski untuk Unit #${i + 1}.`)
         return
       }
+      if (!checkInUnits[i].captainJetskiId) {
+        toast.error(`Pilih Captain Jetski untuk Unit #${i + 1}.`)
+        return
+      }
     }
 
-    // Validasi duplikasi pemilihan unit
+    // Validasi Captain Parasailing jika booking memiliki paket parasailing
+    for (let i = 0; i < checkInParasailingUnits.length; i++) {
+      if (!checkInParasailingUnits[i].captainParasailingId) {
+        toast.error(`Wajib memilih Captain Speedboat untuk Parasailing #${i + 1}.`)
+        return
+      }
+    }
+
+    // Validasi Pilot Drone jika booking memiliki paket drone
+    for (let i = 0; i < checkInDroneUnits.length; i++) {
+      if (!checkInDroneUnits[i].pilotId) {
+        toast.error(`Wajib memilih Pilot untuk Dokumentasi Drone #${i + 1}.`)
+        return
+      }
+    }
+
+    // Validasi duplikasi pemilihan unit jetski
     const chosenIds = checkInUnits.map((u) => u.jetskiId)
     const uniqueIds = new Set(chosenIds)
     if (uniqueIds.size !== chosenIds.length) {
@@ -550,16 +687,32 @@ export default function OperasionalPage() {
     setIsSubmitting(true)
     try {
       const unitsPayload = checkInUnits.map((u) => ({
+        booking_detail_id: u.bookingDetailId,
         jetski_id: Number(u.jetskiId),
+        captain_jetski_id: Number(u.captainJetskiId),
         fuel_level_start: Number(u.fuelStart) || 100,
         kilometer_start: Number(u.kmStart) || 0,
         hour_meter_start: Number(u.hourStart) || 0,
       }))
 
+      const parasailingUnitsPayload = checkInParasailingUnits.map((p) => ({
+        booking_detail_id: p.bookingDetailId,
+        captain_parasailing_id: Number(p.captainParasailingId),
+      }))
+
+      const droneUnitsPayload = checkInDroneUnits.map((d) => ({
+        booking_detail_id: d.bookingDetailId,
+        pilot_id: Number(d.pilotId),
+      }))
+
       await startRental({
         booking_id: isBooking ? Number(checkInBookingId) : undefined,
+        captain_parasailing_id: parasailingUnitsPayload[0]?.captain_parasailing_id,
+        pilot_id: droneUnitsPayload[0]?.pilot_id,
         start_time: new Date().toISOString(),
         units: unitsPayload,
+        parasailing_units: parasailingUnitsPayload.length > 0 ? parasailingUnitsPayload : undefined,
+        drone_units: droneUnitsPayload.length > 0 ? droneUnitsPayload : undefined,
       })
 
       toast.success(`Check-In berhasil! Sebanyak ${checkInUnits.length} unit armada kini berstatus IN USE.`)
@@ -1011,15 +1164,30 @@ export default function OperasionalPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <PermissionGate permission="OPERATION_EXECUTE">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Button
                             size="sm"
-                            onClick={() => handleOpenCheckInBooking(b)}
-                            className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-sm text-xs"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedBookingForDetail(b)
+                              setDetailModalOpen(true)
+                            }}
+                            className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
+                            title="Lihat detail lengkap reservasi & operasional"
                           >
-                            <NavigationArrow className="size-3.5" /> Check-In Tamu
+                            <Eye className="size-3.5 text-muted-foreground" />
+                            <span>Detail</span>
                           </Button>
-                        </PermissionGate>
+                          <PermissionGate permission="OPERATION_EXECUTE">
+                            <Button
+                              size="sm"
+                              onClick={() => handleOpenCheckInBooking(b)}
+                              className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-xs text-xs h-8"
+                            >
+                              <NavigationArrow className="size-3.5" /> Check-In
+                            </Button>
+                          </PermissionGate>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -1106,28 +1274,46 @@ export default function OperasionalPage() {
                         ) : null}
                       </TableCell>
                       <TableCell>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {bOps.map((op) => (
                             <Badge
                               key={op.rental_operation_id}
                               variant="outline"
-                              className="font-mono text-xs border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-500/10"
+                              className="text-[11px] border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-500/10"
                             >
-                              {op.jetski?.jetski_code || `JSK-${op.jetski_id}`}
+                              <span className="font-mono font-bold mr-1">{op.jetski?.jetski_code || `JSK-${op.jetski_id}`}</span>
+                              {op.captain_jetski?.name ? (
+                                <span className="opacity-80">({op.captain_jetski.name})</span>
+                              ) : null}
                             </Badge>
                           ))}
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <PermissionGate permission="OPERATION_EXECUTE">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Button
                             size="sm"
-                            onClick={() => handleOpenCheckOutBooking(b)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs"
+                            variant="outline"
+                            onClick={() => {
+                              setSelectedBookingForDetail(b)
+                              setDetailModalOpen(true)
+                            }}
+                            className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
+                            title="Lihat detail lengkap reservasi & operasional"
                           >
-                            <CheckCircle className="size-3.5" /> Check-Out ({bOps.length} Unit)
+                            <Eye className="size-3.5 text-muted-foreground" />
+                            <span>Detail</span>
                           </Button>
-                        </PermissionGate>
+                          <PermissionGate permission="OPERATION_EXECUTE">
+                            <Button
+                              size="sm"
+                              onClick={() => handleOpenCheckOutBooking(b)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs h-8"
+                            >
+                              <CheckCircle className="size-3.5" /> Check-Out ({bOps.length} Unit)
+                            </Button>
+                          </PermissionGate>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -1323,10 +1509,10 @@ export default function OperasionalPage() {
               </div>
             ) : null}
 
-            {/* List Alokasi Unit Jetski */}
+            {/* List Alokasi Unit Jetski & Captain */}
             <div className="space-y-3">
               <p className="text-xs font-bold text-foreground uppercase tracking-wider">
-                Alokasi Armada Jetski Fisik ({checkInUnits.length} Unit)
+                Alokasi Armada Jetski & Captain Pemandu ({checkInUnits.length} Unit)
               </p>
 
               {checkInUnits.map((u, idx) => {
@@ -1344,36 +1530,57 @@ export default function OperasionalPage() {
                       ) : null}
                     </div>
 
-                    <Field>
-                      <FieldLabel htmlFor={`jetski_select_${idx}`}>Pilih Unit Jetski Fisik *</FieldLabel>
-                      <Select
-                        value={u.jetskiId}
-                        onValueChange={(val) => val && handleUnitJetskiChange(idx, val)}
-                      >
-                        <SelectTrigger id={`jetski_select_${idx}`} className="bg-card">
-                          <SelectValue placeholder="Pilih unit armada jetski" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sortedJetskis.map((j) => {
-                            const isChosenInOtherSlot = checkInUnits.some(
-                              (other, oIdx) => oIdx !== idx && other.jetskiId === String(j.jetski_id)
-                            )
-                            const isAvailable = j.status === "AVAILABLE"
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      <Field>
+                        <FieldLabel htmlFor={`jetski_select_${idx}`}>Unit Jetski Fisik *</FieldLabel>
+                        <Select
+                          value={u.jetskiId}
+                          onValueChange={(val) => val && handleUnitJetskiChange(idx, val)}
+                        >
+                          <SelectTrigger id={`jetski_select_${idx}`} className="bg-card text-xs">
+                            <SelectValue placeholder="Pilih armada jetski" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {sortedJetskis.map((j) => {
+                              const isChosenInOtherSlot = checkInUnits.some(
+                                (other, oIdx) => oIdx !== idx && other.jetskiId === String(j.jetski_id)
+                              )
+                              const isAvailable = j.status === "AVAILABLE"
 
-                            return (
-                              <SelectItem
-                                key={j.jetski_id}
-                                value={String(j.jetski_id)}
-                                disabled={isChosenInOtherSlot || (!isAvailable && u.jetskiId !== String(j.jetski_id))}
-                              >
-                                {j.jetski_name} ({j.jetski_code}) — [{j.status}]
-                                {isChosenInOtherSlot ? " [Dipilih slot lain]" : ""}
+                              return (
+                                <SelectItem
+                                  key={j.jetski_id}
+                                  value={String(j.jetski_id)}
+                                  disabled={isChosenInOtherSlot || (!isAvailable && u.jetskiId !== String(j.jetski_id))}
+                                >
+                                  {j.jetski_name} ({j.jetski_code}) — [{j.status}]
+                                  {isChosenInOtherSlot ? " [Dipilih slot lain]" : ""}
+                                </SelectItem>
+                              )
+                            })}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+
+                      <Field>
+                        <FieldLabel htmlFor={`captain_select_${idx}`}>Captain Jetski Pemandu *</FieldLabel>
+                        <Select
+                          value={u.captainJetskiId}
+                          onValueChange={(val) => val && handleUnitCaptainChange(idx, val)}
+                        >
+                          <SelectTrigger id={`captain_select_${idx}`} className="bg-card text-xs">
+                            <SelectValue placeholder="Pilih Captain Jetski" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {captainJetskis.map((c) => (
+                              <SelectItem key={c.captain_jetski_id} value={String(c.captain_jetski_id)}>
+                                {c.name}
                               </SelectItem>
-                            )
-                          })}
-                        </SelectContent>
-                      </Select>
-                    </Field>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    </div>
 
                     <div className="grid gap-2 text-xs">
                       <div>
@@ -1385,7 +1592,7 @@ export default function OperasionalPage() {
                           min="0"
                           value={u.hourStart}
                           onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
-                          className="mt-1 font-mono text-sm font-bold bg-background"
+                          className="mt-1 font-mono text-xs font-bold bg-background"
                           placeholder="Contoh: 124.0"
                           required
                         />
@@ -1398,6 +1605,116 @@ export default function OperasionalPage() {
                 )
               })}
             </div>
+
+            {/* Kru Parasailing per Unit */}
+            {checkInParasailingUnits.length > 0 ? (
+              <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Parachute className="size-4 text-sky-500" />
+                    <span>Penugasan Captain Speedboat (Parasailing)</span>
+                  </p>
+                  <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                    {checkInParasailingUnits.length} Unit
+                  </Badge>
+                </div>
+
+                <div className="space-y-2.5">
+                  {checkInParasailingUnits.map((pu, pIdx) => (
+                    <div key={pIdx} className="rounded-lg border border-border bg-card p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-bold text-sky-600 dark:text-sky-400">
+                          Parasailing #{pIdx + 1}
+                        </span>
+                        {pu.rateName ? (
+                          <p className="text-[11px] text-muted-foreground">{pu.rateName}</p>
+                        ) : null}
+                      </div>
+
+                      <div className="w-full sm:w-64">
+                        <Select
+                          value={pu.captainParasailingId}
+                          onValueChange={(val) => {
+                            if (!val) return
+                            setCheckInParasailingUnits((prev) => {
+                              const next = [...prev]
+                              next[pIdx] = { ...next[pIdx], captainParasailingId: val }
+                              return next
+                            })
+                          }}
+                        >
+                          <SelectTrigger id={`captain_parasailing_select_${pIdx}`} className="bg-background text-xs h-8">
+                            <SelectValue placeholder="Pilih Captain Speedboat" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {captainParasailings.map((c) => (
+                              <SelectItem key={c.captain_parasailing_id} value={String(c.captain_parasailing_id)}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Kru Drone per Unit */}
+            {checkInDroneUnits.length > 0 ? (
+              <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <AirplaneTilt className="size-4 text-purple-500" />
+                    <span>Penugasan Pilot Drone (Dokumentasi)</span>
+                  </p>
+                  <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
+                    {checkInDroneUnits.length} Unit
+                  </Badge>
+                </div>
+
+                <div className="space-y-2.5">
+                  {checkInDroneUnits.map((du, dIdx) => (
+                    <div key={dIdx} className="rounded-lg border border-border bg-card p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-bold text-purple-600 dark:text-purple-400">
+                          Drone #{dIdx + 1}
+                        </span>
+                        {du.rateName ? (
+                          <p className="text-[11px] text-muted-foreground">{du.rateName}</p>
+                        ) : null}
+                      </div>
+
+                      <div className="w-full sm:w-64">
+                        <Select
+                          value={du.pilotId}
+                          onValueChange={(val) => {
+                            if (!val) return
+                            setCheckInDroneUnits((prev) => {
+                              const next = [...prev]
+                              next[dIdx] = { ...next[dIdx], pilotId: val }
+                              return next
+                            })
+                          }}
+                        >
+                          <SelectTrigger id={`drone_pilot_select_${dIdx}`} className="bg-background text-xs h-8">
+                            <SelectValue placeholder="Pilih Pilot Drone" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {pilots.map((p) => (
+                              <SelectItem key={p.pilot_id} value={String(p.pilot_id)}>
+                                {p.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setCheckInModalOpen(false)}>
@@ -1663,14 +1980,25 @@ export default function OperasionalPage() {
               <Button type="button" variant="outline" onClick={() => setExtendModalOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white font-semibold">
                 {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <Clock className="size-4 mr-1.5" />}
-                Konfirmasi Perpanjangan
+                Konfirmasi Perpanjang
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* POP-UP MODAL: DETAIL OPERASIONAL & RESERVASI LENGKAP */}
+      <BookingDetailModal
+        booking={selectedBookingForDetail}
+        open={detailModalOpen}
+        hidePricing={true}
+        onOpenChange={(open) => {
+          setDetailModalOpen(open)
+          if (!open) setSelectedBookingForDetail(null)
+        }}
+      />
     </div>
   )
 }

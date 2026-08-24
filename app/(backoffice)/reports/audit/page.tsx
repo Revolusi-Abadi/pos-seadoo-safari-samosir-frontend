@@ -33,8 +33,8 @@ export default function LaporanAuditPage() {
   const [data, setData] = useState<SystemActivityLog[]>([])
   const [lastUpdated, setLastUpdated] = useState<string>("")
 
-  function loadData(sDate: string, eDate: string, silent = false) {
-    if (!silent) setIsLoading(true)
+  function loadData(sDate: string, eDate: string, isManual = false) {
+    setIsLoading(true)
     setError(null)
 
     getAuditLogs(sDate, eDate)
@@ -47,7 +47,7 @@ export default function LaporanAuditPage() {
             second: "2-digit",
           })
         )
-        if (silent) {
+        if (isManual) {
           toast.success("Audit activity log berhasil diperbarui.")
         }
       })

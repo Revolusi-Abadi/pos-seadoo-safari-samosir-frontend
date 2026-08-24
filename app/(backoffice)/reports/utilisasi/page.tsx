@@ -34,8 +34,8 @@ export default function LaporanUtilisasiPage() {
   const [data, setData] = useState<JetskiUtilizationDTO[]>([])
   const [lastUpdated, setLastUpdated] = useState<string>("")
 
-  function loadData(sDate: string, eDate: string, silent = false) {
-    if (!silent) setIsLoading(true)
+  function loadData(sDate: string, eDate: string, isManual = false) {
+    setIsLoading(true)
     setError(null)
 
     getUtilizationReport(sDate, eDate)
@@ -48,7 +48,7 @@ export default function LaporanUtilisasiPage() {
             second: "2-digit",
           })
         )
-        if (silent) {
+        if (isManual) {
           toast.success("Laporan utilisasi jetski berhasil diperbarui.")
         }
       })
