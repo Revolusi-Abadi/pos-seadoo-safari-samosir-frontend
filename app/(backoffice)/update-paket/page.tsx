@@ -7,15 +7,11 @@ import {
   Clock,
   CreditCard,
   CurrencyCircleDollar,
-  MagnifyingGlass,
+  LockKeyOpen,
   NotePencil,
-  Parachute,
   Receipt,
-  Tag,
   User,
   WarningCircle,
-  Waves,
-  X,
 } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -23,7 +19,6 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -38,6 +33,7 @@ import { PermissionGate } from "@/components/permission-gate"
 import {
   ApiError,
   getBookings,
+  updateBooking,
   type Booking,
 } from "@/lib/api-client"
 import {
@@ -60,6 +56,7 @@ export type BookingPaymentItem = {
   balance_amount: number
   status_payment: "LUNAS" | "DP" | "BELUM_BAYAR"
   payment_number?: string | null
+  isUnlocked: boolean
   rawBooking: Booking
 }
 
@@ -109,6 +106,7 @@ export default function UpdatePaketPage() {
       }
 
       const latestPayment = validPayments.length > 0 ? validPayments[validPayments.length - 1] : null
+      const isUnlocked = b.notes?.includes("[EDIT_UNLOCKED]") ?? false
 
       return {
         booking_id: b.booking_id,
@@ -124,6 +122,7 @@ export default function UpdatePaketPage() {
         balance_amount: balance,
         status_payment,
         payment_number: latestPayment?.payment_number || null,
+        isUnlocked,
         rawBooking: b,
       }
     })
@@ -134,9 +133,18 @@ export default function UpdatePaketPage() {
 
     setIsApproving(true)
     try {
-      // Simulasi / eksekusi approval paket oleh SPV / Finance
+      // Tandai booking sebagai di-unlock izin editnya oleh SPV/Finance
+      const currentNotes = selectedBookingForApproval.notes || ""
+      const newNotes = currentNotes.includes("[EDIT_UNLOCKED]")
+        ? currentNotes
+        : `${currentNotes} [EDIT_UNLOCKED] [REQ_EDIT: Disetujui SPV pada ${new Date().toLocaleTimeString("id-ID")}]`.trim()
+
+      await updateBooking(selectedBookingForApproval.booking_id, {
+        notes: newNotes,
+      })
+
       toast.success(
-        `Perubahan paket untuk booking ${selectedBookingForApproval.booking_number.slice(-7)} berhasil disetujui!`
+        `Izin ubah paket untuk booking ${selectedBookingForApproval.booking_number.slice(-7)} berhasil disetujui & kunci edit telah dibuka untuk kasir!`
       )
       setSelectedBookingForApproval(null)
       loadData()
@@ -263,13 +271,19 @@ export default function UpdatePaketPage() {
       align: "right",
       cell: (item) => (
         <PermissionGate permission="BOOKING_MANAGE">
-          <Button
-            size="sm"
-            onClick={() => setSelectedBookingForApproval(item.rawBooking)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shadow-sm text-xs h-8"
-          >
-            <CheckCircle className="size-3.5" /> Approve
-          </Button>
+          {item.isUnlocked ? (
+            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold gap-1 py-1">
+              <CheckCircle className="size-3.5" /> Disetujui (Kasir Siap Edit)
+            </Badge>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => setSelectedBookingForApproval(item.rawBooking)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shadow-sm text-xs h-8"
+            >
+              <CheckCircle className="size-3.5" /> Approve
+            </Button>
+          )}
         </PermissionGate>
       ),
     },
@@ -288,7 +302,7 @@ export default function UpdatePaketPage() {
               Update Paket
             </h1>
             <p className="text-muted-foreground">
-              Otorisasi dan persetujuan perubahan rincian paket wisata atau reservasi yang diajukan oleh kasir.
+              Otorisasi dan pembukaan izin ubah paket (*Unlock Edit*) untuk transaksi lunas/DP yang diajukan oleh kasir.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -316,7 +330,7 @@ export default function UpdatePaketPage() {
 
       {/* Full 1 Halaman Data Table */}
       <DataTable
-        title="Daftar Pengajuan & Transaksi Paket"
+        title="Daftar Pengajuan Otorisasi Ubah Paket"
         icon={<Receipt className="size-5 text-emerald-500" />}
         columns={columns}
         data={tableData}
@@ -346,7 +360,7 @@ export default function UpdatePaketPage() {
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs pt-1">
-              Apakah Anda yakin ingin menyetujui pengajuan perubahan rincian paket untuk transaksi ini?
+              Menyetujui pengajuan ini akan membuka izin bagi kasir untuk mengubah rincian paket, durasi sewa, maupun jadwal tamu di menu Kasir / Pembayaran.
             </DialogDescription>
           </DialogHeader>
 
@@ -371,8 +385,8 @@ export default function UpdatePaketPage() {
                 </span>
               </div>
               <div className="flex justify-between border-t border-border/60 pt-2 text-[11px]">
-                <span className="text-muted-foreground">Otoritas:</span>
-                <span className="font-medium text-emerald-600 dark:text-emerald-400">Supervisor / Finance</span>
+                <span className="text-muted-foreground">Aksi Otorisasi:</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">Unlock Akses Edit Kasir</span>
               </div>
             </div>
           ) : null}
@@ -394,8 +408,8 @@ export default function UpdatePaketPage() {
               disabled={isApproving}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
             >
-              {isApproving ? <Spinner className="size-4" /> : <CheckCircle className="size-4" />}
-              Ya, Setujui Perubahan
+              {isApproving ? <Spinner className="size-4" /> : <LockKeyOpen className="size-4" />}
+              Ya, Setujui & Buka Kunci Kasir
             </Button>
           </DialogFooter>
         </DialogContent>
