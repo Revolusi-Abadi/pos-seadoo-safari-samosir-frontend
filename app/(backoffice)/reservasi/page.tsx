@@ -959,20 +959,22 @@ export default function ReservasiPage() {
             </div>
 
             {/* 3.1 PAKET JETSKI (MULTI-ITEM REPEATER) */}
-            <div className="rounded-xl border border-orange-500/40 bg-orange-500/5 p-4 space-y-3.5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Waves className="size-5 text-orange-500" weight="bold" />
-                  <span className="text-sm font-bold text-foreground">Paket Safari Jetski</span>
+            <div className="rounded-xl border border-orange-500/40 bg-orange-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-orange-500/20 pb-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 font-bold text-foreground">
+                    <Waves className="size-5 text-orange-500 shrink-0" weight="bold" />
+                    <span className="text-sm">Paket Safari Jetski</span>
+                  </div>
                   {jetskiBreakdown.totalQty > 0 ? (
-                    <Badge variant="secondary" className="text-[10px] font-bold">
+                    <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
                       {jetskiBreakdown.totalQty} Unit
                     </Badge>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                   {jetskiBreakdown.totalNet > 0 ? (
-                    <Badge variant="outline" className="border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10 font-bold">
+                    <Badge variant="outline" className="border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10 font-bold px-2.5 py-1 text-xs">
                       Subtotal: {formatRupiah(jetskiBreakdown.totalNet)}
                     </Badge>
                   ) : null}
@@ -981,9 +983,9 @@ export default function ReservasiPage() {
                     size="sm"
                     variant="outline"
                     onClick={addJetskiRow}
-                    className="h-7 text-xs gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/10"
+                    className="h-8 text-xs gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 font-semibold"
                   >
-                    <Plus className="size-3.5" /> Tambah Paket Jetski
+                    <Plus className="size-3.5" /> Tambah Paket
                   </Button>
                 </div>
               </div>
@@ -992,7 +994,7 @@ export default function ReservasiPage() {
                 <div className="space-y-2.5 pt-1">
                   {jetskiRows.map((row, idx) => {
                     const selectedRate = jetskiRates.find((r) => String(r.jetski_rate_id) === row.jetski_rate_id)
-                    const linePrice = (selectedRate?.price || 0) * row.quantity
+                    const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
                     const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
                     const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
                     const lineNet = Math.max(0, linePrice - disc)
@@ -1092,26 +1094,28 @@ export default function ReservasiPage() {
                 </div>
               ) : (
                 <div className="p-3 text-center text-xs text-muted-foreground bg-background/50 rounded-lg border border-dashed border-border">
-                  Tidak ada paket jetski yang dipilih. Klik tombol <span className="font-semibold text-orange-600">+ Tambah Paket Jetski</span> di atas jika tamu ingin menyewa jetski.
+                  Tidak ada paket jetski yang dipilih. Klik tombol <span className="font-semibold text-orange-600">+ Tambah Paket</span> di atas jika tamu ingin menyewa jetski.
                 </div>
               )}
             </div>
 
             {/* 3.2 PAKET PARASAILING (MULTI-ITEM REPEATER) */}
-            <div className="rounded-xl border border-sky-500/40 bg-sky-500/5 p-4 space-y-3.5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Parachute className="size-5 text-sky-500" weight="bold" />
-                  <span className="text-sm font-bold text-foreground">Paket Parasailing</span>
+            <div className="rounded-xl border border-sky-500/40 bg-sky-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-sky-500/20 pb-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 font-bold text-foreground">
+                    <Parachute className="size-5 text-sky-500 shrink-0" weight="bold" />
+                    <span className="text-sm">Paket Parasailing</span>
+                  </div>
                   {parasailingBreakdown.totalQty > 0 ? (
-                    <Badge variant="secondary" className="text-[10px] font-bold">
+                    <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
                       {parasailingBreakdown.totalQty} Tiket
                     </Badge>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                   {parasailingBreakdown.totalNet > 0 ? (
-                    <Badge variant="outline" className="border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-bold">
+                    <Badge variant="outline" className="border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-bold px-2.5 py-1 text-xs">
                       Subtotal: {formatRupiah(parasailingBreakdown.totalNet)}
                     </Badge>
                   ) : null}
@@ -1120,9 +1124,9 @@ export default function ReservasiPage() {
                     size="sm"
                     variant="outline"
                     onClick={addParasailingRow}
-                    className="h-7 text-xs gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10"
+                    className="h-8 text-xs gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 font-semibold"
                   >
-                    <Plus className="size-3.5" /> Tambah Parasailing
+                    <Plus className="size-3.5" /> Tambah Paket
                   </Button>
                 </div>
               </div>
@@ -1230,26 +1234,28 @@ export default function ReservasiPage() {
                 </div>
               ) : (
                 <div className="p-3 text-center text-xs text-muted-foreground bg-background/50 rounded-lg border border-dashed border-border">
-                  Tidak ada paket parasailing yang dipilih. Klik <span className="font-semibold text-sky-600">+ Tambah Parasailing</span> jika tamu memesan parasailing.
+                  Tidak ada paket parasailing yang dipilih. Klik <span className="font-semibold text-sky-600">+ Tambah Paket</span> jika tamu memesan parasailing.
                 </div>
               )}
             </div>
 
             {/* 3.3 PAKET DOKUMENTASI DRONE (MULTI-ITEM REPEATER) */}
-            <div className="rounded-xl border border-purple-500/40 bg-purple-500/5 p-4 space-y-3.5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <AirplaneTilt className="size-5 text-purple-500" weight="bold" />
-                  <span className="text-sm font-bold text-foreground">Paket Dokumentasi Drone</span>
+            <div className="rounded-xl border border-purple-500/40 bg-purple-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-purple-500/20 pb-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 font-bold text-foreground">
+                    <AirplaneTilt className="size-5 text-purple-500 shrink-0" weight="bold" />
+                    <span className="text-sm">Paket Dokumentasi Drone</span>
+                  </div>
                   {droneBreakdown.totalQty > 0 ? (
-                    <Badge variant="secondary" className="text-[10px] font-bold">
+                    <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
                       {droneBreakdown.totalQty} Sesi
                     </Badge>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                   {droneBreakdown.totalNet > 0 ? (
-                    <Badge variant="outline" className="border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10 font-bold">
+                    <Badge variant="outline" className="border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10 font-bold px-2.5 py-1 text-xs">
                       Subtotal: {formatRupiah(droneBreakdown.totalNet)}
                     </Badge>
                   ) : null}
@@ -1258,9 +1264,9 @@ export default function ReservasiPage() {
                     size="sm"
                     variant="outline"
                     onClick={addDroneRow}
-                    className="h-7 text-xs gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10"
+                    className="h-8 text-xs gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 font-semibold"
                   >
-                    <Plus className="size-3.5" /> Tambah Drone
+                    <Plus className="size-3.5" /> Tambah Paket
                   </Button>
                 </div>
               </div>

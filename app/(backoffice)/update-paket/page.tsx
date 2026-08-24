@@ -32,9 +32,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { PermissionGate } from "@/components/permission-gate"
 import {
   ApiError,
-  getBookings,
-  updateBooking,
+  approveBookingChangeRequest,
+  getBookingChangeRequests,
+  rejectBookingChangeRequest,
   type Booking,
+  type BookingChangeRequest,
 } from "@/lib/api-client"
 import {
   sectionCardClass,
@@ -43,6 +45,7 @@ import {
 import { cn, formatRupiah } from "@/lib/utils"
 
 export type BookingPaymentItem = {
+  request_id: number
   booking_id: number
   booking_number: string
   booking_date?: string | null
@@ -56,28 +59,29 @@ export type BookingPaymentItem = {
   balance_amount: number
   status_payment: "LUNAS" | "DP" | "BELUM_BAYAR"
   payment_number?: string | null
+  reason: string
+  request_status: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED"
   isUnlocked: boolean
-  rawBooking: Booking
+  rawRequest: BookingChangeRequest
 }
 
 export default function UpdatePaketPage() {
-  const [bookings, setBookings] = useState<Booking[]>([])
+  const [requests, setRequests] = useState<BookingChangeRequest[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedBookingForApproval, setSelectedBookingForApproval] = useState<Booking | null>(null)
+  const [selectedRequestForApproval, setSelectedRequestForApproval] = useState<BookingChangeRequest | null>(null)
   const [isApproving, setIsApproving] = useState<boolean>(false)
 
   function loadData() {
     setIsLoading(true)
     setError(null)
 
-    getBookings()
+    getBookingChangeRequests()
       .then((data) => {
-        const active = data.filter((b) => b.status !== "CANCELLED")
-        setBookings(active)
+        setRequests(data || [])
       })
       .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data reservasi & transaksi."
+        const msg = err instanceof ApiError ? err.message : "Gagal memuat data pengajuan perubahan paket."
         setError(msg)
         toast.error(msg)
       })
@@ -92,61 +96,61 @@ export default function UpdatePaketPage() {
 
   // Bentuk baris data untuk table
   const tableData: BookingPaymentItem[] = useMemo(() => {
-    return bookings.map((b) => {
-      const validPayments = b.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
-      const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b.order?.paid_amount || 0
-      const grandTotal = b.grand_total || 0
+    return requests.map((req) => {
+      const b = req.booking
+      const validPayments = b?.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+      const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b?.order?.paid_amount || 0
+      const grandTotal = b?.grand_total || 0
       const balance = Math.max(0, grandTotal - paid)
 
       let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" = "BELUM_BAYAR"
       if (paid >= grandTotal && grandTotal > 0) {
         status_payment = "LUNAS"
-      } else if (paid > 0 || b.status === "PAYMENT") {
+      } else if (paid > 0 || b?.status === "PAYMENT") {
         status_payment = "DP"
       }
 
       const latestPayment = validPayments.length > 0 ? validPayments[validPayments.length - 1] : null
-      const isUnlocked = b.notes?.includes("[EDIT_UNLOCKED]") ?? false
+      const isUnlocked = req.status === "APPROVED" || (b?.notes?.includes("[EDIT_UNLOCKED]") ?? false)
 
       return {
-        booking_id: b.booking_id,
-        booking_number: b.booking_number,
-        booking_date: b.booking_date,
-        start_time: b.start_time,
-        end_time: b.end_time,
-        duration_minutes: b.duration_minutes,
-        customer_name: b.customer?.customer_name || "Pelanggan",
-        phone_number: b.customer?.phone_number,
+        request_id: req.request_id,
+        booking_id: req.booking_id,
+        booking_number: b?.booking_number || `BKG-${req.booking_id}`,
+        booking_date: b?.booking_date,
+        start_time: b?.start_time || "",
+        end_time: b?.end_time || "",
+        duration_minutes: b?.duration_minutes || 30,
+        customer_name: b?.customer?.customer_name || "Pelanggan",
+        phone_number: b?.customer?.phone_number,
         grand_total: grandTotal,
         paid_amount: paid,
         balance_amount: balance,
         status_payment,
         payment_number: latestPayment?.payment_number || null,
+        reason: req.reason,
+        request_status: req.status,
         isUnlocked,
-        rawBooking: b,
+        rawRequest: req,
       }
     })
-  }, [bookings])
+  }, [requests])
 
   async function handleConfirmApprove() {
-    if (!selectedBookingForApproval) return
+    if (!selectedRequestForApproval) return
 
     setIsApproving(true)
     try {
-      // Tandai booking sebagai di-unlock izin editnya oleh SPV/Finance
-      const currentNotes = selectedBookingForApproval.notes || ""
-      const newNotes = currentNotes.includes("[EDIT_UNLOCKED]")
-        ? currentNotes
-        : `${currentNotes} [EDIT_UNLOCKED] [REQ_EDIT: Disetujui SPV pada ${new Date().toLocaleTimeString("id-ID")}]`.trim()
-
-      await updateBooking(selectedBookingForApproval.booking_id, {
-        notes: newNotes,
-      })
-
-      toast.success(
-        `Izin ubah paket untuk booking ${selectedBookingForApproval.booking_number.slice(-7)} berhasil disetujui & kunci edit telah dibuka untuk kasir!`
+      await approveBookingChangeRequest(
+        selectedRequestForApproval.request_id,
+        `Disetujui SPV pada ${new Date().toLocaleTimeString("id-ID")}`
       )
-      setSelectedBookingForApproval(null)
+
+      const bkgNum = selectedRequestForApproval.booking?.booking_number || String(selectedRequestForApproval.booking_id)
+      toast.success(
+        `Izin ubah paket untuk booking ${bkgNum.slice(-7)} berhasil disetujui & kunci edit telah dibuka untuk kasir!`
+      )
+      setSelectedRequestForApproval(null)
       loadData()
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Gagal menyetujui perubahan paket."
@@ -278,7 +282,7 @@ export default function UpdatePaketPage() {
           ) : (
             <Button
               size="sm"
-              onClick={() => setSelectedBookingForApproval(item.rawBooking)}
+              onClick={() => setSelectedRequestForApproval(item.rawRequest)}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shadow-sm text-xs h-8"
             >
               <CheckCircle className="size-3.5" /> Approve
@@ -346,9 +350,9 @@ export default function UpdatePaketPage() {
 
       {/* Modal Pop Up Konfirmasi Approve: "setujui perubahan paket?" */}
       <Dialog
-        open={Boolean(selectedBookingForApproval)}
+        open={Boolean(selectedRequestForApproval)}
         onOpenChange={(open) => {
-          if (!open) setSelectedBookingForApproval(null)
+          if (!open) setSelectedRequestForApproval(null)
         }}
       >
         <DialogContent className="max-w-md">
@@ -364,29 +368,31 @@ export default function UpdatePaketPage() {
             </DialogDescription>
           </DialogHeader>
 
-          {selectedBookingForApproval ? (
+          {selectedRequestForApproval ? (
             <div className="my-3 p-3.5 rounded-xl border border-border/80 bg-muted/30 space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Kode Booking:</span>
                 <span className="font-mono font-bold text-orange-600 dark:text-orange-400">
-                  {selectedBookingForApproval.booking_number.slice(-7)} ({selectedBookingForApproval.booking_number})
+                  {selectedRequestForApproval.booking?.booking_number
+                    ? selectedRequestForApproval.booking.booking_number.slice(-7)
+                    : selectedRequestForApproval.booking_id}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Nama Tamu:</span>
                 <span className="font-semibold text-foreground">
-                  {selectedBookingForApproval.customer?.customer_name || "Tamu Walk-in"}
+                  {selectedRequestForApproval.booking?.customer?.customer_name || "Tamu Walk-in"}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Total Tagihan:</span>
                 <span className="font-mono font-bold text-foreground">
-                  {formatRupiah(selectedBookingForApproval.grand_total)}
+                  {formatRupiah(selectedRequestForApproval.booking?.grand_total || 0)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-border/60 pt-2 text-[11px]">
-                <span className="text-muted-foreground">Aksi Otorisasi:</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">Unlock Akses Edit Kasir</span>
+                <span className="text-muted-foreground">Alasan Pengajuan:</span>
+                <span className="font-medium text-foreground">{selectedRequestForApproval.reason}</span>
               </div>
             </div>
           ) : null}
@@ -396,7 +402,7 @@ export default function UpdatePaketPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setSelectedBookingForApproval(null)}
+              onClick={() => setSelectedRequestForApproval(null)}
               disabled={isApproving}
             >
               Batal

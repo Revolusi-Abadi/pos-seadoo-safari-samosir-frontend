@@ -56,7 +56,9 @@ import { Switch } from "@/components/ui/switch"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import {
   ApiError,
+  createBookingChangeRequest,
   createPayment,
+  getBookingChangeRequests,
   getBookings,
   getDroneRates,
   getJetskiRates,
@@ -65,6 +67,7 @@ import {
   getPayments,
   updateBooking,
   type Booking,
+  type BookingChangeRequest,
   type DroneRate,
   type JetskiRate,
   type ParasailingRate,
@@ -346,13 +349,20 @@ export default function PembayaranPage() {
     setRequestChangeModalOpen(true)
   }
 
-  function handleConfirmSubmitChangeRequest() {
+  async function handleConfirmSubmitChangeRequest() {
     if (!bookingForChangeRequest) return
-    toast.success(
-      `Pengajuan perubahan paket untuk booking ${bookingForChangeRequest.booking_number.slice(-7)} telah dikirim ke Supervisor / Finance!`
-    )
-    setRequestChangeModalOpen(false)
-    setBookingForChangeRequest(null)
+    try {
+      await createBookingChangeRequest(bookingForChangeRequest.booking_id, "Permintaan perubahan rincian paket & jadwal sewa oleh kasir")
+      toast.success(
+        `Pengajuan perubahan paket untuk booking ${bookingForChangeRequest.booking_number.slice(-7)} berhasil dikirim ke Supervisor / Finance!`
+      )
+      setRequestChangeModalOpen(false)
+      setBookingForChangeRequest(null)
+      loadData()
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal mengirim pengajuan perubahan paket."
+      toast.error(msg)
+    }
   }
 
   // Buka Pop Up Edit Paket (Kasir - Multi-Item Repeater)
@@ -1098,27 +1108,29 @@ export default function PembayaranPage() {
               </PermissionGate>
             ) : null}
 
-            {/* 1.8.2 Tombol Ubah */}
-            {item.status_payment === "BELUM_BAYAR" || item.isUnlocked ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleOpenEditModal(item.rawBooking)}
-                className="border-orange-500/50 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/40 font-semibold gap-1 text-xs h-8"
-              >
-                <NotePencil className="size-3.5" />
-                <span>Ubah</span>
-              </Button>
-            ) : isPaid ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleOpenChangeRequest(item.rawBooking)}
-                className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold gap-1 text-xs h-8"
-              >
-                <NotePencil className="size-3.5" />
-                <span>Ubah</span>
-              </Button>
+            {/* 1.8.2 Tombol Ubah (Hanya jika belum Check-In, Selesai, atau Dibatalkan) */}
+            {item.rawBooking.status !== "CHECKED_IN" && item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "CANCELLED" ? (
+              item.status_payment === "BELUM_BAYAR" || item.isUnlocked ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleOpenEditModal(item.rawBooking)}
+                  className="border-orange-500/50 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/40 font-semibold gap-1 text-xs h-8"
+                >
+                  <NotePencil className="size-3.5" />
+                  <span>Ubah</span>
+                </Button>
+              ) : isPaid ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleOpenChangeRequest(item.rawBooking)}
+                  className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold gap-1 text-xs h-8"
+                >
+                  <NotePencil className="size-3.5" />
+                  <span>Ubah</span>
+                </Button>
+              ) : null
             ) : null}
           </div>
         )
@@ -1647,7 +1659,7 @@ export default function PembayaranPage() {
                     onClick={addEditJetskiRow}
                     className="h-6 text-[10px] gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400"
                   >
-                    <Plus className="size-3" /> Tambah Jetski
+                    <Plus className="size-3" /> Tambah Paket
                   </Button>
                 </div>
 
@@ -1727,7 +1739,7 @@ export default function PembayaranPage() {
                     onClick={addEditParasailingRow}
                     className="h-6 text-[10px] gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400"
                   >
-                    <Plus className="size-3" /> Tambah Parasailing
+                    <Plus className="size-3" /> Tambah Paket
                   </Button>
                 </div>
 
@@ -1807,7 +1819,7 @@ export default function PembayaranPage() {
                     onClick={addEditDroneRow}
                     className="h-6 text-[10px] gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400"
                   >
-                    <Plus className="size-3" /> Tambah Drone
+                    <Plus className="size-3" /> Tambah Paket
                   </Button>
                 </div>
 

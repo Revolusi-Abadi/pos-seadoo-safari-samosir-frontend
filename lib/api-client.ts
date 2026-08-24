@@ -850,6 +850,43 @@ export function cancelBooking(id: number, reason?: string) {
 }
 
 /* ==========================================
+ * BOOKING CHANGE REQUESTS (PENGATURAN UPDATE PAKET)
+ * ========================================== */
+export type BookingChangeRequest = {
+  request_id: number
+  booking_id: number
+  booking?: Booking | null
+  requested_by: number
+  reason: string
+  status: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED"
+  approved_by?: number | null
+  approved_at?: string | null
+  notes?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export function getBookingChangeRequests(status?: string) {
+  const qs = status && status !== "ALL" ? `?status=${status}` : ""
+  return apiGet<BookingChangeRequest[]>(`/backoffice/booking-change-requests${qs}`)
+}
+
+export function createBookingChangeRequest(booking_id: number, reason?: string) {
+  return apiPost<BookingChangeRequest>("/backoffice/booking-change-requests", {
+    booking_id,
+    reason,
+  })
+}
+
+export function approveBookingChangeRequest(id: number, notes?: string) {
+  return apiPost<{ message: string }>(`/backoffice/booking-change-requests/${id}/approve`, { notes })
+}
+
+export function rejectBookingChangeRequest(id: number, notes?: string) {
+  return apiPost<{ message: string }>(`/backoffice/booking-change-requests/${id}/reject`, { notes })
+}
+
+/* ==========================================
  * RENTAL OPERATIONS (CHECK-IN & CHECK-OUT & EXTEND)
  * ========================================== */
 export type RentalOperation = {
