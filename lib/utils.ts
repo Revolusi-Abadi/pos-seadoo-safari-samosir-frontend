@@ -36,6 +36,29 @@ export function formatWibDate(dateStr?: string | Date | null): string {
   }
 }
 
+export function formatWibDateFull(dateStr?: string | Date | null): string {
+  if (!dateStr) return "-"
+  try {
+    const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr
+    if (isNaN(d.getTime())) {
+      if (typeof dateStr === "string" && dateStr.includes("-")) {
+        const [year, month, day] = dateStr.split("T")[0].split("-")
+        return `${day}/${month}/${year}`
+      }
+      return String(dateStr)
+    }
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(d)
+  } catch {
+    return String(dateStr)
+  }
+}
+
 export function formatWibTime(dateStr?: string | Date | null): string {
   if (!dateStr) return "-"
   try {
@@ -55,4 +78,9 @@ export function formatWibTime(dateStr?: string | Date | null): string {
 export function formatWibDateTime(dateStr?: string | Date | null): string {
   if (!dateStr) return "-"
   return `${formatWibDate(dateStr)} ${formatWibTime(dateStr)} WIB`
+}
+
+export function formatWibDateTimeFull(dateStr?: string | Date | null): string {
+  if (!dateStr) return "-"
+  return `${formatWibDateFull(dateStr)}, ${formatWibTime(dateStr)} WIB`
 }

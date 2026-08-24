@@ -782,6 +782,7 @@ export type Booking = {
   payments?: Payment[]
   rental_operations?: RentalOperation[]
   created_at?: string
+  updated_at?: string
 }
 
 export type CreateBookingDetailInput = {

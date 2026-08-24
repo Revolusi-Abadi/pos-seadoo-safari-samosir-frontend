@@ -38,7 +38,7 @@ import {
   type RentalOperation,
 } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 import {
   getBookingPaymentInfo,
   isBookingScheduleExpired,
@@ -49,8 +49,8 @@ type AntreanFilterType = "ALL" | "READY" | "UNPAID" | "EXPIRED"
 
 const filterOptions = [
   { value: "ALL", label: "Semua Antrean" },
-  { value: "READY", label: "Siap Check-In (Lunas/DP)" },
-  { value: "UNPAID", label: "Belum Bayar (Kasir)" },
+  { value: "READY", label: "Siap Check-In (Hanya Lunas)" },
+  { value: "UNPAID", label: "Belum Lunas / DP (Kasir)" },
   { value: "EXPIRED", label: "Lewat Jadwal (Expired)" },
 ]
 
@@ -177,6 +177,16 @@ export default function AntreanPage() {
       ),
     },
     {
+      key: "booking_date",
+      header: "Tanggal",
+      sortable: true,
+      cell: (b) => (
+        <span className="text-xs font-medium text-foreground whitespace-nowrap">
+          {formatWibDate(b.start_time || b.booking_date)}
+        </span>
+      ),
+    },
+    {
       key: "schedule",
       header: "Jadwal & Durasi",
       sortable: true,
@@ -187,8 +197,7 @@ export default function AntreanPage() {
             <div className="flex items-center gap-1 text-xs">
               <Clock className={cn("size-3.5", isExpired ? "text-rose-500" : "text-muted-foreground")} />
               <span className={cn(isExpired && "text-rose-600 dark:text-rose-400 font-medium")}>
-                {new Date(b.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
-                {new Date(b.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)} WIB
               </span>
             </div>
             <div className="flex items-center gap-1.5 mt-0.5">
@@ -289,9 +298,9 @@ export default function AntreanPage() {
                   size="sm"
                   variant="outline"
                   render={<Link href="/pembayaran" />}
-                  className="border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1.5 font-medium text-xs h-8"
+                  className="border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-1.5 font-medium text-xs h-8"
                 >
-                  <CreditCard className="size-3.5" /> Bayar di Kasir
+                  <CreditCard className="size-3.5" /> Pelunasan di Kasir
                 </Button>
               )}
             </PermissionGate>

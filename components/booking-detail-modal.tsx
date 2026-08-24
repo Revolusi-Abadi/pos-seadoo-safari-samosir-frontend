@@ -29,7 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { Booking } from "@/lib/api-client"
-import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull } from "@/lib/utils"
 import { computeBookingPaymentBreakdown } from "@/app/(backoffice)/pembayaran/page"
 
 interface BookingDetailModalProps {
@@ -53,23 +53,10 @@ export function BookingDetailModal({
   const isFlexible = booking.notes?.includes("[FLEKSIBEL]") ?? false
   const isUnlocked = booking.notes?.includes("[EDIT_UNLOCKED]") ?? false
 
-  // Format tanggal & jam
-  const bookingDateStr = booking.booking_date
-    ? new Date(booking.booking_date).toLocaleDateString("id-ID", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "-"
-
-  const startTimeStr = booking.start_time
-    ? new Date(booking.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-    : "-"
-
-  const endTimeStr = booking.end_time
-    ? new Date(booking.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
-    : "-"
+  // Format tanggal & jam berbasis WIB (Asia/Jakarta)
+  const bookingDateStr = formatWibDateFull(booking.start_time || booking.booking_date)
+  const startTimeStr = formatWibTime(booking.start_time)
+  const endTimeStr = formatWibTime(booking.end_time)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -580,6 +567,28 @@ export function BookingDetailModal({
               </div>
             </div>
           ) : null}
+
+          {/* Riwayat Pembuatan & Pembaruan Booking */}
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-1.5 text-xs">
+            <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px]">
+              <Clock className="size-3.5 text-orange-500" />
+              <span>Riwayat Sistem & Audit</span>
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5 text-muted-foreground text-[11px]">
+              <div>
+                <span className="block text-[10px] text-muted-foreground/80">Dibuat / Dirilis (Release):</span>
+                <span className="font-semibold text-foreground">
+                  {formatWibDateTimeFull(booking.created_at)}
+                </span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-muted-foreground/80">Terakhir Diedit / Diperbarui:</span>
+                <span className="font-semibold text-foreground">
+                  {formatWibDateTimeFull(booking.updated_at || booking.created_at)}
+                </span>
+              </div>
+            </div>
+          </div>
 
           {/* Catatan Booking */}
           {booking.notes ? (

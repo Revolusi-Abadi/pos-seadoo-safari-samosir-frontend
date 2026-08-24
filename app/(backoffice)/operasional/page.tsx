@@ -83,7 +83,7 @@ import {
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 
 export function getBookingPaymentInfo(booking: Booking) {
   const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
@@ -107,7 +107,7 @@ export function getBookingPaymentInfo(booking: Booking) {
       paidAmount,
       balanceAmount: Math.max(0, grandTotal - paidAmount),
       badgeClass: "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30",
-      isEligibleForCheckIn: true,
+      isEligibleForCheckIn: false, // Wajib lunas 100% sebelum check-in
     }
   } else {
     return {
@@ -269,9 +269,9 @@ export default function OperasionalPage() {
       const alreadyInUse = operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
       if (alreadyInUse) return false
 
-      // Hanya booking yang siap check-in (status PAYMENT atau memiliki pembayaran DP/Lunas)
+      // Hanya booking yang SUDAH LUNAS (PAID) yang siap Check-In
       const payInfo = getBookingPaymentInfo(b)
-      if (b.status !== "PAYMENT" && !payInfo.isEligibleForCheckIn) return false
+      if (payInfo.status !== "PAID") return false
 
       // Keyword filter
       if (bookingSearch.trim()) {
@@ -361,6 +361,12 @@ export default function OperasionalPage() {
     }
 
     const payInfo = getBookingPaymentInfo(booking)
+    if (payInfo.status !== "PAID") {
+      toast.error(
+        `Booking ${booking.booking_number} belum lunas (Sisa: ${formatRupiah(payInfo.balanceAmount)}). Tamu wajib menyelesaikan pelunasan di kasir sebelum dapat melakukan check-in.`
+      )
+      return
+    }
     const details = booking.details || []
     const jetskiDetails = details.filter((d) => !d.item_type || d.item_type === "JETSKI")
     const parasailingDetails = details.filter((d) => d.item_type === "PARASAILING")
@@ -1142,8 +1148,8 @@ export default function OperasionalPage() {
                     aria-label="Cari antrean booking"
                   />
                 </div>
-                <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 w-fit">
-                  {summary.readyBookings} Siap Berangkat · {pendingCheckInBookings.length - summary.readyBookings} Belum Bayar
+                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 w-fit">
+                  {pendingCheckInBookings.length} Reservasi Lunas (Siap Check-In)
                 </Badge>
               </div>
 
@@ -1172,11 +1178,7 @@ export default function OperasionalPage() {
                   <TableBody>
                     {pendingCheckInBookings.map((b) => {
                       const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
-                      const bookingDateDisplay = b.booking_date
-                        ? new Date(b.booking_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-                        : b.start_time
-                        ? new Date(b.start_time).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-                        : "-"
+                      const bookingDateDisplay = formatWibDate(b.start_time || b.booking_date)
 
                       return (
                         <TableRow key={b.booking_id}>
@@ -1199,8 +1201,7 @@ export default function OperasionalPage() {
                             <div className="flex items-center gap-1 text-xs">
                               <Clock className="size-3.5 text-muted-foreground" />
                               <span>
-                                {new Date(b.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} -{" "}
-                                {new Date(b.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                                {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)}
                               </span>
                             </div>
                             <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
@@ -1273,11 +1274,7 @@ export default function OperasionalPage() {
                     {activeSailingBookings.map((b) => {
                       const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
                       const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
-                      const bookingDateDisplay = b.booking_date
-                        ? new Date(b.booking_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-                        : b.start_time
-                        ? new Date(b.start_time).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
-                        : "-"
+                      const bookingDateDisplay = formatWibDate(b.start_time || b.booking_date)
 
                       return (
                         <TableRow key={b.booking_id}>
@@ -1303,7 +1300,7 @@ export default function OperasionalPage() {
                             </div>
                             {bOps[0]?.start_time ? (
                               <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
-                                Mulai: {new Date(bOps[0].start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                                Mulai: {formatWibTime(bOps[0].start_time)}
                               </p>
                             ) : null}
                           </TableCell>
