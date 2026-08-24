@@ -153,14 +153,17 @@ export default function DroneRatePage() {
     },
     {
       key: "pilot_commission",
-      header: "Komisi Pilot Drone",
+      header: "Komisi Captain Drone",
       accessorKey: "pilot_commission",
       sortable: true,
-      cell: (item) => (
-        <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
-          {item.pilot_commission > 0 ? formatRupiah(item.pilot_commission) : "-"}
-        </span>
-      ),
+      cell: (item) => {
+        const comm = item.captain_commission ?? item.pilot_commission ?? 0
+        return (
+          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+            {comm > 0 ? formatRupiah(comm) : "-"}
+          </span>
+        )
+      },
     },
     {
       key: "remark",

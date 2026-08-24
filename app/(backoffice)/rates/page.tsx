@@ -366,12 +366,12 @@ export default function MasterRatesPage() {
     },
     {
       key: "pilot_commission",
-      header: "Komisi Pilot",
+      header: "Komisi Captain",
       align: "right",
       sortable: true,
       cell: (item) => (
         <span className="font-mono text-xs font-semibold text-purple-600 dark:text-purple-400">
-          {formatRupiah(item.pilot_commission)}
+          {formatRupiah(item.captain_commission ?? item.pilot_commission ?? 0)}
         </span>
       ),
     },

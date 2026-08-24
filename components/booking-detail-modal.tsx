@@ -205,16 +205,16 @@ export function BookingDetailModal({
                                   {!hidePricing ? ` · ${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
                                 </p>
 
-                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || d.captain_jetski?.name || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
+                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || d.pilot_jetski?.name || d.captain_jetski?.name || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
                                     {d.jetski?.jetski_code || d.jetski_code_snapshot ? (
                                       <span className="font-mono text-orange-600 dark:text-orange-400 font-semibold bg-orange-500/10 px-1.5 py-0.5 rounded border border-orange-500/30">
                                         Armada: {d.jetski?.jetski_code || d.jetski_code_snapshot}
                                       </span>
                                     ) : null}
-                                    {d.captain_jetski?.name ? (
+                                    {d.pilot_jetski?.name || d.captain_jetski?.name ? (
                                       <span className="text-foreground font-medium bg-muted/80 px-1.5 py-0.5 rounded border border-border">
-                                        Captain: <strong className="text-foreground">{d.captain_jetski.name}</strong>
+                                        Pilot: <strong className="text-foreground">{d.pilot_jetski?.name || d.captain_jetski?.name}</strong>
                                       </span>
                                     ) : null}
                                     {d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED") ? (
@@ -303,10 +303,10 @@ export function BookingDetailModal({
                                     {!hidePricing ? `${d.duration_minutes ? " · " : ""}${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
                                   </p>
 
-                                  {d.captain_parasailing?.name || booking.captain_parasailing?.name ? (
+                                  {d.pilot_parasailing?.name || d.captain_parasailing?.name || booking.pilot_parasailing?.name || booking.captain_parasailing?.name ? (
                                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
                                       <span className="text-foreground font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-500/30">
-                                        Captain Speedboat: <strong className="text-foreground">{d.captain_parasailing?.name || booking.captain_parasailing?.name}</strong>
+                                        Pilot Speedboat: <strong className="text-foreground">{d.pilot_parasailing?.name || d.captain_parasailing?.name || booking.pilot_parasailing?.name || booking.captain_parasailing?.name}</strong>
                                       </span>
                                     </div>
                                   ) : null}
@@ -353,10 +353,10 @@ export function BookingDetailModal({
                                 {booking.parasailing_rate?.duration_minutes ? `${booking.parasailing_rate.duration_minutes} Mnt` : ""}
                                 {!hidePricing ? `${booking.parasailing_rate?.duration_minutes ? " · " : ""}${formatRupiah(booking.parasailing_rate?.price || 0)}/unit` : ""}
                               </p>
-                              {booking.captain_parasailing?.name ? (
+                              {booking.pilot_parasailing?.name || booking.captain_parasailing?.name ? (
                                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
                                   <span className="text-foreground font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded border border-sky-500/30">
-                                    Captain Speedboat: <strong className="text-foreground">{booking.captain_parasailing.name}</strong>
+                                    Pilot Speedboat: <strong className="text-foreground">{booking.pilot_parasailing?.name || booking.captain_parasailing?.name}</strong>
                                   </span>
                                 </div>
                               ) : null}
@@ -422,10 +422,10 @@ export function BookingDetailModal({
                                     </p>
                                   ) : null}
 
-                                  {d.pilot?.name || booking.pilot?.name ? (
+                                  {d.captain?.name || d.pilot?.name || booking.captain?.name || booking.pilot?.name ? (
                                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
                                       <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
-                                        Pilot Drone: <strong className="text-foreground">{d.pilot?.name || booking.pilot?.name}</strong>
+                                        Captain Drone: <strong className="text-foreground">{d.captain?.name || d.pilot?.name || booking.captain?.name || booking.pilot?.name}</strong>
                                       </span>
                                     </div>
                                   ) : null}
@@ -473,10 +473,10 @@ export function BookingDetailModal({
                                   {formatRupiah(booking.drone_rate?.price || 0)}/unit
                                 </p>
                               ) : null}
-                              {booking.pilot?.name ? (
+                              {booking.captain?.name || booking.pilot?.name ? (
                                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
                                   <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
-                                    Pilot Drone: <strong className="text-foreground">{booking.pilot.name}</strong>
+                                    Captain Drone: <strong className="text-foreground">{booking.captain?.name || booking.pilot?.name}</strong>
                                   </span>
                                 </div>
                               ) : null}

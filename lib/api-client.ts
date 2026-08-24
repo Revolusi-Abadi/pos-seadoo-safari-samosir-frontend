@@ -462,12 +462,12 @@ export type CreateParasailingRateInput = {
   price: number
   remark?: string
 }
-
 export type DroneRate = {
   drone_rate_id: number
   rate_name: string
   price: number
-  pilot_commission: number
+  captain_commission?: number
+  pilot_commission?: number // backward compatible
   remark?: string | null
   created_at: string
   created_by?: number | null
@@ -477,6 +477,7 @@ export type DroneRate = {
 export type CreateDroneRateInput = {
   rate_name: string
   price: number
+  captain_commission?: number
   pilot_commission?: number
   remark?: string
 }
@@ -493,6 +494,10 @@ export function updateJetskiRate(id: number, input: CreateJetskiRateInput) {
   return apiPut<JetskiRate>(`/backoffice/rates/jetski/${id}`, input)
 }
 
+export function deleteJetskiRate(id: number) {
+  return apiDelete<void>(`/backoffice/rates/jetski/${id}`)
+}
+
 export function getParasailingRates() {
   return apiGet<ParasailingRate[]>("/backoffice/rates/parasailing")
 }
@@ -505,6 +510,10 @@ export function updateParasailingRate(id: number, input: CreateParasailingRateIn
   return apiPut<ParasailingRate>(`/backoffice/rates/parasailing/${id}`, input)
 }
 
+export function deleteParasailingRate(id: number) {
+  return apiDelete<void>(`/backoffice/rates/parasailing/${id}`)
+}
+
 export function getDroneRates() {
   return apiGet<DroneRate[]>("/backoffice/rates/drone")
 }
@@ -515,6 +524,10 @@ export function createDroneRate(input: CreateDroneRateInput) {
 
 export function updateDroneRate(id: number, input: CreateDroneRateInput) {
   return apiPut<DroneRate>(`/backoffice/rates/drone/${id}`, input)
+}
+
+export function deleteDroneRate(id: number) {
+  return apiDelete<void>(`/backoffice/rates/drone/${id}`)
 }
 
 /* ==========================================
@@ -543,6 +556,9 @@ export function getUOMs() {
   return apiGet<UOM[]>("/backoffice/uoms")
 }
 
+/* ==========================================
+ * MASTER DATA: EQUIPMENTS
+ * ========================================== */
 export type Equipment = {
   equipment_id: number
   equipment_code: string
@@ -600,48 +616,55 @@ export type Permission = {
   is_active: boolean
 }
 
+export type RolePermission = {
+  role_permission_id: number
+  role_id: number
+  permission_id: number
+  permission?: Permission | null
+}
+
 export type Role = {
   role_id: number
   role_code: string
   role_name: string
+  description?: string | null
   is_active: boolean
   permissions?: Permission[]
-  created_at?: string
-  updated_at?: string
+  role_permissions?: RolePermission[]
 }
 
 export function getRoles() {
   return apiGet<Role[]>("/backoffice/roles")
 }
 
-export function createRole(input: { role_code?: string; role_name: string; permissions?: string[] }) {
-  return apiPost<Role>("/backoffice/roles", input)
+export function getPermissions() {
+  return apiGet<Permission[]>("/backoffice/roles/permissions")
 }
 
-export function updateRole(id: number, input: { role_name: string; permissions?: string[] }) {
-  return apiPut<Role>(`/backoffice/roles/${id}`, input)
+export function updateRolePermissions(roleId: number, permissionIds: number[]) {
+  return apiPut<{ message: string }>(`/backoffice/roles/${roleId}/permissions`, {
+    permission_ids: permissionIds,
+  })
 }
 
 /* ==========================================
- * SCHEDULER & BOOKING
+ * SCHEDULER & DISPATCHER
  * ========================================== */
 export type SlotDTO = {
-  booking_id: number
-  booking_number: string
-  customer_name: string
-  start_time: string
-  end_time: string
-  duration_minutes: number
-  status: string
-  is_blocking: boolean
+  time: string
+  status: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "OUT_OF_SERVICE"
+  booking_id?: number
+  booking_number?: string
+  customer_name?: string
+  operation_number?: string
 }
 
 export type JetskiScheduleRow = {
   jetski_id: number
   jetski_code: string
   jetski_name: string
-  registration_number?: string | null
-  status: JetskiStatus
+  status: "AVAILABLE" | "IN_USE" | "MAINTENANCE" | "OUT_OF_SERVICE"
+  fuel_level: number
   hour_meter: number
   slots: SlotDTO[]
 }
@@ -688,12 +711,19 @@ export type BookingDetail = {
   jetski?: Jetski | null
   jetski_code_snapshot?: string | null
   jetski_name_snapshot?: string | null
+  pilot_jetski_id?: number | null
+  pilot_jetski?: PilotJetski | null
+  pilot_parasailing_id?: number | null
+  pilot_parasailing?: PilotParasailing | null
+  captain_id?: number | null
+  captain?: Captain | null
+  // backward compatibility fields
   captain_jetski_id?: number | null
-  captain_jetski?: CaptainJetski | null
+  captain_jetski?: PilotJetski | null
   captain_parasailing_id?: number | null
-  captain_parasailing?: CaptainParasailing | null
+  captain_parasailing?: PilotParasailing | null
   pilot_id?: number | null
-  pilot?: Pilot | null
+  pilot?: Captain | null
 }
 
 export type Booking = {
@@ -709,14 +739,18 @@ export type Booking = {
   parasailing_rate?: ParasailingRate | null
   parasailing_quantity?: number
   parasailing_price: number
+  pilot_parasailing_id?: number | null
+  pilot_parasailing?: PilotParasailing | null
   captain_parasailing_id?: number | null
-  captain_parasailing?: CaptainParasailing | null
+  captain_parasailing?: PilotParasailing | null
   drone_rate_id?: number | null
   drone_rate?: DroneRate | null
   drone_quantity?: number
   drone_price: number
+  captain_id?: number | null
+  captain?: Captain | null
   pilot_id?: number | null
-  pilot?: Pilot | null
+  pilot?: Captain | null
   additional_fee?: number
   additional_fee_note?: string | null
   subtotal?: number
@@ -745,6 +779,7 @@ export type CreateBookingDetailInput = {
   discount_percent?: number
   discount_amount?: number
   jetski_id?: number
+  pilot_jetski_id?: number
   captain_jetski_id?: number
 }
 
@@ -757,9 +792,11 @@ export type CreateBookingInput = {
   duration_minutes?: number
   parasailing_rate_id?: number
   parasailing_quantity?: number
+  pilot_parasailing_id?: number
   captain_parasailing_id?: number
   drone_rate_id?: number
   drone_quantity?: number
+  captain_id?: number
   pilot_id?: number
   additional_fee?: number
   additional_fee_note?: string
@@ -770,17 +807,16 @@ export type CreateBookingInput = {
   details: CreateBookingDetailInput[]
 }
 
-export function getBookings(params?: { date?: string; status?: string; customer_id?: number; jetski_id?: number }) {
-  const search = new URLSearchParams()
-  if (params?.date) search.set("date", params.date)
-  if (params?.status) search.set("status", params.status)
-  if (params?.customer_id) search.set("customer_id", String(params.customer_id))
-  if (params?.jetski_id) search.set("jetski_id", String(params.jetski_id))
-  const qs = search.toString()
+export function getBookings(status?: string, date?: string, customerId?: number) {
+  const params = new URLSearchParams()
+  if (status) params.set("status", status)
+  if (date) params.set("booking_date", date)
+  if (customerId) params.set("customer_id", String(customerId))
+  const qs = params.toString()
   return apiGet<Booking[]>(`/backoffice/bookings${qs ? `?${qs}` : ""}`)
 }
 
-export function getBooking(id: number) {
+export function getBookingById(id: number) {
   return apiGet<Booking>(`/backoffice/bookings/${id}`)
 }
 
@@ -792,11 +828,7 @@ export function updateBooking(id: number, input: Partial<CreateBookingInput>) {
   return apiPut<Booking>(`/backoffice/bookings/${id}`, input)
 }
 
-export function confirmBooking(id: number) {
-  return apiPost<Booking>(`/backoffice/bookings/${id}/confirm`)
-}
-
-export function cancelBooking(id: number, reason: string) {
+export function cancelBooking(id: number, reason?: string) {
   return apiPost<Booking>(`/backoffice/bookings/${id}/cancel`, { reason })
 }
 
@@ -814,8 +846,10 @@ export type RentalOperation = {
   customer?: Customer | null
   jetski_id: number
   jetski?: Jetski | null
+  pilot_jetski_id?: number | null
+  pilot_jetski?: PilotJetski | null
   captain_jetski_id?: number | null
-  captain_jetski?: CaptainJetski | null
+  captain_jetski?: PilotJetski | null
   check_in_time: string
   check_out_time?: string | null
   start_time: string
@@ -840,7 +874,8 @@ export type RentalOperation = {
 
 export type JetskiCheckInItemInput = {
   jetski_id: number
-  captain_jetski_id: number
+  pilot_jetski_id?: number
+  captain_jetski_id?: number
   fuel_level_start?: number
   kilometer_start?: number
   hour_meter_start?: number
@@ -848,12 +883,14 @@ export type JetskiCheckInItemInput = {
 
 export type ParasailingCheckInItemInput = {
   booking_detail_id?: number
-  captain_parasailing_id: number
+  pilot_parasailing_id?: number
+  captain_parasailing_id?: number
 }
 
 export type DroneCheckInItemInput = {
   booking_detail_id?: number
-  pilot_id: number
+  captain_id?: number
+  pilot_id?: number
 }
 
 export type StartRentalInput = {
@@ -861,8 +898,11 @@ export type StartRentalInput = {
   order_id?: number
   customer_id?: number
   jetski_id?: number
+  pilot_jetski_id?: number
   captain_jetski_id?: number
+  pilot_parasailing_id?: number
   captain_parasailing_id?: number
+  captain_id?: number
   pilot_id?: number
   start_time: string
   fuel_level_start?: number
@@ -1178,68 +1218,89 @@ export function getAuditLogs(dateFrom?: string, dateTo?: string, limit = 100) {
 }
 
 // ==========================================
-// CREW & STAFF (CAPTAIN & PILOT) MASTER APIS
+// CREW & STAFF (PILOT & CAPTAIN) MASTER APIS
 // ==========================================
-export type CaptainJetski = {
-  captain_jetski_id: number
+export type PilotJetski = {
+  pilot_jetski_id: number
   name: string
   created_at?: string
   created_by?: number
 }
 
-export type CaptainParasailing = {
-  captain_parasailing_id: number
+export type PilotParasailing = {
+  pilot_parasailing_id: number
   name: string
   created_at?: string
   created_by?: number
 }
 
-export type Pilot = {
-  pilot_id: number
+export type Captain = {
+  captain_id: number
   name: string
   created_at?: string
   created_by?: number
 }
 
-// Captain Jetski API
-export function getCaptainJetskis() {
-  return apiGet<CaptainJetski[]>("/backoffice/crew/captain-jetskis")
+// Aliases for compatibility
+export type CaptainJetski = PilotJetski
+export type CaptainParasailing = PilotParasailing
+export type Pilot = Captain
+
+// Pilot Jetski API
+export function getPilotJetskis() {
+  return apiGet<PilotJetski[]>("/backoffice/crew/pilot-jetskis")
 }
-export function createCaptainJetski(data: { name: string }) {
-  return apiPost<CaptainJetski>("/backoffice/crew/captain-jetskis", data)
+export function createPilotJetski(data: { name: string }) {
+  return apiPost<PilotJetski>("/backoffice/crew/pilot-jetskis", data)
 }
-export function updateCaptainJetski(id: number, data: { name: string }) {
-  return apiPut<CaptainJetski>(`/backoffice/crew/captain-jetskis/${id}`, data)
+export function updatePilotJetski(id: number, data: { name: string }) {
+  return apiPut<PilotJetski>(`/backoffice/crew/pilot-jetskis/${id}`, data)
 }
-export function deleteCaptainJetski(id: number) {
-  return apiDelete<void>(`/backoffice/crew/captain-jetskis/${id}`)
+export function deletePilotJetski(id: number) {
+  return apiDelete<void>(`/backoffice/crew/pilot-jetskis/${id}`)
 }
 
-// Captain Parasailing API
-export function getCaptainParasailings() {
-  return apiGet<CaptainParasailing[]>("/backoffice/crew/captain-parasailings")
+// Pilot Parasailing API
+export function getPilotParasailings() {
+  return apiGet<PilotParasailing[]>("/backoffice/crew/pilot-parasailings")
 }
-export function createCaptainParasailing(data: { name: string }) {
-  return apiPost<CaptainParasailing>("/backoffice/crew/captain-parasailings", data)
+export function createPilotParasailing(data: { name: string }) {
+  return apiPost<PilotParasailing>("/backoffice/crew/pilot-parasailings", data)
 }
-export function updateCaptainParasailing(id: number, data: { name: string }) {
-  return apiPut<CaptainParasailing>(`/backoffice/crew/captain-parasailings/${id}`, data)
+export function updatePilotParasailing(id: number, data: { name: string }) {
+  return apiPut<PilotParasailing>(`/backoffice/crew/pilot-parasailings/${id}`, data)
 }
-export function deleteCaptainParasailing(id: number) {
-  return apiDelete<void>(`/backoffice/crew/captain-parasailings/${id}`)
+export function deletePilotParasailing(id: number) {
+  return apiDelete<void>(`/backoffice/crew/pilot-parasailings/${id}`)
 }
 
-// Pilot Drone API
-export function getPilots() {
-  return apiGet<Pilot[]>("/backoffice/crew/pilots")
+// Captain Drone API
+export function getCaptains() {
+  return apiGet<Captain[]>("/backoffice/crew/captains")
 }
-export function createPilot(data: { name: string }) {
-  return apiPost<Pilot>("/backoffice/crew/pilots", data)
+export function createCaptain(data: { name: string }) {
+  return apiPost<Captain>("/backoffice/crew/captains", data)
 }
-export function updatePilot(id: number, data: { name: string }) {
-  return apiPut<Pilot>(`/backoffice/crew/pilots/${id}`, data)
+export function updateCaptain(id: number, data: { name: string }) {
+  return apiPut<Captain>(`/backoffice/crew/captains/${id}`, data)
 }
-export function deletePilot(id: number) {
-  return apiDelete<void>(`/backoffice/crew/pilots/${id}`)
+export function deleteCaptain(id: number) {
+  return apiDelete<void>(`/backoffice/crew/captains/${id}`)
 }
+
+// Backward compatibility helper functions
+export const getCaptainJetskis = getPilotJetskis
+export const createCaptainJetski = createPilotJetski
+export const updateCaptainJetski = updatePilotJetski
+export const deleteCaptainJetski = deletePilotJetski
+
+export const getCaptainParasailings = getPilotParasailings
+export const createCaptainParasailing = createPilotParasailing
+export const updateCaptainParasailing = updatePilotParasailing
+export const deleteCaptainParasailing = deletePilotParasailing
+
+export const getPilots = getCaptains
+export const createPilot = createCaptain
+export const updatePilot = updateCaptain
+export const deletePilot = deleteCaptain
 
