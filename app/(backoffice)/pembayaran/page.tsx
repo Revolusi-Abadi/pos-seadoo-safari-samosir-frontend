@@ -80,6 +80,8 @@ import {
 } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
+import { ReceiptModal } from "@/components/receipt-modal"
+import { type ReceiptData, type ReceiptItem } from "@/lib/receipt-printer"
 
 export type BookingPaymentRow = {
   booking_id: number
@@ -186,6 +188,10 @@ export default function PembayaranPage() {
   // Modal Detail Booking State
   const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false)
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
+
+  // Modal Cetak Struk State
+  const [receiptModalOpen, setReceiptModalOpen] = useState<boolean>(false)
+  const [receiptModalData, setReceiptModalData] = useState<ReceiptData | null>(null)
 
   // Modal Ubah Paket (Multi-Item Repeater)
   const [editModalOpen, setEditModalOpen] = useState<boolean>(false)
@@ -875,6 +881,66 @@ export default function PembayaranPage() {
 
     const currentBalance = activeModalBreakdown?.balanceAmount || 0
 
+    function buildReceiptData(
+      booking: Booking,
+      paymentAmount: number,
+      methodName: string,
+      pType: string = "FULL",
+      receiptNum?: string
+    ): ReceiptData {
+      const breakdown = computeBookingPaymentBreakdown(booking)
+      const items: ReceiptItem[] = []
+
+      if (booking.details && booking.details.length > 0) {
+        for (const d of booking.details) {
+          let name = "Layanan Jetski"
+          if (d.item_type === "JETSKI") {
+            name = d.jetski_rate?.rate_name || d.rate_name_snapshot || "Paket Jetski"
+          } else if (d.item_type === "PARASAILING") {
+            name = d.parasailing_rate?.rate_name || d.rate_name_snapshot || "Paket Parasailing"
+          } else if (d.item_type === "DRONE") {
+            name = d.drone_rate?.rate_name || d.rate_name_snapshot || "Paket Drone"
+          }
+          items.push({
+            name,
+            qty: d.quantity || 1,
+            price: d.unit_price || d.unit_price_snapshot || 0,
+            total: (d.quantity || 1) * (d.unit_price || d.unit_price_snapshot || 0),
+          })
+        }
+      } else {
+        items.push({
+          name: "Layanan Safari Jetski",
+          qty: 1,
+          price: booking.grand_total,
+          total: booking.grand_total,
+        })
+      }
+
+      const totalPaidSoFar = breakdown.paidAmount + paymentAmount
+      const remainingBalance = Math.max(0, booking.grand_total - totalPaidSoFar)
+
+      return {
+        receiptNumber: receiptNum || `REC-${Date.now().toString().slice(-6)}`,
+        bookingNumber: booking.booking_number,
+        customerName: booking.customer?.customer_name || "Tamu Walk-in",
+        phoneNumber: booking.customer?.phone_number || undefined,
+        transactionDate: new Date(),
+        items,
+        subtotal: booking.subtotal || booking.grand_total,
+        discountAmount: booking.discount_amount || 0,
+        additionalFee: booking.additional_fee || 0,
+        additionalFeeNote: booking.additional_fee_note || undefined,
+        grandTotal: booking.grand_total,
+        paidAmountThisTime: paymentAmount,
+        paymentMethodName: methodName,
+        paymentType: pType,
+        totalPaidSoFar,
+        remainingBalance,
+        notes: booking.notes?.replace("[EDIT_UNLOCKED]", "").trim() || undefined,
+      }
+    }
+
     // PROSES SPLIT PEMBAYARAN
     if (isSplitPayment) {
       if (splitItems.length < 2) {
@@ -906,10 +972,11 @@ export default function PembayaranPage() {
 
       setIsSubmitting(true)
       try {
+        let lastCreatedPayment: Payment | null = null
         for (let i = 0; i < splitItems.length; i++) {
           const item = splitItems[i]
           const amt = Number(item.amount)
-          await createPayment({
+          const res = await createPayment({
             booking_id: selectedBookingForPay.booking_id,
             payment_method_id: Number(item.payment_method_id),
             payment_type: "CUSTOM",
@@ -917,9 +984,25 @@ export default function PembayaranPage() {
             reference_number: item.reference_number.trim() || undefined,
             notes: payNotes ? `[Split ${i + 1}/${splitItems.length}] ${payNotes}` : `[Split ${i + 1}/${splitItems.length}]`,
           })
+          if (res) lastCreatedPayment = res
         }
 
         toast.success(`Berhasil memproses Split Pembayaran (${splitItems.length} metode) senilai ${formatRupiah(totalSplitAmount)} (Lunas)!`)
+        
+        // Siapkan struk pembayaran
+        const methodNames = splitItems
+          .map((sp) => paymentMethods.find((pm) => String(pm.payment_method_id) === sp.payment_method_id)?.payment_method_name || "Split")
+          .join(" + ")
+        const rData = buildReceiptData(
+          selectedBookingForPay,
+          totalSplitAmount,
+          `Split (${methodNames})`,
+          "FULL",
+          lastCreatedPayment?.payment_number || undefined
+        )
+        setReceiptModalData(rData)
+        setReceiptModalOpen(true)
+
         setPaymentModalOpen(false)
         setSelectedBookingForPay(null)
         loadData()
@@ -940,7 +1023,7 @@ export default function PembayaranPage() {
 
     setIsSubmitting(true)
     try {
-      await createPayment({
+      const res = await createPayment({
         booking_id: selectedBookingForPay.booking_id,
         payment_method_id: Number(selectedMethodId),
         payment_type: "FULL",
@@ -948,7 +1031,20 @@ export default function PembayaranPage() {
         notes: payNotes || undefined,
       })
 
+      const selectedPm = paymentMethods.find((pm) => String(pm.payment_method_id) === selectedMethodId)
       toast.success(`Pembayaran Pelunasan ${formatRupiah(currentBalance)} berhasil dicatat!`)
+
+      // Siapkan struk pembayaran
+      const rData = buildReceiptData(
+        selectedBookingForPay,
+        currentBalance,
+        selectedPm?.payment_method_name || "Tunai",
+        "FULL",
+        res?.payment_number || undefined
+      )
+      setReceiptModalData(rData)
+      setReceiptModalOpen(true)
+
       setPaymentModalOpen(false)
       setSelectedBookingForPay(null)
       loadData()
@@ -957,6 +1053,73 @@ export default function PembayaranPage() {
       toast.error(msg)
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  // Helper untuk menyusun data struk transaksi dari model Booking
+  function buildBookingReceiptData(
+    booking: Booking,
+    paymentAmount?: number,
+    methodName?: string,
+    pType: string = "FULL",
+    receiptNum?: string
+  ): ReceiptData {
+    const breakdown = computeBookingPaymentBreakdown(booking)
+    const items: ReceiptItem[] = []
+
+    if (booking.details && booking.details.length > 0) {
+      for (const d of booking.details) {
+        let name = "Layanan Jetski"
+        if (d.item_type === "JETSKI") {
+          name = d.jetski_rate?.rate_name || d.rate_name_snapshot || "Paket Jetski"
+        } else if (d.item_type === "PARASAILING") {
+          name = d.parasailing_rate?.rate_name || d.rate_name_snapshot || "Paket Parasailing"
+        } else if (d.item_type === "DRONE") {
+          name = d.drone_rate?.rate_name || d.rate_name_snapshot || "Paket Drone"
+        }
+        items.push({
+          name,
+          qty: d.quantity || 1,
+          price: d.unit_price || d.unit_price_snapshot || 0,
+          total: (d.quantity || 1) * (d.unit_price || d.unit_price_snapshot || 0),
+        })
+      }
+    } else {
+      items.push({
+        name: "Layanan Safari Jetski",
+        qty: 1,
+        price: booking.grand_total,
+        total: booking.grand_total,
+      })
+    }
+
+    const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+    const lastPayment = validPayments[validPayments.length - 1]
+    const effectivePaidThisTime = paymentAmount ?? (lastPayment?.amount || breakdown.paidAmount)
+    const effectiveMethodName = methodName ?? (lastPayment?.payment_method?.payment_method_name || "Tunai / Transfer")
+    const effectiveReceiptNum = receiptNum || lastPayment?.payment_number || `REC-${booking.booking_number.slice(-6)}`
+
+    const totalPaidSoFar = breakdown.paidAmount
+    const remainingBalance = breakdown.balanceAmount
+
+    return {
+      receiptNumber: effectiveReceiptNum,
+      bookingNumber: booking.booking_number,
+      customerName: booking.customer?.customer_name || "Tamu Walk-in",
+      phoneNumber: booking.customer?.phone_number || undefined,
+      transactionDate: lastPayment?.payment_date || new Date(),
+      items,
+      subtotal: booking.subtotal || booking.grand_total,
+      discountAmount: booking.discount_amount || 0,
+      additionalFee: booking.additional_fee || 0,
+      additionalFeeNote: booking.additional_fee_note || undefined,
+      grandTotal: booking.grand_total,
+      paidAmountThisTime: effectivePaidThisTime,
+      paymentMethodName: effectiveMethodName,
+      paymentType: pType,
+      totalPaidSoFar,
+      remainingBalance,
+      notes: booking.notes?.replace("[EDIT_UNLOCKED]", "").trim() || undefined,
     }
   }
 
@@ -1089,6 +1252,33 @@ export default function PembayaranPage() {
           <span>Detail</span>
         </Button>
       ),
+    },
+    {
+      key: "print_receipt",
+      header: "Cetak Struk",
+      align: "center",
+      cell: (item) => {
+        const hasPaid = item.paid_amount > 0
+        if (!hasPaid) {
+          return <span className="text-muted-foreground text-xs font-mono">-</span>
+        }
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const rData = buildBookingReceiptData(item.rawBooking)
+              setReceiptModalData(rData)
+              setReceiptModalOpen(true)
+            }}
+            className="border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/40 font-semibold gap-1 text-xs h-8"
+            title="Cetak struk transaksi thermal bluetooth"
+          >
+            <Receipt className="size-3.5 text-orange-500" />
+            <span>Cetak</span>
+          </Button>
+        )
+      },
     },
     {
       key: "action",
@@ -1974,6 +2164,13 @@ export default function PembayaranPage() {
         onOpenChange={setDetailModalOpen}
         booking={selectedBookingForDetail}
         onOpenEdit={handleOpenEditModal}
+      />
+
+      {/* POP-UP MODAL 5: CETAK STRUK BLUETOOTH / THERMAL */}
+      <ReceiptModal
+        open={receiptModalOpen}
+        onOpenChange={setReceiptModalOpen}
+        data={receiptModalData}
       />
     </div>
   )

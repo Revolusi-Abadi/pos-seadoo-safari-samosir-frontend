@@ -18,6 +18,7 @@ import {
   Waves,
   X,
 } from "@phosphor-icons/react"
+import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -599,7 +600,7 @@ export function BookingDetailModal({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-2 pt-2">
+        <DialogFooter className="gap-2 pt-2 flex flex-col sm:flex-row justify-end">
           <Button
             type="button"
             variant="outline"
