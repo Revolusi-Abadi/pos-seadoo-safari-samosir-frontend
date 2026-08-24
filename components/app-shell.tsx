@@ -18,6 +18,7 @@ import {
   Pulse,
   ShieldCheck,
   SignOut,
+  Sparkle,
   SquaresFour,
   Tag,
   UserGear,
@@ -85,6 +86,7 @@ const menuGroups: MenuGroup[] = [
       { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "OPERATION_VIEW" },
       { href: "/operasional", label: "Operasional", icon: Pulse, permission: "OPERATION_VIEW" },
       { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
+      { href: "/update-paket", label: "Update Paket", icon: Sparkle, permission: "BOOKING_MANAGE" },
     ],
   },
   {
@@ -126,6 +128,7 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/antrean": ["Operasional & Transaksi", "Antrean Booking"],
   "/operasional": ["Operasional Rental"],
   "/pembayaran": ["Pembayaran POS"],
+  "/update-paket": ["Operasional & Transaksi", "Update Paket"],
   "/jetski": ["Master Data", "Armada Jetski"],
   "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
   "/rates/jetski": ["Master Data", "Tarif Jetski"],

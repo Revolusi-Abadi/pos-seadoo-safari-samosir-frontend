@@ -213,11 +213,11 @@ export default function OperasionalPage() {
     loadAllData()
   }, [])
 
-  // Filter pending bookings that are ready or awaiting payment for Check-In (excluding expired bookings)
+  // Filter pending bookings that are ready for Check-In (status PAYMENT / LUNAS / DP siap berangkat)
   const pendingCheckInBookings = useMemo(() => {
     return activeBookings.filter((b) => {
-      // Must be in valid active status
-      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT") return false
+      // Hanya tampilkan status PAYMENT atau CONFIRMED yang sudah memenuhi syarat bayar (Lunas/DP)
+      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT" || b.status === "CHECKED_IN") return false
 
       // Exclude expired bookings from operational quick list (they are viewable in /antrean)
       if (isBookingScheduleExpired(b)) return false
@@ -225,6 +225,10 @@ export default function OperasionalPage() {
       // Check if this booking is currently in use
       const alreadyInUse = operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
       if (alreadyInUse) return false
+
+      // Hanya booking yang siap check-in (status PAYMENT atau memiliki pembayaran DP/Lunas)
+      const payInfo = getBookingPaymentInfo(b)
+      if (b.status !== "PAYMENT" && !payInfo.isEligibleForCheckIn) return false
 
       // Keyword filter
       if (bookingSearch.trim()) {
@@ -957,31 +961,37 @@ export default function OperasionalPage() {
                 <TableRow>
                   <TableHead>No. Booking</TableHead>
                   <TableHead>Nama Tamu</TableHead>
+                  <TableHead>Tanggal</TableHead>
                   <TableHead>Jadwal & Durasi</TableHead>
                   <TableHead>Alokasi Armada</TableHead>
-                  <TableHead>Status Pembayaran</TableHead>
-                  <TableHead>Total Tagihan</TableHead>
                   <TableHead className="text-right">Aksi Pelepasan</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pendingCheckInBookings.map((b) => {
-                  const assignedJetski = b.details?.map((d) => d.jetski?.jetski_code).filter(Boolean).join(", ")
-                  const payInfo = getBookingPaymentInfo(b)
+                  const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
+                  const bookingDateDisplay = b.booking_date
+                    ? new Date(b.booking_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+                    : b.start_time
+                    ? new Date(b.start_time).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+                    : "-"
 
                   return (
                     <TableRow key={b.booking_id}>
-                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
-                        {b.booking_number}
+                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono text-xs">
+                        {bookingCodeDisplay}
                       </TableCell>
                       <TableCell>
-                        <div className="font-medium text-foreground flex items-center gap-1.5">
-                          <User className="size-4 text-muted-foreground" />
+                        <div className="font-medium text-foreground flex items-center gap-1.5 text-xs">
+                          <User className="size-3.5 text-muted-foreground" />
                           <span>{b.customer?.customer_name || "Tamu Walk-in"}</span>
                         </div>
                         {b.customer?.phone_number ? (
-                          <p className="text-xs text-muted-foreground ml-5.5">{b.customer.phone_number}</p>
+                          <p className="text-[11px] text-muted-foreground font-mono ml-5">{b.customer.phone_number}</p>
                         ) : null}
+                      </TableCell>
+                      <TableCell className="text-xs font-medium text-foreground whitespace-nowrap">
+                        {bookingDateDisplay}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-xs">
@@ -991,7 +1001,7 @@ export default function OperasionalPage() {
                             {new Date(b.end_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">
+                        <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
                           {b.duration_minutes} Menit
                         </p>
                       </TableCell>
@@ -1000,34 +1010,15 @@ export default function OperasionalPage() {
                           {b.details?.reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Unit Jetski
                         </Badge>
                       </TableCell>
-                      <TableCell>
-                        <Badge className={cn("border font-semibold text-xs", payInfo.badgeClass)}>
-                          {payInfo.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono font-medium text-sm text-foreground">
-                        {formatRupiah(b.grand_total)}
-                      </TableCell>
                       <TableCell className="text-right">
                         <PermissionGate permission="OPERATION_EXECUTE">
-                          {payInfo.isEligibleForCheckIn ? (
-                            <Button
-                              size="sm"
-                              onClick={() => handleOpenCheckInBooking(b)}
-                              className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-sm text-xs"
-                            >
-                              <NavigationArrow className="size-3.5" /> Check-In Tamu
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              render={<Link href="/pembayaran" />}
-                              className="border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1.5 font-medium text-xs"
-                            >
-                              <CreditCard className="size-3.5" /> Bayar di Kasir
-                            </Button>
-                          )}
+                          <Button
+                            size="sm"
+                            onClick={() => handleOpenCheckInBooking(b)}
+                            className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-sm text-xs"
+                          >
+                            <NavigationArrow className="size-3.5" /> Check-In Tamu
+                          </Button>
                         </PermissionGate>
                       </TableCell>
                     </TableRow>
@@ -1070,31 +1061,38 @@ export default function OperasionalPage() {
                 <TableRow>
                   <TableHead>No. Booking</TableHead>
                   <TableHead>Nama Tamu</TableHead>
-                  <TableHead>Durasi Sewa</TableHead>
+                  <TableHead>Tanggal</TableHead>
+                  <TableHead>Jadwal & Durasi</TableHead>
                   <TableHead>Armada Sedang Digunakan</TableHead>
-                  <TableHead>Status Biaya</TableHead>
                   <TableHead className="text-right">Aksi Operasional</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {activeSailingBookings.map((b) => {
                   const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
-                  const assignedCodes = bOps.map((o) => o.jetski?.jetski_code || `JSK-${o.jetski_id}`).join(", ")
-                  const payInfo = getBookingPaymentInfo(b)
+                  const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
+                  const bookingDateDisplay = b.booking_date
+                    ? new Date(b.booking_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+                    : b.start_time
+                    ? new Date(b.start_time).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+                    : "-"
 
                   return (
                     <TableRow key={b.booking_id}>
-                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono">
-                        {b.booking_number}
+                      <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono text-xs">
+                        {bookingCodeDisplay}
                       </TableCell>
                       <TableCell>
-                        <div className="font-medium text-foreground flex items-center gap-1.5">
-                          <User className="size-4 text-muted-foreground" />
+                        <div className="font-medium text-foreground flex items-center gap-1.5 text-xs">
+                          <User className="size-3.5 text-muted-foreground" />
                           <span>{b.customer?.customer_name || "Tamu"}</span>
                         </div>
                         {b.customer?.phone_number ? (
-                          <p className="text-xs text-muted-foreground ml-5.5">{b.customer.phone_number}</p>
+                          <p className="text-[11px] text-muted-foreground font-mono ml-5">{b.customer.phone_number}</p>
                         ) : null}
+                      </TableCell>
+                      <TableCell className="text-xs font-medium text-foreground whitespace-nowrap">
+                        {bookingDateDisplay}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-xs">
@@ -1120,31 +1118,16 @@ export default function OperasionalPage() {
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <Badge className={cn("border font-semibold text-xs", payInfo.badgeClass)}>
-                          {payInfo.label}
-                        </Badge>
-                      </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        <PermissionGate permission="OPERATION_EXECUTE">
                           <Button
                             size="sm"
-                            variant="outline"
-                            onClick={() => handleOpenExtend(b)}
-                            className="border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950/50 dark:text-orange-300 text-xs gap-1"
+                            onClick={() => handleOpenCheckOutBooking(b)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs"
                           >
-                            <Clock className="size-3.5" /> Extend
+                            <CheckCircle className="size-3.5" /> Check-Out ({bOps.length} Unit)
                           </Button>
-                          <PermissionGate permission="OPERATION_EXECUTE">
-                            <Button
-                              size="sm"
-                              onClick={() => handleOpenCheckOutBooking(b)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs"
-                            >
-                              <CheckCircle className="size-3.5" /> Check-Out ({bOps.length} Unit)
-                            </Button>
-                          </PermissionGate>
-                        </div>
+                        </PermissionGate>
                       </TableCell>
                     </TableRow>
                   )
