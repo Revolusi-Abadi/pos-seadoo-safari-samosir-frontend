@@ -196,11 +196,6 @@ export default function MasterCrewPage() {
   // Table Columns Generator
   const jetskiColumns: ColumnDef<PilotJetski>[] = [
     {
-      key: "id",
-      header: "ID",
-      cell: (item) => <span className="font-mono text-xs font-semibold text-muted-foreground">#{item.pilot_jetski_id}</span>,
-    },
-    {
       key: "name",
       header: "Nama Pilot Jetski",
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
@@ -236,11 +231,6 @@ export default function MasterCrewPage() {
 
   const parasailingColumns: ColumnDef<PilotParasailing>[] = [
     {
-      key: "id",
-      header: "ID",
-      cell: (item) => <span className="font-mono text-xs font-semibold text-muted-foreground">#{item.pilot_parasailing_id}</span>,
-    },
-    {
       key: "name",
       header: "Nama Pilot Parasailing (Speedboat)",
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
@@ -275,11 +265,6 @@ export default function MasterCrewPage() {
   ]
 
   const captainColumns: ColumnDef<Captain>[] = [
-    {
-      key: "id",
-      header: "ID",
-      cell: (item) => <span className="font-mono text-xs font-semibold text-muted-foreground">#{item.captain_id}</span>,
-    },
     {
       key: "name",
       header: "Nama Captain Drone",
