@@ -6,6 +6,7 @@ import {
   CheckCircle,
   Clock,
   CreditCard,
+  Eye,
   MagnifyingGlass,
   NavigationArrow,
   User,
@@ -42,6 +43,7 @@ import {
   getBookingPaymentInfo,
   isBookingScheduleExpired,
 } from "@/app/(backoffice)/operasional/page"
+import { BookingDetailModal } from "@/components/booking-detail-modal"
 
 type AntreanFilterType = "ALL" | "READY" | "UNPAID" | "EXPIRED"
 
@@ -59,6 +61,10 @@ export default function AntreanPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<string>("")
+
+  // State Modal Detail Booking
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
+  const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
 
   function loadData(silent = false) {
     if (!silent) setIsLoading(true)
@@ -243,37 +249,53 @@ export default function AntreanPage() {
         const payInfo = getBookingPaymentInfo(b)
 
         return (
-          <PermissionGate permission="OPERATION_EXECUTE">
-            {isExpired ? (
-              <Button
-                size="sm"
-                disabled
-                variant="outline"
-                className="border-rose-300 dark:border-rose-900 text-rose-500 opacity-60 cursor-not-allowed text-xs"
-                title="Jadwal sewa telah melewati batas jam selesai"
-              >
-                Jadwal Berakhir
-              </Button>
-            ) : payInfo.isEligibleForCheckIn ? (
-              <Button
-                size="sm"
-                variant="default"
-                render={<Link href="/operasional" />}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-sm text-xs"
-              >
-                <NavigationArrow className="size-3.5" /> Ke Operasional
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                render={<Link href="/pembayaran" />}
-                className="border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1.5 font-medium text-xs"
-              >
-                <CreditCard className="size-3.5" /> Bayar di Kasir
-              </Button>
-            )}
-          </PermissionGate>
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSelectedBookingForDetail(b)
+                setDetailModalOpen(true)
+              }}
+              className="border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 gap-1 font-semibold text-xs h-8"
+              title="Lihat rincian lengkap reservasi"
+            >
+              <Eye className="size-3.5" />
+              <span>Detail</span>
+            </Button>
+
+            <PermissionGate permission="OPERATION_EXECUTE">
+              {isExpired ? (
+                <Button
+                  size="sm"
+                  disabled
+                  variant="outline"
+                  className="border-rose-300 dark:border-rose-900 text-rose-500 opacity-60 cursor-not-allowed text-xs h-8"
+                  title="Jadwal sewa telah melewati batas jam selesai"
+                >
+                  Jadwal Berakhir
+                </Button>
+              ) : payInfo.isEligibleForCheckIn ? (
+                <Button
+                  size="sm"
+                  variant="default"
+                  render={<Link href="/operasional" />}
+                  className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-sm text-xs h-8"
+                >
+                  <NavigationArrow className="size-3.5" /> Ke Operasional
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link href="/pembayaran" />}
+                  className="border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1.5 font-medium text-xs h-8"
+                >
+                  <CreditCard className="size-3.5" /> Bayar di Kasir
+                </Button>
+              )}
+            </PermissionGate>
+          </div>
         )
       },
     },
@@ -304,7 +326,7 @@ export default function AntreanPage() {
               className="gap-1.5"
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
-              Segarkan Data
+              Segarkan
             </Button>
           </div>
         </div>
@@ -313,25 +335,25 @@ export default function AntreanPage() {
       {error ? (
         <Alert variant="destructive">
           <WarningCircle className="size-5" weight="fill" />
-          <AlertTitle>Gagal Memuat Antrean Booking</AlertTitle>
+          <AlertTitle>Gagal Memuat Antrean</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
-      {/* Metric Cards */}
+      {/* Metrics Header */}
       <MetricCardGrid cols={4}>
         <MetricCard
           title="Total Antrean"
           value={metrics.total}
-          description="Semua reservasi menunggu"
-          tone="neutral"
+          description="Reservasi aktif hari ini"
+          tone="orange"
           icon={<CalendarCheck className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
           title="Siap Check-In"
           value={metrics.ready}
-          description="Sudah lunas / bayar DP"
+          description="Lunas atau DP terbayar"
           tone="emerald"
           icon={<CheckCircle className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -387,6 +409,13 @@ export default function AntreanPage() {
             </Select>
           </div>
         }
+      />
+
+      {/* Modal Detail Booking */}
+      <BookingDetailModal
+        open={detailModalOpen}
+        onOpenChange={setDetailModalOpen}
+        booking={selectedBookingForDetail}
       />
     </div>
   )

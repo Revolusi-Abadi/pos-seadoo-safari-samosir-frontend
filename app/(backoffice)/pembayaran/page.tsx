@@ -8,6 +8,7 @@ import {
   Clock,
   CreditCard,
   CurrencyCircleDollar,
+  Eye,
   HandCoins,
   LockKeyOpen,
   Minus,
@@ -74,6 +75,7 @@ import {
   sectionHeroClass,
 } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
+import { BookingDetailModal } from "@/components/booking-detail-modal"
 
 export type BookingPaymentRow = {
   booking_id: number
@@ -176,6 +178,10 @@ export default function PembayaranPage() {
   // Modal Konfirmasi Pengajuan Perubahan Paket
   const [requestChangeModalOpen, setRequestChangeModalOpen] = useState<boolean>(false)
   const [bookingForChangeRequest, setBookingForChangeRequest] = useState<Booking | null>(null)
+
+  // Modal Detail Booking State
+  const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false)
+  const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
 
   // Modal Ubah Paket (Multi-Item Repeater)
   const [editModalOpen, setEditModalOpen] = useState<boolean>(false)
@@ -1005,6 +1011,21 @@ export default function PembayaranPage() {
 
         return (
           <div className="flex items-center justify-end gap-1.5">
+            {/* 1.8.0 Tombol Detail */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSelectedBookingForDetail(item.rawBooking)
+                setDetailModalOpen(true)
+              }}
+              className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
+              title="Lihat detail lengkap reservasi"
+            >
+              <Eye className="size-3.5 text-muted-foreground" />
+              <span>Detail</span>
+            </Button>
+
             {/* 1.8.1 Tombol Bayar (Jika belum lunas) */}
             {item.balance_amount > 0 ? (
               <PermissionGate permission="PAYMENT_MANAGE">
@@ -1972,6 +1993,14 @@ export default function PembayaranPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      {/* POP-UP MODAL 4: LIHAT DETAIL LENGKAP RESERVASI */}
+      <BookingDetailModal
+        open={detailModalOpen}
+        onOpenChange={setDetailModalOpen}
+        booking={selectedBookingForDetail}
+        onOpenEdit={handleOpenEditModal}
+      />
     </div>
   )
 }

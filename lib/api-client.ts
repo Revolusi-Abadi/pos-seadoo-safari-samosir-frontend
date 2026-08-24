@@ -669,6 +669,7 @@ export type BookingDetail = {
   quantity: number
   rate_name_snapshot?: string
   unit_price: number
+  unit_price_snapshot?: number
   duration_minutes: number
   discount_percent?: number
   discount_amount?: number
