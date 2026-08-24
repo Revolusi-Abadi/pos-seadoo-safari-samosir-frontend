@@ -22,6 +22,7 @@ import {
   Trash,
   User,
   WarningCircle,
+  Waves,
   X,
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
@@ -92,6 +93,30 @@ export type BookingPaymentRow = {
   rawBooking: Booking
 }
 
+export type EditJetskiRow = {
+  id: string
+  jetski_rate_id: string
+  quantity: number
+  discount_amount: string
+  discount_percent: string
+}
+
+export type EditParasailingRow = {
+  id: string
+  parasailing_rate_id: string
+  quantity: number
+  discount_amount: string
+  discount_percent: string
+}
+
+export type EditDroneRow = {
+  id: string
+  drone_rate_id: string
+  quantity: number
+  discount_amount: string
+  discount_percent: string
+}
+
 export function computeBookingPaymentBreakdown(b: Booking) {
   const validPayments = b.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
   const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b.order?.paid_amount || 0
@@ -148,11 +173,11 @@ export default function PembayaranPage() {
     { id: "2", payment_method_id: "", amount: "", reference_number: "" },
   ])
 
-  // Modal Konfirmasi Pengajuan Perubahan Paket (Untuk status yang sudah PAYMENT / LUNAS / DP)
+  // Modal Konfirmasi Pengajuan Perubahan Paket
   const [requestChangeModalOpen, setRequestChangeModalOpen] = useState<boolean>(false)
   const [bookingForChangeRequest, setBookingForChangeRequest] = useState<Booking | null>(null)
 
-  // Modal Ubah Paket (Untuk booking yang sudah di-unlock oleh SPV/Finance)
+  // Modal Ubah Paket (Multi-Item Repeater)
   const [editModalOpen, setEditModalOpen] = useState<boolean>(false)
   const [bookingForEdit, setBookingForEdit] = useState<Booking | null>(null)
   const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false)
@@ -161,14 +186,14 @@ export default function PembayaranPage() {
   const [editBookingDate, setEditBookingDate] = useState<string>("")
   const [editStartTime, setEditStartTime] = useState<string>("09:00")
   const [editIsFlexibleSchedule, setEditIsFlexibleSchedule] = useState<boolean>(false)
-  const [editJetskiRateId, setEditJetskiRateId] = useState<string>("")
-  const [editJetskiQuantity, setEditJetskiQuantity] = useState<number>(1)
-  const [editParasailingRateId, setEditParasailingRateId] = useState<string>("")
-  const [editDroneRateId, setEditDroneRateId] = useState<string>("")
+
+  // Multi-Item Rows State
+  const [editJetskiRows, setEditJetskiRows] = useState<EditJetskiRow[]>([])
+  const [editParasailingRows, setEditParasailingRows] = useState<EditParasailingRow[]>([])
+  const [editDroneRows, setEditDroneRows] = useState<EditDroneRow[]>([])
+
   const [editAdditionalFee, setEditAdditionalFee] = useState<string>("")
   const [editAdditionalFeeNote, setEditAdditionalFeeNote] = useState<string>("")
-  const [editDiscountAmount, setEditDiscountAmount] = useState<string>("")
-  const [editDiscountPercent, setEditDiscountPercent] = useState<string>("")
   const [editNotes, setEditNotes] = useState<string>("")
 
   // Master Rates
@@ -323,10 +348,9 @@ export default function PembayaranPage() {
     setBookingForChangeRequest(null)
   }
 
-  // Buka Pop Up Edit Paket (Setelah di-unlock oleh SPV)
+  // Buka Pop Up Edit Paket (Kasir - Multi-Item Repeater)
   function handleOpenEditModal(booking: Booking) {
     setBookingForEdit(booking)
-    const primaryDetail = booking.details?.[0]
 
     let initialDate = new Date().toISOString().split("T")[0]
     if (booking.booking_date) {
@@ -353,39 +377,189 @@ export default function PembayaranPage() {
     setEditStartTime(initialTime)
     setEditIsFlexibleSchedule(isFlexible)
 
-    setEditJetskiRateId(primaryDetail?.jetski_rate_id ? String(primaryDetail.jetski_rate_id) : (jetskiRates[0] ? String(jetskiRates[0].jetski_rate_id) : ""))
-    setEditJetskiQuantity(booking.details?.reduce((s, d) => s + (d.quantity || 1), 0) || 1)
-    setEditParasailingRateId(booking.parasailing_rate_id ? String(booking.parasailing_rate_id) : "NONE")
-    setEditDroneRateId(booking.drone_rate_id ? String(booking.drone_rate_id) : "NONE")
+    // Populate Jetski Rows dari booking.details (termasuk snapshot diskon tersimpan)
+    if (booking.details && booking.details.length > 0) {
+      const rows: EditJetskiRow[] = booking.details.map((d, i) => ({
+        id: String(d.booking_detail_id || i + 1),
+        jetski_rate_id: d.jetski_rate_id ? String(d.jetski_rate_id) : (jetskiRates[0] ? String(jetskiRates[0].jetski_rate_id) : ""),
+        quantity: d.quantity || 1,
+        discount_amount: d.discount_amount && d.discount_amount > 0 ? String(d.discount_amount) : "",
+        discount_percent: d.discount_percent && d.discount_percent > 0 ? String(d.discount_percent) : "",
+      }))
+      setEditJetskiRows(rows)
+    } else {
+      setEditJetskiRows([])
+    }
+
+    // Populate Parasailing Rows
+    if (booking.parasailing_rate_id) {
+      setEditParasailingRows([
+        {
+          id: "1",
+          parasailing_rate_id: String(booking.parasailing_rate_id),
+          quantity: 1,
+          discount_amount: "",
+          discount_percent: "",
+        },
+      ])
+    } else {
+      setEditParasailingRows([])
+    }
+
+    // Populate Drone Rows
+    if (booking.drone_rate_id) {
+      setEditDroneRows([
+        {
+          id: "1",
+          drone_rate_id: String(booking.drone_rate_id),
+          quantity: 1,
+          discount_amount: "",
+          discount_percent: "",
+        },
+      ])
+    } else {
+      setEditDroneRows([])
+    }
+
     setEditAdditionalFee(booking.additional_fee ? String(booking.additional_fee) : "")
     setEditAdditionalFeeNote(booking.additional_fee_note || "")
-    setEditDiscountAmount(booking.discount_amount ? String(booking.discount_amount) : "")
-    setEditDiscountPercent(booking.discount_percent ? String(booking.discount_percent) : "")
     setEditNotes(booking.notes?.replace("[EDIT_UNLOCKED]", "").trim() || "")
 
     setEditModalOpen(true)
   }
 
-  // Kalkulasi live preview saat kasir mengubah rincian paket di modal edit
+  // Handlers untuk Edit Multi-Item
+  function addEditJetskiRow() {
+    const defaultRateId = jetskiRates[0] ? String(jetskiRates[0].jetski_rate_id) : ""
+    setEditJetskiRows((prev) => [
+      ...prev,
+      { id: String(Date.now()), jetski_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
+    ])
+  }
+
+  function removeEditJetskiRow(id: string) {
+    setEditJetskiRows((prev) => prev.filter((r) => r.id !== id))
+  }
+
+  function updateEditJetskiRow(id: string, field: keyof EditJetskiRow, value: any) {
+    setEditJetskiRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+  }
+
+  function addEditParasailingRow() {
+    const defaultRateId = parasailingRates[0] ? String(parasailingRates[0].parasailing_rate_id) : ""
+    setEditParasailingRows((prev) => [
+      ...prev,
+      { id: String(Date.now()), parasailing_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
+    ])
+  }
+
+  function removeEditParasailingRow(id: string) {
+    setEditParasailingRows((prev) => prev.filter((r) => r.id !== id))
+  }
+
+  function updateEditParasailingRow(id: string, field: keyof EditParasailingRow, value: any) {
+    setEditParasailingRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+  }
+
+  function addEditDroneRow() {
+    const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
+    setEditDroneRows((prev) => [
+      ...prev,
+      { id: String(Date.now()), drone_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
+    ])
+  }
+
+  function removeEditDroneRow(id: string) {
+    setEditDroneRows((prev) => prev.filter((r) => r.id !== id))
+  }
+
+  function updateEditDroneRow(id: string, field: keyof EditDroneRow, value: any) {
+    setEditDroneRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+  }
+
+  // Kalkulasi Live Preview Modal Edit Multi-Item
   const editPreviewCalculation = useMemo(() => {
-    const rate = jetskiRates.find((r) => String(r.jetski_rate_id) === editJetskiRateId) ?? jetskiRates[0]
-    const pRate = editParasailingRateId && editParasailingRateId !== "NONE" ? parasailingRates.find((p) => String(p.parasailing_rate_id) === editParasailingRateId) : null
-    const dRate = editDroneRateId && editDroneRateId !== "NONE" ? droneRates.find((d) => String(d.drone_rate_id) === editDroneRateId) : null
+    let jetskiGross = 0
+    let jetskiDisc = 0
+    let jetskiNet = 0
+    let maxJetskiDuration = 0
 
-    const duration = rate?.duration_minutes || 30
-    const jPrice = (rate?.price || 0) * editJetskiQuantity
-    const pPrice = pRate?.price || 0
-    const dPrice = dRate?.price || 0
+    const jItems = editJetskiRows.map((row) => {
+      const rate = jetskiRates.find((r) => String(r.jetski_rate_id) === row.jetski_rate_id) ?? jetskiRates[0]
+      const price = rate?.price || 0
+      const duration = rate?.duration_minutes || 30
+      if (duration > maxJetskiDuration) maxJetskiDuration = duration
+
+      const qty = Math.max(1, row.quantity)
+      const gross = price * qty
+      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pctVal = (gross * pct) / 100
+      const disc = Math.min(gross, pctVal + amt)
+      const net = Math.max(0, gross - disc)
+
+      jetskiGross += gross
+      jetskiDisc += disc
+      jetskiNet += net
+
+      return { row, rate, price, duration, qty, gross, disc, net }
+    })
+
+    let parasailingGross = 0
+    let parasailingDisc = 0
+    let parasailingNet = 0
+    let maxParasailingDuration = 0
+
+    const pItems = editParasailingRows.map((row) => {
+      const rate = parasailingRates.find((r) => String(r.parasailing_rate_id) === row.parasailing_rate_id) ?? parasailingRates[0]
+      const price = rate?.price || 0
+      const duration = rate?.duration_minutes || 15
+      if (duration > maxParasailingDuration) maxParasailingDuration = duration
+
+      const qty = Math.max(1, row.quantity)
+      const gross = price * qty
+      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pctVal = (gross * pct) / 100
+      const disc = Math.min(gross, pctVal + amt)
+      const net = Math.max(0, gross - disc)
+
+      parasailingGross += gross
+      parasailingDisc += disc
+      parasailingNet += net
+
+      return { row, rate, price, duration, qty, gross, disc, net }
+    })
+
+    let droneGross = 0
+    let droneDisc = 0
+    let droneNet = 0
+
+    const dItems = editDroneRows.map((row) => {
+      const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
+      const price = rate?.price || 0
+
+      const qty = Math.max(1, row.quantity)
+      const gross = price * qty
+      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pctVal = (gross * pct) / 100
+      const disc = Math.min(gross, pctVal + amt)
+      const net = Math.max(0, gross - disc)
+
+      droneGross += gross
+      droneDisc += disc
+      droneNet += net
+
+      return { row, rate, price, qty, gross, disc, net }
+    })
+
     const addFee = Math.max(0, Number(editAdditionalFee) || 0)
-
-    const sub = jPrice + pPrice + dPrice + addFee
-    const discPct = Math.min(100, Math.max(0, Number(editDiscountPercent) || 0))
-    const discAmt = Math.max(0, Number(editDiscountAmount) || 0)
-    const pctDeduction = (sub * discPct) / 100
-    const totDisc = Math.min(sub, pctDeduction + discAmt)
+    const sub = jetskiGross + parasailingGross + droneGross + addFee
+    const totDisc = jetskiDisc + parasailingDisc + droneDisc
     const gTotal = Math.max(0, sub - totDisc)
+    const duration = Math.max(maxJetskiDuration, maxParasailingDuration, 30)
 
-    // Estimasi jam mulai dan selesai
     let startIso = new Date().toISOString()
     let endIso = new Date().toISOString()
     let endTimeStr = "00:00"
@@ -415,18 +589,14 @@ export default function PembayaranPage() {
     const overpaid = Math.max(0, alreadyPaid - gTotal)
 
     return {
-      rate,
-      pRate,
-      dRate,
+      jItems,
+      pItems,
+      dItems,
       durationMinutes: duration,
       startIso,
       endIso,
       endTimeStr,
       isFlexible: editIsFlexibleSchedule,
-      jetskiPrice: jPrice,
-      parasailingPrice: pPrice,
-      dronePrice: dPrice,
-      additionalFee: addFee,
       subtotal: sub,
       totalDiscount: totDisc,
       grandTotal: gTotal,
@@ -438,13 +608,10 @@ export default function PembayaranPage() {
     jetskiRates,
     parasailingRates,
     droneRates,
-    editJetskiRateId,
-    editJetskiQuantity,
-    editParasailingRateId,
-    editDroneRateId,
+    editJetskiRows,
+    editParasailingRows,
+    editDroneRows,
     editAdditionalFee,
-    editDiscountPercent,
-    editDiscountAmount,
     editStartTime,
     editBookingDate,
     editIsFlexibleSchedule,
@@ -456,34 +623,87 @@ export default function PembayaranPage() {
     event.preventDefault()
     if (!bookingForEdit) return
 
-    if (!editPreviewCalculation.rate) {
-      toast.error("Pilih paket tarif jetski.")
+    const hasJetski = editPreviewCalculation.jItems.length > 0
+    const hasParasailing = editPreviewCalculation.pItems.length > 0
+    const hasDrone = editPreviewCalculation.dItems.length > 0
+
+    if (!hasJetski && !hasParasailing && !hasDrone) {
+      toast.error("Pilih minimal salah satu paket (Jetski, Parasailing, atau Drone).")
       return
+    }
+
+    // Validasi range diskon per baris
+    for (let i = 0; i < editJetskiRows.length; i++) {
+      const pct = Number(editJetskiRows[i].discount_percent) || 0
+      const amt = Number(editJetskiRows[i].discount_amount) || 0
+      if (pct < 0 || pct > 100) {
+        toast.error(`Diskon persen pada Jetski #${i + 1} harus berada di antara 0% sampai 100%.`)
+        return
+      }
+      if (amt < 0) {
+        toast.error(`Diskon nominal pada Jetski #${i + 1} tidak boleh bernilai negatif.`)
+        return
+      }
+    }
+
+    for (let i = 0; i < editParasailingRows.length; i++) {
+      const pct = Number(editParasailingRows[i].discount_percent) || 0
+      const amt = Number(editParasailingRows[i].discount_amount) || 0
+      if (pct < 0 || pct > 100) {
+        toast.error(`Diskon persen pada Parasailing #${i + 1} harus berada di antara 0% sampai 100%.`)
+        return
+      }
+      if (amt < 0) {
+        toast.error(`Diskon nominal pada Parasailing #${i + 1} tidak boleh bernilai negatif.`)
+        return
+      }
+    }
+
+    for (let i = 0; i < editDroneRows.length; i++) {
+      const pct = Number(editDroneRows[i].discount_percent) || 0
+      const amt = Number(editDroneRows[i].discount_amount) || 0
+      if (pct < 0 || pct > 100) {
+        toast.error(`Diskon persen pada Drone #${i + 1} harus berada di antara 0% sampai 100%.`)
+        return
+      }
+      if (amt < 0) {
+        toast.error(`Diskon nominal pada Drone #${i + 1} tidak boleh bernilai negatif.`)
+        return
+      }
     }
 
     setIsSavingEdit(true)
     try {
+      const details = []
+      for (const item of editPreviewCalculation.jItems) {
+        if (item.rate) {
+          details.push({
+            jetski_rate_id: item.rate.jetski_rate_id,
+            quantity: item.qty,
+            unit_price: item.price,
+            price: item.price,
+            duration_minutes: item.duration,
+            discount_percent: Number(item.row.discount_percent) || 0,
+            discount_amount: Number(item.row.discount_amount) || 0,
+          })
+        }
+      }
+
+      const primaryParasailing = editPreviewCalculation.pItems[0]?.rate
+      const primaryDrone = editPreviewCalculation.dItems[0]?.rate
+
       await updateBooking(bookingForEdit.booking_id, {
         booking_date: editBookingDate || bookingForEdit.booking_date,
         start_time: editPreviewCalculation.startIso,
         end_time: editPreviewCalculation.endIso,
         duration_minutes: editPreviewCalculation.durationMinutes,
-        parasailing_rate_id: editPreviewCalculation.pRate?.parasailing_rate_id,
-        drone_rate_id: editPreviewCalculation.dRate?.drone_rate_id,
-        additional_fee: editPreviewCalculation.additionalFee > 0 ? editPreviewCalculation.additionalFee : undefined,
+        parasailing_rate_id: primaryParasailing ? primaryParasailing.parasailing_rate_id : undefined,
+        drone_rate_id: primaryDrone ? primaryDrone.drone_rate_id : undefined,
+        additional_fee: Math.max(0, Number(editAdditionalFee) || 0) > 0 ? Number(editAdditionalFee) : undefined,
         additional_fee_note: editAdditionalFeeNote.trim() || undefined,
-        discount_percent: Number(editDiscountPercent) > 0 ? Number(editDiscountPercent) : undefined,
-        discount_amount: Number(editDiscountAmount) > 0 ? Number(editDiscountAmount) : undefined,
+        discount_amount: editPreviewCalculation.totalDiscount > 0 ? editPreviewCalculation.totalDiscount : undefined,
         notes: editNotes.trim() || undefined,
-        details: [
-          {
-            jetski_rate_id: editPreviewCalculation.rate.jetski_rate_id,
-            quantity: editJetskiQuantity,
-            unit_price: editPreviewCalculation.rate.price,
-            price: editPreviewCalculation.rate.price,
-            duration_minutes: editPreviewCalculation.durationMinutes,
-          },
-        ],
+        details,
       })
 
       toast.success(
@@ -500,7 +720,7 @@ export default function PembayaranPage() {
     }
   }
 
-  // Hitung total split yang sudah diinput
+  // Submit Pembayaran dari Modal Pop-Up
   const totalSplitAmount = useMemo(() => {
     return splitItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
   }, [splitItems])
@@ -566,7 +786,6 @@ export default function PembayaranPage() {
     })
   }
 
-  // Submit Pembayaran dari Modal Pop-Up
   async function handleProcessPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -582,14 +801,13 @@ export default function PembayaranPage() {
 
     const currentBalance = activeModalBreakdown?.balanceAmount || 0
 
-    // PROSES SPLIT PEMBAYARAN (PELUNASAN MULTI-METODE)
+    // PROSES SPLIT PEMBAYARAN
     if (isSplitPayment) {
       if (splitItems.length < 2) {
         toast.error("Split pembayaran membutuhkan minimal 2 split metode.")
         return
       }
 
-      // Validasi tiap baris split
       for (let i = 0; i < splitItems.length; i++) {
         const item = splitItems[i]
         if (!item.payment_method_id) {
@@ -640,7 +858,7 @@ export default function PembayaranPage() {
       return
     }
 
-    // PROSES PEMBAYARAN TUNGGAL (100% LUNAS)
+    // PROSES PEMBAYARAN TUNGGAL
     if (!selectedMethodId) {
       toast.error("Pilih metode pembayaran.")
       return
@@ -802,27 +1020,26 @@ export default function PembayaranPage() {
             ) : null}
 
             {/* 1.8.2 Tombol Ubah */}
-            {isPaid ? (
-              item.isUnlocked ? (
-                <Button
-                  size="sm"
-                  onClick={() => handleOpenEditModal(item.rawBooking)}
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-semibold gap-1 text-xs h-8 shadow-xs"
-                >
-                  <LockKeyOpen className="size-3.5" />
-                  <span>Ubah Paket</span>
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleOpenChangeRequest(item.rawBooking)}
-                  className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold gap-1 text-xs h-8"
-                >
-                  <NotePencil className="size-3.5" />
-                  <span>Ubah</span>
-                </Button>
-              )
+            {item.status_payment === "BELUM_BAYAR" || item.isUnlocked ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleOpenEditModal(item.rawBooking)}
+                className="border-orange-500/50 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/40 font-semibold gap-1 text-xs h-8"
+              >
+                <NotePencil className="size-3.5" />
+                <span>Ubah</span>
+              </Button>
+            ) : isPaid ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleOpenChangeRequest(item.rawBooking)}
+                className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold gap-1 text-xs h-8"
+              >
+                <NotePencil className="size-3.5" />
+                <span>Ubah</span>
+              </Button>
             ) : null}
           </div>
         )
@@ -921,7 +1138,7 @@ export default function PembayaranPage() {
         className="border-orange-500/40"
       />
 
-      {/* POP-UP MODAL 1: PROSES PEMBAYARAN POS (MUNCUL SAAT AKSI BAYAR) */}
+      {/* POP-UP MODAL 1: PROSES PEMBAYARAN POS */}
       <Dialog
         open={paymentModalOpen}
         onOpenChange={(open) => {
@@ -963,7 +1180,6 @@ export default function PembayaranPage() {
                   </Badge>
                 </div>
 
-                {/* Perhitungan Tagihan (Total Harga - DP) */}
                 <div className="grid grid-cols-3 gap-2 border-t border-orange-200/60 dark:border-orange-900/60 pt-2 text-center">
                   <div className="bg-background/80 p-2 rounded-lg border border-border">
                     <span className="text-[10px] text-muted-foreground block">Total Tagihan</span>
@@ -1011,7 +1227,6 @@ export default function PembayaranPage() {
                   </button>
                 </div>
 
-                {/* Form Split Payment */}
                 {isSplitPayment ? (
                   <div className="space-y-3 pt-2 border-t border-border">
                     <div className="flex items-center justify-between">
@@ -1103,7 +1318,6 @@ export default function PembayaranPage() {
                     </div>
                   </div>
                 ) : (
-                  /* Form Single Payment */
                   <div className="space-y-3 pt-2 border-t border-border">
                     <div>
                       <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
@@ -1240,7 +1454,7 @@ export default function PembayaranPage() {
         </DialogContent>
       </Dialog>
 
-      {/* POP-UP MODAL 3: FORMULIR UBAH PAKET KASIR (SETELAH DI-UNLOCK OLEH SPV) */}
+      {/* POP-UP MODAL 3: FORMULIR UBAH PAKET KASIR (MULTI-ITEM REPEATER) */}
       <Dialog
         open={editModalOpen}
         onOpenChange={(open) => {
@@ -1250,7 +1464,7 @@ export default function PembayaranPage() {
           }
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-center gap-2 text-amber-600">
               <LockKeyOpen className="size-6" weight="bold" />
@@ -1259,20 +1473,20 @@ export default function PembayaranPage() {
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">
-              Otorisasi Supervisor aktif. Sesuaikan paket atau jadwal sesuai permintaan tamu.
+              Ubah atau sesuaikan multi-item paket jetski, parasailing, drone, jadwal, serta diskon per item.
             </DialogDescription>
           </DialogHeader>
 
           {bookingForEdit ? (
             <form onSubmit={handleSaveBookingEdit} className="space-y-4 my-2">
               {/* Header Info */}
-              <div className="rounded-xl border border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/40 p-3.5 space-y-2 text-xs">
+              <div className="rounded-xl border border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/40 p-3 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
                     {bookingForEdit.booking_number.slice(-7)} ({bookingForEdit.booking_number})
                   </span>
                   <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[10px] font-bold">
-                    Izin Edit Terbuka
+                    Mode Edit Aktif
                   </Badge>
                 </div>
                 <p className="font-semibold text-foreground">
@@ -1281,7 +1495,7 @@ export default function PembayaranPage() {
                 </p>
               </div>
 
-              {/* 1. Tipe Jadwal Sewa */}
+              {/* 1. Jadwal Sewa */}
               <div className="space-y-2 rounded-xl border border-border p-3 bg-muted/20">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1">
@@ -1351,142 +1565,361 @@ export default function PembayaranPage() {
                 </div>
               </div>
 
-              {/* 2. Pilihan Paket & Jumlah Unit Jetski */}
-              <div className="space-y-2 rounded-xl border border-border p-3 bg-muted/20">
-                <span className="text-xs font-semibold text-foreground">Paket Jetski & Armada</span>
-                <div className="grid gap-2.5 sm:grid-cols-2 pt-1">
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">Paket Tarif Jetski *</label>
-                    <Select value={editJetskiRateId} onValueChange={(val) => setEditJetskiRateId(val ?? "")}>
-                      <SelectTrigger className="mt-1 h-8 text-xs bg-background">
-                        <SelectValue placeholder="Pilih Tarif" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {jetskiRates.map((r) => (
-                          <SelectItem key={r.jetski_rate_id} value={String(r.jetski_rate_id)}>
-                            {r.rate_name} ({r.duration_minutes} mnt - {formatRupiah(r.price)})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">Jumlah Jetski *</label>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditJetskiQuantity((q) => Math.max(1, q - 1))}
-                        className="h-8 w-8 p-0"
-                      >
-                        <Minus className="size-3.5" />
-                      </Button>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="37"
-                        value={editJetskiQuantity}
-                        onChange={(e) => setEditJetskiQuantity(Math.max(1, Number(e.target.value) || 1))}
-                        className="h-8 text-center font-bold text-xs font-mono bg-background"
-                        required
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditJetskiQuantity((q) => q + 1)}
-                        className="h-8 w-8 p-0"
-                      >
-                        <Plus className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
+              {/* 2. Multi-Item Paket Jetski */}
+              <div className="rounded-xl border border-orange-500/40 bg-orange-500/5 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Waves className="size-4 text-orange-500" />
+                    <span>Paket Safari Jetski</span>
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={addEditJetskiRow}
+                    className="h-6 text-[10px] gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400"
+                  >
+                    <Plus className="size-3" /> Tambah Jetski
+                  </Button>
                 </div>
+
+                {editJetskiRows.length > 0 ? (
+                  <div className="space-y-2">
+                    {editJetskiRows.map((row, idx) => (
+                      <div key={row.id} className="rounded-lg border border-border/80 bg-background p-2.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-orange-600 dark:text-orange-400">Jetski #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeEditJetskiRow(row.id)}
+                            className="text-rose-500 hover:text-rose-700"
+                            title="Hapus paket jetski ini"
+                          >
+                            <Trash className="size-3.5" />
+                          </button>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-12 items-center">
+                          <div className="sm:col-span-8">
+                            <Select
+                              value={row.jetski_rate_id}
+                              onValueChange={(val) => updateEditJetskiRow(row.id, "jetski_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {jetskiRates.map((r) => (
+                                  <SelectItem key={r.jetski_rate_id} value={String(r.jetski_rate_id)}>
+                                    {r.rate_name} ({r.duration_minutes} mnt - {formatRupiah(r.price)})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4 flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => updateEditJetskiRow(row.id, "quantity", Math.max(1, row.quantity - 1))}
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <Minus className="size-3" />
+                            </Button>
+                            <Input
+                              type="number"
+                              min="1"
+                              max="37"
+                              value={row.quantity}
+                              onChange={(e) => updateEditJetskiRow(row.id, "quantity", Math.max(1, Number(e.target.value) || 1))}
+                              className="h-8 text-center font-bold text-xs bg-card"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => updateEditJetskiRow(row.id, "quantity", Math.min(37, row.quantity + 1))}
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <Plus className="size-3" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                          <Input
+                            type="number"
+                            min="0"
+                            placeholder="Diskon Nominal (Rp)"
+                            value={row.discount_amount}
+                            onChange={(e) => updateEditJetskiRow(row.id, "discount_amount", e.target.value)}
+                            className="h-7 text-[11px] font-mono bg-muted/20"
+                          />
+                          <Input
+                            type="number"
+                            min="0"
+                            max="100"
+                            placeholder="Diskon Persen (%)"
+                            value={row.discount_percent}
+                            onChange={(e) => updateEditJetskiRow(row.id, "discount_percent", e.target.value)}
+                            className="h-7 text-[11px] font-mono bg-muted/20"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center text-[11px] text-muted-foreground py-2 border border-dashed rounded-md bg-background/50">
+                    Tidak ada paket jetski yang dipilih.
+                  </p>
+                )}
               </div>
 
-              {/* 3. Add-ons Parasailing & Drone */}
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <div>
-                  <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                    <Parachute className="size-3.5 text-sky-500" />
-                    <span>Parasailing (Opsional)</span>
-                  </label>
-                  <Select
-                    value={editParasailingRateId || "NONE"}
-                    onValueChange={(val) => setEditParasailingRateId(val === "NONE" ? "" : (val ?? ""))}
+              {/* 3. Multi-Item Parasailing */}
+              <div className="rounded-xl border border-sky-500/40 bg-sky-500/5 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <Parachute className="size-4 text-sky-500" />
+                    <span>Paket Parasailing</span>
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={addEditParasailingRow}
+                    className="h-6 text-[10px] gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400"
                   >
-                    <SelectTrigger className="mt-1 h-8 text-xs bg-background">
-                      <SelectValue placeholder="Tidak ambil" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NONE">— Tidak Ambil —</SelectItem>
-                      {parasailingRates.map((pr) => (
-                        <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
-                          {pr.rate_name} ({formatRupiah(pr.price)})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <Plus className="size-3" /> Tambah Parasailing
+                  </Button>
                 </div>
-                <div>
-                  <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                    <AirplaneTilt className="size-3.5 text-purple-500" />
-                    <span>Drone (Opsional)</span>
-                  </label>
-                  <Select
-                    value={editDroneRateId || "NONE"}
-                    onValueChange={(val) => setEditDroneRateId(val === "NONE" ? "" : (val ?? ""))}
-                  >
-                    <SelectTrigger className="mt-1 h-8 text-xs bg-background">
-                      <SelectValue placeholder="Tidak ambil" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NONE">— Tidak Ambil —</SelectItem>
-                      {droneRates.map((dr) => (
-                        <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                          {dr.rate_name} ({formatRupiah(dr.price)})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+
+                {editParasailingRows.length > 0 ? (
+                  <div className="space-y-2">
+                    {editParasailingRows.map((row, idx) => (
+                      <div key={row.id} className="rounded-lg border border-border/80 bg-background p-2.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-sky-600 dark:text-sky-400">Parasailing #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeEditParasailingRow(row.id)}
+                            className="text-rose-500 hover:text-rose-700"
+                            title="Hapus paket parasailing ini"
+                          >
+                            <Trash className="size-3.5" />
+                          </button>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-12 items-center">
+                          <div className="sm:col-span-8">
+                            <Select
+                              value={row.parasailing_rate_id}
+                              onValueChange={(val) => updateEditParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif Parasailing" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {parasailingRates.map((pr) => (
+                                  <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
+                                    {pr.rate_name} ({formatRupiah(pr.price)})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4 flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => updateEditParasailingRow(row.id, "quantity", Math.max(1, row.quantity - 1))}
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <Minus className="size-3" />
+                            </Button>
+                            <Input
+                              type="number"
+                              min="1"
+                              max="20"
+                              value={row.quantity}
+                              onChange={(e) => updateEditParasailingRow(row.id, "quantity", Math.max(1, Number(e.target.value) || 1))}
+                              className="h-8 text-center font-bold text-xs bg-card"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => updateEditParasailingRow(row.id, "quantity", Math.min(20, row.quantity + 1))}
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <Plus className="size-3" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                          <Input
+                            type="number"
+                            min="0"
+                            placeholder="Diskon Nominal (Rp)"
+                            value={row.discount_amount}
+                            onChange={(e) => updateEditParasailingRow(row.id, "discount_amount", e.target.value)}
+                            className="h-7 text-[11px] font-mono bg-muted/20"
+                          />
+                          <Input
+                            type="number"
+                            min="0"
+                            max="100"
+                            placeholder="Diskon Persen (%)"
+                            value={row.discount_percent}
+                            onChange={(e) => updateEditParasailingRow(row.id, "discount_percent", e.target.value)}
+                            className="h-7 text-[11px] font-mono bg-muted/20"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center text-[11px] text-muted-foreground py-2 border border-dashed rounded-md bg-background/50">
+                    Tidak ada paket parasailing yang dipilih.
+                  </p>
+                )}
               </div>
 
-              {/* 4. Diskon */}
+              {/* 4. Multi-Item Drone */}
+              <div className="rounded-xl border border-purple-500/40 bg-purple-500/5 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <AirplaneTilt className="size-4 text-purple-500" />
+                    <span>Paket Dokumentasi Drone</span>
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={addEditDroneRow}
+                    className="h-6 text-[10px] gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400"
+                  >
+                    <Plus className="size-3" /> Tambah Drone
+                  </Button>
+                </div>
+
+                {editDroneRows.length > 0 ? (
+                  <div className="space-y-2">
+                    {editDroneRows.map((row, idx) => (
+                      <div key={row.id} className="rounded-lg border border-border/80 bg-background p-2.5 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-purple-600 dark:text-purple-400">Drone #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeEditDroneRow(row.id)}
+                            className="text-rose-500 hover:text-rose-700"
+                            title="Hapus paket drone ini"
+                          >
+                            <Trash className="size-3.5" />
+                          </button>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-12 items-center">
+                          <div className="sm:col-span-8">
+                            <Select
+                              value={row.drone_rate_id}
+                              onValueChange={(val) => updateEditDroneRow(row.id, "drone_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif Drone" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {droneRates.map((dr) => (
+                                  <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                    {dr.rate_name} — {formatRupiah(dr.price)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4 flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => updateEditDroneRow(row.id, "quantity", Math.max(1, row.quantity - 1))}
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <Minus className="size-3" />
+                            </Button>
+                            <Input
+                              type="number"
+                              min="1"
+                              max="10"
+                              value={row.quantity}
+                              onChange={(e) => updateEditDroneRow(row.id, "quantity", Math.max(1, Number(e.target.value) || 1))}
+                              className="h-8 text-center font-bold text-xs bg-card"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              onClick={() => updateEditDroneRow(row.id, "quantity", Math.min(10, row.quantity + 1))}
+                              className="h-8 w-8 shrink-0"
+                            >
+                              <Plus className="size-3" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                          <Input
+                            type="number"
+                            min="0"
+                            placeholder="Diskon Nominal (Rp)"
+                            value={row.discount_amount}
+                            onChange={(e) => updateEditDroneRow(row.id, "discount_amount", e.target.value)}
+                            className="h-7 text-[11px] font-mono bg-muted/20"
+                          />
+                          <Input
+                            type="number"
+                            min="0"
+                            max="100"
+                            placeholder="Diskon Persen (%)"
+                            value={row.discount_percent}
+                            onChange={(e) => updateEditDroneRow(row.id, "discount_percent", e.target.value)}
+                            className="h-7 text-[11px] font-mono bg-muted/20"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center text-[11px] text-muted-foreground py-2 border border-dashed rounded-md bg-background/50">
+                    Tidak ada paket drone yang dipilih.
+                  </p>
+                )}
+              </div>
+
+              {/* 5. Biaya Tambahan & Catatan */}
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div>
-                  <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                    <Tag className="size-3 text-emerald-500" />
-                    <span>Diskon Nominal (Rp)</span>
-                  </label>
+                  <label className="text-[11px] font-medium text-muted-foreground">Biaya Tambahan (Rp)</label>
                   <Input
                     type="number"
                     min="0"
                     placeholder="0"
-                    value={editDiscountAmount}
-                    onChange={(e) => setEditDiscountAmount(e.target.value)}
+                    value={editAdditionalFee}
+                    onChange={(e) => setEditAdditionalFee(e.target.value)}
                     className="mt-1 h-8 font-mono text-xs bg-background"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                    <Percent className="size-3 text-emerald-500" />
-                    <span>Diskon Persen (%)</span>
-                  </label>
+                  <label className="text-[11px] font-medium text-muted-foreground">Keterangan Biaya Tambahan</label>
                   <Input
-                    type="number"
-                    min="0"
-                    max="100"
-                    placeholder="0"
-                    value={editDiscountPercent}
-                    onChange={(e) => setEditDiscountPercent(e.target.value)}
-                    className="mt-1 h-8 font-mono text-xs bg-background"
+                    placeholder="Keterangan biaya"
+                    value={editAdditionalFeeNote}
+                    onChange={(e) => setEditAdditionalFeeNote(e.target.value)}
+                    className="mt-1 h-8 text-xs bg-background"
                   />
                 </div>
               </div>
 
-              {/* Live Preview Kalkulasi Tagihan Baru & Rekonsiliasi DP */}
+              {/* Live Preview Kalkulasi Tagihan Baru & Rekonsiliasi Kas */}
               <div className="rounded-xl border border-orange-500/40 bg-orange-50/50 dark:bg-orange-950/30 p-3 text-xs space-y-1.5">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Total Tagihan Baru:</span>

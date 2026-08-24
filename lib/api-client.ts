@@ -670,6 +670,8 @@ export type BookingDetail = {
   rate_name_snapshot?: string
   unit_price: number
   duration_minutes: number
+  discount_percent?: number
+  discount_amount?: number
   subtotal?: number
   amount?: number
   jetski_id?: number | null
@@ -714,6 +716,8 @@ export type CreateBookingDetailInput = {
   unit_price?: number
   price?: number
   duration_minutes?: number
+  discount_percent?: number
+  discount_amount?: number
   jetski_id?: number
 }
 
