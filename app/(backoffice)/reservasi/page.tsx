@@ -317,8 +317,8 @@ export default function ReservasiPage() {
       const duration = rate?.duration_minutes || 30
       if (duration > maxDuration) maxDuration = duration
 
-      const qty = 1
-      totalQty += 1
+      const qty = Math.max(1, Number(row.quantity) || 1)
+      totalQty += qty
       const gross = price * qty
       const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = Math.max(0, Number(row.discount_amount) || 0)
@@ -362,8 +362,8 @@ export default function ReservasiPage() {
       const duration = rate?.duration_minutes || 15
       if (duration > maxDuration) maxDuration = duration
 
-      const qty = 1
-      totalQty += 1
+      const qty = Math.max(1, Number(row.quantity) || 1)
+      totalQty += qty
       const gross = price * qty
       const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = Math.max(0, Number(row.discount_amount) || 0)
@@ -403,8 +403,8 @@ export default function ReservasiPage() {
     const items = droneRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
       const price = rate?.price || 0
-      const qty = 1
-      totalQty += 1
+      const qty = Math.max(1, Number(row.quantity) || 1)
+      totalQty += qty
       const gross = price * qty
       const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = Math.max(0, Number(row.discount_amount) || 0)
@@ -1027,23 +1027,35 @@ export default function ReservasiPage() {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Tarif *</label>
-                          <Select
-                            value={row.jetski_rate_id}
-                            onValueChange={(val) => updateJetskiRow(row.id, "jetski_rate_id", val ?? "")}
-                          >
-                            <SelectTrigger className="mt-1 h-8 text-xs bg-card">
-                              <SelectValue placeholder="Pilih Paket Tarif" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {jetskiRates.map((rate) => (
-                                <SelectItem key={rate.jetski_rate_id} value={String(rate.jetski_rate_id)}>
-                                  {rate.rate_name} ({rate.duration_minutes} Mnt) — {formatRupiah(rate.price)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Tarif *</label>
+                            <Select
+                              value={row.jetski_rate_id}
+                              onValueChange={(val) => updateJetskiRow(row.id, "jetski_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Paket Tarif" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {jetskiRates.map((rate) => (
+                                  <SelectItem key={rate.jetski_rate_id} value={String(rate.jetski_rate_id)}>
+                                    {rate.rate_name} ({rate.duration_minutes} Mnt) — {formatRupiah(rate.price)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <label className="text-[11px] font-medium text-muted-foreground">Quantity (Unit) *</label>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={row.quantity}
+                              onChange={(e) => updateJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                              className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                            />
+                          </div>
                         </div>
 
                         {/* Diskon per Baris Jetski */}
@@ -1119,7 +1131,7 @@ export default function ReservasiPage() {
                 <div className="space-y-2.5 pt-1">
                   {parasailingRows.map((row, idx) => {
                     const selectedRate = parasailingRates.find((r) => String(r.parasailing_rate_id) === row.parasailing_rate_id)
-                    const linePrice = (selectedRate?.price || 0) * row.quantity
+                    const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
                     const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
                     const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
                     const lineNet = Math.max(0, linePrice - disc)
@@ -1153,23 +1165,35 @@ export default function ReservasiPage() {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="text-[11px] font-medium text-muted-foreground">Pilih Tarif Parasailing *</label>
-                          <Select
-                            value={row.parasailing_rate_id}
-                            onValueChange={(val) => updateParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
-                          >
-                            <SelectTrigger className="mt-1 h-8 text-xs bg-card">
-                              <SelectValue placeholder="Pilih Tarif Parasailing" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {parasailingRates.map((pr) => (
-                                <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
-                                  {pr.rate_name} ({pr.duration_minutes} Mnt) — {formatRupiah(pr.price)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <label className="text-[11px] font-medium text-muted-foreground">Pilih Tarif Parasailing *</label>
+                            <Select
+                              value={row.parasailing_rate_id}
+                              onValueChange={(val) => updateParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif Parasailing" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {parasailingRates.map((pr) => (
+                                  <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
+                                    {pr.rate_name} ({pr.duration_minutes} Mnt) — {formatRupiah(pr.price)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <label className="text-[11px] font-medium text-muted-foreground">Quantity (Tiket) *</label>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={row.quantity}
+                              onChange={(e) => updateParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                              className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                            />
+                          </div>
                         </div>
 
                         {/* Diskon per Baris Parasailing */}
@@ -1245,7 +1269,7 @@ export default function ReservasiPage() {
                 <div className="space-y-2.5 pt-1">
                   {droneRows.map((row, idx) => {
                     const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
-                    const linePrice = (selectedRate?.price || 0) * row.quantity
+                    const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
                     const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
                     const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
                     const lineNet = Math.max(0, linePrice - disc)
@@ -1279,23 +1303,35 @@ export default function ReservasiPage() {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
-                          <Select
-                            value={row.drone_rate_id}
-                            onValueChange={(val) => updateDroneRow(row.id, "drone_rate_id", val ?? "")}
-                          >
-                            <SelectTrigger className="mt-1 h-8 text-xs bg-card">
-                              <SelectValue placeholder="Pilih Paket Drone" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {droneRates.map((dr) => (
-                                <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                  {dr.rate_name} — {formatRupiah(dr.price)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
+                            <Select
+                              value={row.drone_rate_id}
+                              onValueChange={(val) => updateDroneRow(row.id, "drone_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Paket Drone" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {droneRates.map((dr) => (
+                                  <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                    {dr.rate_name} — {formatRupiah(dr.price)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <label className="text-[11px] font-medium text-muted-foreground">Quantity (Sesi) *</label>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={row.quantity}
+                              onChange={(e) => updateDroneRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                              className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                            />
+                          </div>
                         </div>
 
                         {/* Diskon per Baris Drone */}

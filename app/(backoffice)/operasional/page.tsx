@@ -366,25 +366,38 @@ export default function OperasionalPage() {
     const parasailingDetails = details.filter((d) => d.item_type === "PARASAILING")
     const droneDetails = details.filter((d) => d.item_type === "DRONE")
 
-    // 1. Alokasi Jetski
-    const requiredJetskiCount = jetskiDetails.length > 0
-      ? jetskiDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
-      : (booking.details?.length || 1)
-
+    // 1. Alokasi Jetski Fisik (Expand sesuai quantity per detail)
     const availableUnits = jetskis.filter((j) => j.status === "AVAILABLE")
     const jetskiSlots: CheckInUnitState[] = []
+    let jetskiAllocIndex = 0
 
-    for (let i = 0; i < requiredJetskiCount; i++) {
-      const assignedJetski = availableUnits[i] || jetskis[i] || null
-      const detailItem = jetskiDetails[i]
-      jetskiSlots.push({
-        bookingDetailId: detailItem?.booking_detail_id,
-        jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
-        fuelStart: "100",
-        hourStart: String(assignedJetski?.hour_meter || 0),
-        kmStart: "0",
-        rateName: detailItem?.rate_name_snapshot || detailItem?.jetski_rate?.rate_name,
+    if (jetskiDetails.length > 0) {
+      jetskiDetails.forEach((d) => {
+        const count = d.quantity || 1
+        for (let q = 0; q < count; q++) {
+          const assignedJetski = availableUnits[jetskiAllocIndex] || jetskis[jetskiAllocIndex] || null
+          jetskiSlots.push({
+            bookingDetailId: d.booking_detail_id,
+            jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
+            fuelStart: "100",
+            hourStart: String(assignedJetski?.hour_meter || 0),
+            kmStart: "0",
+            rateName: d.rate_name_snapshot || d.jetski_rate?.rate_name,
+          })
+          jetskiAllocIndex++
+        }
       })
+    } else {
+      const fallbackCount = booking.details?.length || 1
+      for (let i = 0; i < fallbackCount; i++) {
+        const assignedJetski = availableUnits[i] || jetskis[i] || null
+        jetskiSlots.push({
+          jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
+          fuelStart: "100",
+          hourStart: String(assignedJetski?.hour_meter || 0),
+          kmStart: "0",
+        })
+      }
     }
 
     // 2. Alokasi Parasailing (Slot untuk info jumlah parasailing)
