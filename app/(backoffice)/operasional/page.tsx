@@ -1524,19 +1524,19 @@ export default function OperasionalPage() {
                   </p>
                 </div>
 
-                {/* Pilot Jetski (Pemandu Trip Booking - BISA 1 ATAU LEBIH ORANG) */}
+                {/* Kapten Jetski (Pemandu Trip Booking - BISA 1 ATAU LEBIH ORANG) */}
                 <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div>
                       <FieldLabel className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                        Pilot Jetski (Pemandu Trip Booking) *
+                        Kapten Jetski (Pemandu Trip Booking) *
                       </FieldLabel>
                       <p className="text-[11px] text-muted-foreground">
-                        Wajib memilih minimal 1 orang kru Pilot Jetski yang bertugas memandu trip ini (bisa memilih lebih dari 1 orang).
+                        Wajib memilih minimal 1 orang kru Kapten Jetski yang bertugas memandu trip ini (bisa memilih lebih dari 1 orang).
                       </p>
                     </div>
                     <Badge variant="outline" className="text-[10px] font-mono border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
-                      {checkInCaptainIds.length} Captain Terpilih
+                      {checkInCaptainIds.length} Kapten Terpilih
                     </Badge>
                   </div>
 

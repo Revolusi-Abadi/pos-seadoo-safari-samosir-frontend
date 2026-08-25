@@ -570,6 +570,10 @@ export default function PembayaranPage() {
 
   // Drone Jetski Handlers
   function addEditDroneJetskiRow() {
+    if (editJetskiRows.length === 0) {
+      toast.error("Tambahkan minimal satu paket Safari Jetski terlebih dahulu sebelum menambah sesi drone jetski.")
+      return
+    }
     const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
     setEditDroneJetskiRows((prev) => [
       ...prev,
@@ -587,6 +591,10 @@ export default function PembayaranPage() {
 
   // Drone Parasailing Handlers
   function addEditDroneParasailingRow() {
+    if (editParasailingRows.length === 0) {
+      toast.error("Tambahkan minimal satu paket Parasailing terlebih dahulu sebelum menambah sesi drone parasailing.")
+      return
+    }
     const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
     setEditDroneParasailingRows((prev) => [
       ...prev,
@@ -2157,6 +2165,104 @@ export default function PembayaranPage() {
                     Tidak ada paket jetski yang dipilih.
                   </p>
                 )}
+
+                {/* Sub-Panel Add-on: Dokumentasi Drone Jetski */}
+                <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 space-y-2.5 mt-2">
+                  <div className="flex items-center justify-between border-b border-orange-500/20 pb-2">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <AirplaneTilt className="size-3.5 text-orange-500" />
+                      <span>Dokumentasi Drone Jetski (Add-on)</span>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={addEditDroneJetskiRow}
+                      disabled={editJetskiRows.length === 0}
+                      className="h-6 text-[10px] gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Plus className="size-3" /> Tambah Sesi Drone
+                    </Button>
+                  </div>
+
+                  {editDroneJetskiRows.length > 0 ? (
+                    <div className="space-y-2">
+                      {editDroneJetskiRows.map((row, idx) => (
+                        <div key={row.id} className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-orange-600 dark:text-orange-400">Drone Jetski #{idx + 1}</span>
+                            <button
+                              type="button"
+                              onClick={() => removeEditDroneJetskiRow(row.id)}
+                              className="text-rose-500 hover:text-rose-700"
+                              title="Hapus paket drone jetski ini"
+                            >
+                              <Trash className="size-3.5" />
+                            </button>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-12">
+                            <div className="sm:col-span-8">
+                              <Select
+                                value={row.drone_rate_id}
+                                onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                              >
+                                <SelectTrigger className="h-8 text-xs bg-card">
+                                  <SelectValue placeholder="Pilih Tarif Drone" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {droneRates.map((dr) => (
+                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                      {dr.rate_name} — {formatRupiah(dr.price)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="sm:col-span-4">
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  placeholder="Qty"
+                                  value={row.quantity || 1}
+                                  onChange={(e) => updateEditDroneJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                  className="h-8 text-xs font-mono font-bold bg-card"
+                                />
+                                <span className="text-[11px] text-muted-foreground whitespace-nowrap">Sesi</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="Diskon Nominal (Rp)"
+                              value={row.discount_amount}
+                              onChange={(e) => updateEditDroneJetskiRow(row.id, "discount_amount", e.target.value)}
+                              className="h-7 text-[11px] font-mono bg-muted/20"
+                            />
+                            <Input
+                              type="number"
+                              min="0"
+                              max="100"
+                              placeholder="Diskon Persen (%)"
+                              value={row.discount_percent}
+                              onChange={(e) => updateEditDroneJetskiRow(row.id, "discount_percent", e.target.value)}
+                              className="h-7 text-[11px] font-mono bg-muted/20"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-center text-[11px] text-muted-foreground py-1">
+                      {editJetskiRows.length === 0
+                        ? "Pilih minimal satu paket Safari Jetski terlebih dahulu untuk menambahkan dokumentasi drone."
+                        : "Belum ada sesi drone jetski yang ditambahkan."}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* 3. Multi-Item Parasailing */}
@@ -2252,196 +2358,104 @@ export default function PembayaranPage() {
                     Tidak ada paket parasailing yang dipilih.
                   </p>
                 )}
-              </div>
 
-              {/* 4. Multi-Item Drone Jetski */}
-              <div className="rounded-xl border border-purple-500/40 bg-purple-500/5 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <AirplaneTilt className="size-4 text-purple-500" />
-                    <span>Dokumentasi Drone Jetski</span>
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={addEditDroneJetskiRow}
-                    className="h-6 text-[10px] gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400"
-                  >
-                    <Plus className="size-3" /> Tambah Drone Jetski
-                  </Button>
-                </div>
+                {/* Sub-Panel Add-on: Dokumentasi Drone Parasailing */}
+                <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 space-y-2.5 mt-2">
+                  <div className="flex items-center justify-between border-b border-sky-500/20 pb-2">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <AirplaneTilt className="size-3.5 text-sky-500" />
+                      <span>Dokumentasi Drone Parasailing (Add-on)</span>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={addEditDroneParasailingRow}
+                      disabled={editParasailingRows.length === 0}
+                      className="h-6 text-[10px] gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Plus className="size-3" /> Tambah Sesi Drone
+                    </Button>
+                  </div>
 
-                {editDroneJetskiRows.length > 0 ? (
-                  <div className="space-y-2">
-                    {editDroneJetskiRows.map((row, idx) => (
-                      <div key={row.id} className="rounded-lg border border-border/80 bg-background p-2.5 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-purple-600 dark:text-purple-400">Drone Jetski #{idx + 1}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeEditDroneJetskiRow(row.id)}
-                            className="text-rose-500 hover:text-rose-700"
-                            title="Hapus paket drone jetski ini"
-                          >
-                            <Trash className="size-3.5" />
-                          </button>
-                        </div>
-                        <div className="grid gap-2 sm:grid-cols-12">
-                          <div className="sm:col-span-8">
-                            <Select
-                              value={row.drone_rate_id}
-                              onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                  {editDroneParasailingRows.length > 0 ? (
+                    <div className="space-y-2">
+                      {editDroneParasailingRows.map((row, idx) => (
+                        <div key={row.id} className="rounded-lg border border-sky-500/20 bg-background p-2.5 space-y-2 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-sky-600 dark:text-sky-400">Drone Parasailing #{idx + 1}</span>
+                            <button
+                              type="button"
+                              onClick={() => removeEditDroneParasailingRow(row.id)}
+                              className="text-rose-500 hover:text-rose-700"
+                              title="Hapus paket drone parasailing ini"
                             >
-                              <SelectTrigger className="h-8 text-xs bg-card">
-                                <SelectValue placeholder="Pilih Tarif Drone" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {droneRates.map((dr) => (
-                                  <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                    {dr.rate_name} — {formatRupiah(dr.price)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              <Trash className="size-3.5" />
+                            </button>
                           </div>
-                          <div className="sm:col-span-4">
-                            <div className="flex items-center gap-1">
-                              <Input
-                                type="number"
-                                min="1"
-                                placeholder="Qty"
-                                value={row.quantity || 1}
-                                onChange={(e) => updateEditDroneJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                className="h-8 text-xs font-mono font-bold bg-card"
-                              />
-                              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Sesi</span>
+                          <div className="grid gap-2 sm:grid-cols-12">
+                            <div className="sm:col-span-8">
+                              <Select
+                                value={row.drone_rate_id}
+                                onValueChange={(val) => updateEditDroneParasailingRow(row.id, "drone_rate_id", val ?? "")}
+                              >
+                                <SelectTrigger className="h-8 text-xs bg-card">
+                                  <SelectValue placeholder="Pilih Tarif Drone" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {droneRates.map((dr) => (
+                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                      {dr.rate_name} — {formatRupiah(dr.price)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="sm:col-span-4">
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  placeholder="Qty"
+                                  value={row.quantity || 1}
+                                  onChange={(e) => updateEditDroneParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                  className="h-8 text-xs font-mono font-bold bg-card"
+                                />
+                                <span className="text-[11px] text-muted-foreground whitespace-nowrap">Sesi</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <Input
-                            type="number"
-                            min="0"
-                            placeholder="Diskon Nominal (Rp)"
-                            value={row.discount_amount}
-                            onChange={(e) => updateEditDroneJetskiRow(row.id, "discount_amount", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
-                          />
-                          <Input
-                            type="number"
-                            min="0"
-                            max="100"
-                            placeholder="Diskon Persen (%)"
-                            value={row.discount_percent}
-                            onChange={(e) => updateEditDroneJetskiRow(row.id, "discount_percent", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
-                          />
+                          <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                            <Input
+                              type="number"
+                              min="0"
+                              placeholder="Diskon Nominal (Rp)"
+                              value={row.discount_amount}
+                              onChange={(e) => updateEditDroneParasailingRow(row.id, "discount_amount", e.target.value)}
+                              className="h-7 text-[11px] font-mono bg-muted/20"
+                            />
+                            <Input
+                              type="number"
+                              min="0"
+                              max="100"
+                              placeholder="Diskon Persen (%)"
+                              value={row.discount_percent}
+                              onChange={(e) => updateEditDroneParasailingRow(row.id, "discount_percent", e.target.value)}
+                              className="h-7 text-[11px] font-mono bg-muted/20"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-center text-[11px] text-muted-foreground py-2 border border-dashed rounded-md bg-background/50">
-                    Tidak ada drone jetski yang dipilih.
-                  </p>
-                )}
-              </div>
-
-              {/* 5. Multi-Item Drone Parasailing */}
-              <div className="rounded-xl border border-indigo-500/40 bg-indigo-500/5 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <AirplaneTilt className="size-4 text-indigo-500" />
-                    <span>Dokumentasi Drone Parasailing</span>
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={addEditDroneParasailingRow}
-                    className="h-6 text-[10px] gap-1 border-indigo-500/40 text-indigo-600 dark:text-indigo-400"
-                  >
-                    <Plus className="size-3" /> Tambah Drone Parasailing
-                  </Button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-center text-[11px] text-muted-foreground py-1">
+                      {editParasailingRows.length === 0
+                        ? "Pilih minimal satu paket Parasailing terlebih dahulu untuk menambahkan dokumentasi drone."
+                        : "Belum ada sesi drone parasailing yang ditambahkan."}
+                    </p>
+                  )}
                 </div>
-
-                {editDroneParasailingRows.length > 0 ? (
-                  <div className="space-y-2">
-                    {editDroneParasailingRows.map((row, idx) => (
-                      <div key={row.id} className="rounded-lg border border-border/80 bg-background p-2.5 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-indigo-600 dark:text-indigo-400">Drone Parasailing #{idx + 1}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeEditDroneParasailingRow(row.id)}
-                            className="text-rose-500 hover:text-rose-700"
-                            title="Hapus paket drone parasailing ini"
-                          >
-                            <Trash className="size-3.5" />
-                          </button>
-                        </div>
-                        <div className="grid gap-2 sm:grid-cols-12">
-                          <div className="sm:col-span-8">
-                            <Select
-                              value={row.drone_rate_id}
-                              onValueChange={(val) => updateEditDroneParasailingRow(row.id, "drone_rate_id", val ?? "")}
-                            >
-                              <SelectTrigger className="h-8 text-xs bg-card">
-                                <SelectValue placeholder="Pilih Tarif Drone" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {droneRates.map((dr) => (
-                                  <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                    {dr.rate_name} — {formatRupiah(dr.price)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="sm:col-span-4">
-                            <div className="flex items-center gap-1">
-                              <Input
-                                type="number"
-                                min="1"
-                                placeholder="Qty"
-                                value={row.quantity || 1}
-                                onChange={(e) => updateEditDroneParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                className="h-8 text-xs font-mono font-bold bg-card"
-                              />
-                              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Sesi</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <Input
-                            type="number"
-                            min="0"
-                            placeholder="Diskon Nominal (Rp)"
-                            value={row.discount_amount}
-                            onChange={(e) => updateEditDroneParasailingRow(row.id, "discount_amount", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
-                          />
-                          <Input
-                            type="number"
-                            min="0"
-                            max="100"
-                            placeholder="Diskon Persen (%)"
-                            value={row.discount_percent}
-                            onChange={(e) => updateEditDroneParasailingRow(row.id, "discount_percent", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-center text-[11px] text-muted-foreground py-2 border border-dashed rounded-md bg-background/50">
-                    Tidak ada drone parasailing yang dipilih.
-                  </p>
-                )}
               </div>
 
               {/* 5. Biaya Tambahan & Catatan */}
