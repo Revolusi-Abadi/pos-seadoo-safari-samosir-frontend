@@ -31,8 +31,6 @@ export default function CreateUserPage() {
   // Form states
   const [username, setUsername] = useState("")
   const [userName, setUserName] = useState("")
-  const [email, setEmail] = useState("")
-  const [phoneNumber, setPhoneNumber] = useState("")
   const [roleId, setRoleId] = useState("")
   const [outletId, setOutletId] = useState("")
   const [password, setPassword] = useState("")
@@ -46,15 +44,20 @@ export default function CreateUserPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    getOutlets()
-      .then(setOutlets)
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat daftar outlet."
-        toast.error(msg)
-      })
-      .finally(() => {
+    async function loadOutlets() {
+      try {
+        const data = await getOutlets()
+        setOutlets(data)
+        if (data.length > 0) {
+          setOutletId(String(data[0].outlet_id))
+        }
+      } catch (err) {
+        toast.error("Gagal memuat daftar outlet.")
+      } finally {
         setIsLoadingOutlets(false)
-      })
+      }
+    }
+    loadOutlets()
   }, [])
 
   const roleSelectItems = useMemo(() => {
@@ -74,8 +77,6 @@ export default function CreateUserPage() {
   const isDirty = Boolean(
     username ||
     userName ||
-    email ||
-    phoneNumber ||
     roleId ||
     outletId ||
     password ||
@@ -135,8 +136,6 @@ export default function CreateUserPage() {
       await createUser({
         username: username.trim(),
         user_name: userName.trim(),
-        email: email.trim() || undefined,
-        phone_number: phoneNumber.trim() || undefined,
         role_id: Number(roleId),
         outlet_id: Number(outletId),
         password,
@@ -207,31 +206,6 @@ export default function CreateUserPage() {
                   onChange={(e) => setUserName(e.target.value)}
                   placeholder="contoh: Budi Santoso"
                   required
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="email">
-                  Email <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
-                </FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="contoh@seadoosafari.com"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="phone_number">
-                  Nomor Telepon <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
-                </FieldLabel>
-                <Input
-                  id="phone_number"
-                  name="phone_number"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="081234567890"
                 />
               </Field>
               <Field>

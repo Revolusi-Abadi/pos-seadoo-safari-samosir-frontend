@@ -65,7 +65,13 @@ export type BookingPaymentItem = {
   rawRequest: BookingChangeRequest
 }
 
+import { useSessionUser } from "@/hooks/use-session-user"
+import { hasPermission } from "@/lib/rbac"
+
 export default function UpdatePaketPage() {
+  const sessionUser = useSessionUser()
+  const isAuthorized = hasPermission(sessionUser, "AUTH_VOID")
+
   const [requests, setRequests] = useState<BookingChangeRequest[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
@@ -73,6 +79,11 @@ export default function UpdatePaketPage() {
   const [isApproving, setIsApproving] = useState<boolean>(false)
 
   function loadData() {
+    if (!isAuthorized) {
+      setIsLoading(false)
+      return
+    }
+
     setIsLoading(true)
     setError(null)
 
@@ -91,8 +102,12 @@ export default function UpdatePaketPage() {
   }
 
   useEffect(() => {
-    loadData()
-  }, [])
+    if (isAuthorized) {
+      loadData()
+    } else {
+      setIsLoading(false)
+    }
+  }, [isAuthorized])
 
   // Bentuk baris data untuk table
   const tableData: BookingPaymentItem[] = useMemo(() => {
@@ -274,7 +289,7 @@ export default function UpdatePaketPage() {
       header: "Aksi",
       align: "right",
       cell: (item) => (
-        <PermissionGate permission="BOOKING_MANAGE">
+        <PermissionGate permission="AUTH_VOID">
           {item.isUnlocked ? (
             <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold gap-1 py-1">
               <CheckCircle className="size-3.5" /> Disetujui (Kasir Siap Edit)

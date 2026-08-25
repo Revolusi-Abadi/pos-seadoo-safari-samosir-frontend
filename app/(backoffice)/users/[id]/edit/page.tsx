@@ -41,8 +41,6 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
 
   // Form states
   const [userName, setUserName] = useState("")
-  const [email, setEmail] = useState("")
-  const [phoneNumber, setPhoneNumber] = useState("")
   const [roleId, setRoleId] = useState("")
   const [outletId, setOutletId] = useState("")
 
@@ -67,8 +65,6 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
 
         setUser(current)
         setUserName(current.user_name)
-        setEmail(current.email || "")
-        setPhoneNumber(current.phone_number || "")
         setRoleId(String(current.role_id))
         setOutletId(current.outlet_id ? String(current.outlet_id) : "")
       } catch (err) {
@@ -96,12 +92,10 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
     if (!user) return false
     return (
       userName !== user.user_name ||
-      email !== (user.email || "") ||
-      phoneNumber !== (user.phone_number || "") ||
       roleId !== String(user.role_id) ||
       outletId !== (user.outlet_id ? String(user.outlet_id) : "")
     )
-  }, [user, userName, email, phoneNumber, roleId, outletId])
+  }, [user, userName, roleId, outletId])
 
   function handleCancel() {
     if (isDirty) {
@@ -134,8 +128,6 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
     try {
       await updateUser(userId, {
         user_name: userName.trim(),
-        email: email.trim() || undefined,
-        phone_number: phoneNumber.trim() || undefined,
         role_id: Number(roleId),
         outlet_id: outletId ? Number(outletId) : null,
       })
@@ -165,7 +157,7 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
           Edit Pengguna: <span className="font-mono text-orange-500">@{user?.username}</span>
         </h1>
-        <p className="text-muted-foreground">Perbarui nama, kontak, peran role (RBAC), dan penempatan outlet operator.</p>
+        <p className="text-muted-foreground">Perbarui nama, peran role (RBAC), dan penempatan outlet operator.</p>
       </div>
 
       <Button variant="outline" type="button" onClick={handleCancel}>
@@ -214,33 +206,6 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
                   onChange={(e) => setUserName(e.target.value)}
                   placeholder="contoh: Zulfiansyah"
                   required
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="email">
-                  Email <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
-                </FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="contoh: staff@seadoosamosir.com"
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="phone_number">
-                  Nomor Telepon / WA <span className="text-xs font-normal text-muted-foreground">(Opsional)</span>
-                </FieldLabel>
-                <Input
-                  id="phone_number"
-                  name="phone_number"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="contoh: 08123456789"
                 />
               </Field>
 

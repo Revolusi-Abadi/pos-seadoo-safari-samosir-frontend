@@ -322,8 +322,6 @@ export type BackofficeUser = {
   user_code: string
   username: string
   user_name: string
-  email?: string | null
-  phone_number?: string | null
   role_id: number
   outlet_id?: number | null
   is_active: boolean
@@ -336,8 +334,6 @@ export type BackofficeUser = {
 export type CreateUserInput = {
   username: string
   user_name: string
-  email?: string
-  phone_number?: string
   role_id: number
   outlet_id: number
   password: string
@@ -353,8 +349,6 @@ export function createUser(input: CreateUserInput) {
 
 export type UpdateUserInput = {
   user_name: string
-  email?: string
-  phone_number?: string
   role_id: number
   outlet_id?: number | null
 }
