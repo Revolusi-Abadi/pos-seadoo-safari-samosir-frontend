@@ -191,7 +191,7 @@ export default function UpdatePaketPage() {
       cell: (item) => {
         const shortCode = item.booking_number ? item.booking_number.slice(-7) : "-"
         return (
-          <span className="font-mono text-xs font-bold text-orange-600 dark:text-orange-400">
+          <span className="font-mono text-xs font-bold text-primary">
             {shortCode}
           </span>
         )
@@ -237,24 +237,12 @@ export default function UpdatePaketPage() {
       align: "center",
       cell: (item) => {
         if (item.status_payment === "LUNAS") {
-          return (
-            <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
-              LUNAS
-            </Badge>
-          )
+          return <Badge variant="success">LUNAS</Badge>
         }
         if (item.status_payment === "DP") {
-          return (
-            <Badge className="bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-[10px] font-bold">
-              DP TERBAYAR
-            </Badge>
-          )
+          return <Badge variant="info">DP TERBAYAR</Badge>
         }
-        return (
-          <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-bold">
-            BELUM BAYAR
-          </Badge>
-        )
+        return <Badge variant="danger">BELUM BAYAR</Badge>
       },
     },
     {

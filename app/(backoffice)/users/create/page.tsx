@@ -153,7 +153,7 @@ export default function CreateUserPage() {
   return (
     <div className="space-y-5">
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Tambah Pengguna</h1>
         <p className="text-muted-foreground">Buat akun operator baru beserta role akses untuk outlet.</p>
       </div>
@@ -175,7 +175,7 @@ export default function CreateUserPage() {
           <CardTitle>Informasi Pengguna</CardTitle>
           <CardAction>
             <p className="text-xs text-muted-foreground">
-              <span className="font-semibold text-rose-500">*</span> Kolom wajib diisi
+              <span className="font-semibold text-destructive">*</span> Kolom wajib diisi
             </p>
           </CardAction>
         </CardHeader>
@@ -184,7 +184,7 @@ export default function CreateUserPage() {
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="username">
-                  Username <span className="text-rose-500">*</span>
+                  Username <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   id="username"
@@ -197,7 +197,7 @@ export default function CreateUserPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="user_name">
-                  Nama Lengkap <span className="text-rose-500">*</span>
+                  Nama Lengkap <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   id="user_name"
@@ -210,7 +210,7 @@ export default function CreateUserPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="role_id">
-                  Role <span className="text-rose-500">*</span>
+                  Role <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Select
                   name="role_id"
@@ -234,7 +234,7 @@ export default function CreateUserPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="outlet_id">
-                  Outlet <span className="text-rose-500">*</span>
+                  Outlet <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Select
                   name="outlet_id"
@@ -259,7 +259,7 @@ export default function CreateUserPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">
-                  Password <span className="text-rose-500">*</span>
+                  Password <span className="text-destructive">*</span>
                 </FieldLabel>
                 <div className="relative">
                   <Input
@@ -268,7 +268,7 @@ export default function CreateUserPage() {
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 8 karakter"
+                    placeholder="Minimal 6 karakter"
                     className="pr-10"
                     required
                   />
@@ -285,7 +285,7 @@ export default function CreateUserPage() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="confirm_password">
-                  Konfirmasi Password <span className="text-rose-500">*</span>
+                  Konfirmasi Password <span className="text-destructive">*</span>
                 </FieldLabel>
                 <div className="relative">
                   <Input
@@ -294,7 +294,7 @@ export default function CreateUserPage() {
                     type={showConfirmPassword ? "text" : "password"}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi kata sandi"
+                    placeholder="Ulangi password di atas"
                     className="pr-10"
                     required
                   />
@@ -315,7 +315,7 @@ export default function CreateUserPage() {
               <Button variant="outline" type="button" onClick={handleCancel}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <>
                     <Spinner className="size-4" /> Menyimpan...

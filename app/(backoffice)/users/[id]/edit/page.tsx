@@ -153,9 +153,9 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
   return (
     <div className="space-y-5">
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-          Edit Pengguna: <span className="font-mono text-orange-500">@{user?.username}</span>
+          Edit Pengguna: <span className="font-mono text-primary">@{user?.username}</span>
         </h1>
         <p className="text-muted-foreground">Perbarui nama, peran role (RBAC), dan penempatan outlet operator.</p>
       </div>
@@ -177,7 +177,7 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
           <CardTitle>Informasi Akun</CardTitle>
           <CardAction>
             <p className="text-xs text-muted-foreground">
-              <span className="font-semibold text-rose-500">*</span> Kolom wajib diisi
+              <span className="font-semibold text-destructive">*</span> Kolom wajib diisi
             </p>
           </CardAction>
         </CardHeader>
@@ -197,7 +197,7 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
 
               <Field>
                 <FieldLabel htmlFor="user_name">
-                  Nama Lengkap <span className="text-rose-500">*</span>
+                  Nama Lengkap <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   id="user_name"
@@ -211,7 +211,7 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
 
               <Field>
                 <FieldLabel htmlFor="role_id">
-                  Role / Wewenang <span className="text-rose-500">*</span>
+                  Role / Wewenang <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Select
                   name="role_id"
@@ -263,7 +263,7 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
               <Button variant="outline" type="button" onClick={handleCancel}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting || !isDirty} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button type="submit" disabled={isSubmitting || !isDirty}>
                 {isSubmitting ? (
                   <>
                     <Spinner className="size-4" /> Menyimpan Perubahan...

@@ -3,6 +3,8 @@
 import {
   AirplaneTilt,
   ArrowClockwise,
+  CalendarBlank,
+  CalendarCheck,
   Check,
   CheckCircle,
   Clock,
@@ -11,6 +13,7 @@ import {
   Eye,
   HandCoins,
   LockKeyOpen,
+  MagnifyingGlass,
   Minus,
   NotePencil,
   Parachute,
@@ -19,6 +22,8 @@ import {
   Receipt,
   Sparkle,
   SplitHorizontal,
+  SquaresFour,
+  Table as TableIcon,
   Tag,
   Trash,
   User,
@@ -32,7 +37,8 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DatePicker } from "@/components/ui/date-picker"
 import {
   Dialog,
   DialogContent,
@@ -155,14 +161,14 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   const totalDiscount = totalItemDiscount > 0 ? totalItemDiscount : b.discount_amount || 0
 
   let statusText = "BELUM BAYAR"
-  let badgeTone = "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+  let badgeVariant: "danger" | "success" | "info" = "danger"
 
   if (paid >= grandTotal && grandTotal > 0) {
     statusText = "LUNAS"
-    badgeTone = "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+    badgeVariant = "success"
   } else if (paid > 0 || b.status === "PAYMENT") {
     statusText = `DP TERBAYAR (${formatRupiah(paid)})`
-    badgeTone = "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30"
+    badgeVariant = "info"
   }
 
   return {
@@ -174,7 +180,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     balanceAmount: balance,
     halfDpAmount: halfDp,
     statusText,
-    badgeTone,
+    badgeVariant,
     isFullyPaid: balance <= 0 && grandTotal > 0,
     isPartial: paid > 0 && balance > 0,
     isUnpaid: paid === 0,
@@ -325,6 +331,48 @@ export default function PembayaranPage() {
       }
     })
   }, [pendingBookings])
+
+  // Dual-View Mode State (Grid Cards vs Table)
+  const [viewMode, setViewMode] = useState<"GRID" | "TABLE">("GRID")
+  const [gridSearch, setGridSearch] = useState<string>("")
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "UNPAID_DP" | "LUNAS">("ALL")
+  const [gridStartDate, setGridStartDate] = useState<string>("")
+  const [gridEndDate, setGridEndDate] = useState<string>("")
+
+  // Filtered Data berdasarkan Status Pembayaran (untuk Table dan Grid)
+  const tableDataFiltered = useMemo(() => {
+    if (statusFilter === "UNPAID_DP") {
+      return tableData.filter((item) => item.status_payment !== "LUNAS")
+    } else if (statusFilter === "LUNAS") {
+      return tableData.filter((item) => item.status_payment === "LUNAS")
+    }
+    return tableData
+  }, [tableData, statusFilter])
+
+  // Filtered Grid Data untuk Tampilan Mode Kartu
+  const filteredGridData = useMemo(() => {
+    return tableDataFiltered.filter((item) => {
+      // 1. Search Filter
+      if (gridSearch.trim()) {
+        const q = gridSearch.toLowerCase()
+        const match =
+          item.booking_number.toLowerCase().includes(q) ||
+          (item.payment_number && item.payment_number.toLowerCase().includes(q)) ||
+          item.customer_name.toLowerCase().includes(q) ||
+          (item.phone_number && item.phone_number.toLowerCase().includes(q))
+        if (!match) return false
+      }
+
+      // 2. Date Range Filter
+      if (item.booking_date) {
+        const dStr = String(item.booking_date).split("T")[0]
+        if (gridStartDate && dStr < gridStartDate) return false
+        if (gridEndDate && dStr > gridEndDate) return false
+      }
+
+      return true
+    })
+  }, [tableDataFiltered, gridSearch, gridStartDate, gridEndDate])
 
   // Summary statistics
   const stats = useMemo(() => {
@@ -1444,24 +1492,12 @@ export default function PembayaranPage() {
       align: "center",
       cell: (item) => {
         if (item.status_payment === "LUNAS") {
-          return (
-            <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
-              LUNAS
-            </Badge>
-          )
+          return <Badge variant="success">LUNAS</Badge>
         }
         if (item.status_payment === "DP") {
-          return (
-            <Badge className="bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-[10px] font-bold">
-              DP TERBAYAR
-            </Badge>
-          )
+          return <Badge variant="info">DP TERBAYAR</Badge>
         }
-        return (
-          <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-bold">
-            BELUM BAYAR
-          </Badge>
-        )
+        return <Badge variant="danger">BELUM BAYAR</Badge>
       },
     },
     {
@@ -1666,21 +1702,431 @@ export default function PembayaranPage() {
         />
       </MetricCardGrid>
 
-      {/* Full 1 Halaman Data Table Pembayaran */}
-      <DataTable
-        title="Daftar Transaksi Pembayaran Kasir"
-        icon={<Receipt className="size-5 text-orange-500" />}
-        columns={columns}
-        data={tableData}
-        isLoading={isLoading}
-        showDateFilter
-        dateKey="booking_date"
-        searchPlaceholder="Cari no payment, kode booking, atau nama tamu..."
-        searchableKey={(item) =>
-          `${item.booking_number} ${item.payment_number || ""} ${item.customer_name} ${item.phone_number || ""}`
+      {/* Dual-Mode View Switcher (Grid Kartu Interaktif vs Tabel Data) */}
+      {(() => {
+        const ViewModeToggle = (
+          <div className="flex items-center p-0.5 bg-muted/60 rounded-lg border border-border/60 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("GRID")}
+              className={cn(
+                "flex items-center gap-1.5 py-1 px-2.5 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                viewMode === "GRID"
+                  ? "bg-orange-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+              title="Tampilan Kartu / Visual Grid"
+            >
+              <SquaresFour className="size-3.5" weight={viewMode === "GRID" ? "bold" : "regular"} />
+              <span>Grid Kartu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              className={cn(
+                "flex items-center gap-1.5 py-1 px-2.5 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                viewMode === "TABLE"
+                  ? "bg-orange-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+              title="Tampilan Tabel Data"
+            >
+              <TableIcon className="size-3.5" weight={viewMode === "TABLE" ? "bold" : "regular"} />
+              <span>Tabel</span>
+            </button>
+          </div>
+        )
+
+        const StatusSelectFilter = (
+          <div className="w-48">
+            <Select
+              value={statusFilter}
+              onValueChange={(val) => setStatusFilter(val as "ALL" | "UNPAID_DP" | "LUNAS")}
+            >
+              <SelectTrigger className="h-9 text-xs bg-background">
+                <SelectValue placeholder="Status Pembayaran" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">
+                  Semua Status ({tableData.length})
+                </SelectItem>
+                <SelectItem value="UNPAID_DP">
+                  Belum Lunas ({stats.unsettledCount + tableData.filter((t) => t.status_payment === "BELUM_BAYAR").length})
+                </SelectItem>
+                <SelectItem value="LUNAS">
+                  Lunas ({stats.paidBookingsCount})
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )
+
+        if (viewMode === "TABLE") {
+          return (
+            <DataTable
+              title="Daftar Transaksi Pembayaran Kasir"
+              icon={<Receipt className="size-5 text-primary" />}
+              columns={columns}
+              data={tableDataFiltered}
+              isLoading={isLoading}
+              showDateFilter
+              dateKey="booking_date"
+              searchPlaceholder="Cari no payment, kode booking, atau nama tamu..."
+              searchableKey={(item) =>
+                `${item.booking_number} ${item.payment_number || ""} ${item.customer_name} ${item.phone_number || ""}`
+              }
+              filterSlot={StatusSelectFilter}
+              actionSlot={ViewModeToggle}
+              className="border-orange-500/40"
+            />
+          )
         }
-        className="border-orange-500/40"
-      />
+
+        // TAMPILAN MODE KARTU (GRID VIEW SEPERTI STATUS OPERASIONAL)
+        return (
+          <Card className={cn(sectionCardClass, "border-orange-500/40 gap-0 py-0 overflow-hidden")}>
+            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/80 px-4 sm:px-6 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <Receipt className="size-5 text-primary" />
+                <div>
+                  <CardTitle className="text-base">Daftar Transaksi Pembayaran Kasir</CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Tampilan kartu interaktif status pembayaran kasir & tombol aksi cepat.
+                  </p>
+                </div>
+              </div>
+              <CardAction className="flex items-center gap-2">
+                {ViewModeToggle}
+              </CardAction>
+            </CardHeader>
+
+            <CardContent className="space-y-4 px-4 sm:px-6 py-4">
+              {/* Toolbar: Search, Filter Status Select, dan Filter Periode Tanggal */}
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="relative flex-1 max-w-md">
+                  <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                  <Input
+                    value={gridSearch}
+                    onChange={(e) => setGridSearch(e.target.value)}
+                    placeholder="Cari no payment, kode booking, atau nama tamu..."
+                    className="pl-9 text-xs sm:text-sm h-9"
+                    aria-label="Cari transaksi kasir"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Filter Status Select Dropdown */}
+                  {StatusSelectFilter}
+
+                  {/* Filter Periode Tanggal */}
+                  <div className="flex flex-wrap items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border/60">
+                    <span className="text-xs font-medium text-muted-foreground px-1.5 flex items-center gap-1">
+                      <CalendarBlank className="size-3.5 text-orange-500" />
+                      Periode:
+                    </span>
+                    <div className="w-32">
+                      <DatePicker
+                        value={gridStartDate ? new Date(gridStartDate + "T00:00:00") : undefined}
+                        onChange={(d) => {
+                          if (!d) setGridStartDate("")
+                          else {
+                            const y = d.getFullYear()
+                            const m = String(d.getMonth() + 1).padStart(2, "0")
+                            const day = String(d.getDate()).padStart(2, "0")
+                            setGridStartDate(`${y}-${m}-${day}`)
+                          }
+                        }}
+                        placeholder="Mulai"
+                        className="h-8 text-xs py-0"
+                      />
+                    </div>
+                    <span className="text-xs text-muted-foreground">-</span>
+                    <div className="w-32">
+                      <DatePicker
+                        value={gridEndDate ? new Date(gridEndDate + "T00:00:00") : undefined}
+                        onChange={(d) => {
+                          if (!d) setGridEndDate("")
+                          else {
+                            const y = d.getFullYear()
+                            const m = String(d.getMonth() + 1).padStart(2, "0")
+                            const day = String(d.getDate()).padStart(2, "0")
+                            setGridEndDate(`${y}-${m}-${day}`)
+                          }
+                        }}
+                        placeholder="Selesai"
+                        className="h-8 text-xs py-0"
+                      />
+                    </div>
+                    {gridStartDate || gridEndDate ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setGridStartDate("")
+                          setGridEndDate("")
+                        }}
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        title="Reset filter tanggal"
+                      >
+                        Reset
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid Cards Container */}
+              {isLoading && filteredGridData.length === 0 ? (
+                <div className="py-16 text-center text-sm text-muted-foreground">
+                  Memuat data transaksi pembayaran...
+                </div>
+              ) : filteredGridData.length === 0 ? (
+                <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-2">
+                  <Receipt className="size-8 text-muted-foreground/40" />
+                  <p className="font-semibold text-foreground">Tidak Ada Transaksi Ditemukan</p>
+                  <p className="text-xs">Coba sesuaikan kata kunci pencarian atau filter tanggal.</p>
+                </div>
+              ) : (
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-1">
+                  {filteredGridData.map((item) => {
+                    const isLunas = item.status_payment === "LUNAS"
+                    const isDp = item.status_payment === "DP"
+                    const hasPaid = item.paid_amount > 0
+
+                    return (
+                      <div
+                        key={item.booking_id}
+                        className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
+                      >
+                        <div className="space-y-3">
+                          {/* Top Bar: Booking ID & Badge Status */}
+                          <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
+                            <div>
+                              <div className="flex items-center gap-1.5 font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
+                                <Receipt className="size-4" weight="duotone" />
+                                <span>{item.booking_number.slice(-7)}</span>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                                {item.payment_number || item.booking_number}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={
+                                isLunas ? "success" : isDp ? "info" : "danger"
+                              }
+                            >
+                              {isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
+                            </Badge>
+                          </div>
+
+                          {/* Customer & Schedule */}
+                          <div className="space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-foreground truncate text-sm flex items-center gap-1.5">
+                                <User className="size-3.5 text-muted-foreground" />
+                                {item.customer_name}
+                              </span>
+                              {item.phone_number ? (
+                                <span className="font-mono text-[11px] text-muted-foreground">
+                                  {item.phone_number}
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <div className="flex items-center justify-between text-muted-foreground text-[11px]">
+                              <span className="flex items-center gap-1">
+                                <CalendarCheck className="size-3.5 text-primary" />
+                                {item.booking_date ? formatWibDate(item.booking_date) : "-"}
+                              </span>
+                              <span className="flex items-center gap-1 font-mono">
+                                <Clock className="size-3.5 text-muted-foreground" />
+                                {item.start_time
+                                  ? `${new Date(item.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`
+                                  : "Fleksibel"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Item Packages Badges Menggunakan Variant Resmi */}
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {item.rawBooking.details && item.rawBooking.details.length > 0 ? (
+                              item.rawBooking.details.map((d, i) => {
+                                const name =
+                                  d.rate_name_snapshot ||
+                                  d.jetski_rate?.rate_name ||
+                                  d.parasailing_rate?.rate_name ||
+                                  d.drone_rate?.rate_name ||
+                                  "Paket Wisata"
+                                const isJetski = d.item_type === "JETSKI"
+                                const isParasailing = d.item_type === "PARASAILING"
+                                const serviceVariant = isJetski ? "jetski" : isParasailing ? "parasailing" : "drone"
+                                return (
+                                  <Badge
+                                    key={i}
+                                    variant={serviceVariant}
+                                  >
+                                    {name} x{d.quantity || 1}
+                                  </Badge>
+                                )
+                              })
+                            ) : (
+                              <Badge variant="outline">
+                                Layanan Standar
+                              </Badge>
+                            )}
+                          </div>
+
+                          {/* Financial Box */}
+                          <div className="rounded-lg bg-muted/40 p-2.5 space-y-1 text-xs border border-border/60">
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Total Tagihan:</span>
+                              <span className="font-mono font-semibold text-foreground">
+                                {formatRupiah(item.grand_total)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Telah Dibayar:</span>
+                              <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                                {formatRupiah(item.paid_amount)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-t border-border/60 pt-1 font-bold">
+                              <span>Sisa Tagihan:</span>
+                              <span
+                                className={cn(
+                                  "font-mono",
+                                  item.balance_amount > 0
+                                    ? "text-rose-600 dark:text-rose-400 font-bold"
+                                    : "text-emerald-600 dark:text-emerald-400"
+                                )}
+                              >
+                                {formatRupiah(item.balance_amount)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons Mengikuti Variabel Tema Shadcn/UI (Primary, Secondary, Outline) */}
+                        <div className="space-y-1.5 pt-2 border-t border-border/60">
+                          {item.balance_amount > 0 ? (
+                            <PermissionGate permission="PAYMENT_MANAGE">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => handleOpenPayModal(item.rawBooking)}
+                                className="w-full font-semibold gap-1.5 text-xs shadow-xs"
+                              >
+                                <CurrencyCircleDollar className="size-4" />
+                                <span>Bayar Pelunasan ({formatRupiah(item.balance_amount)})</span>
+                              </Button>
+                            </PermissionGate>
+                          ) : null}
+
+                          {(() => {
+                            const canEdit =
+                              item.rawBooking.status !== "CHECKED_IN" &&
+                              item.rawBooking.status !== "COMPLETED" &&
+                              item.rawBooking.status !== "CANCELLED"
+                            const isDirectEdit = item.status_payment === "BELUM_BAYAR" || item.isUnlocked
+
+                            if (hasPaid && canEdit) {
+                              return (
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      const rData = buildBookingReceiptData(item.rawBooking)
+                                      setReceiptModalData(rData)
+                                      setReceiptModalOpen(true)
+                                    }}
+                                    className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                                    title="Cetak Struk Transaksi"
+                                  >
+                                    <Receipt className="size-3.5" />
+                                    <span>Struk</span>
+                                  </Button>
+
+                                  {isDirectEdit ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleOpenEditModal(item.rawBooking)}
+                                      className="w-full font-semibold gap-1 text-xs shadow-xs"
+                                    >
+                                      <NotePencil className="size-3.5" />
+                                      <span>Ubah</span>
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() => handleOpenChangeRequest(item.rawBooking)}
+                                      className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                                    >
+                                      <NotePencil className="size-3.5" />
+                                      <span>Req Edit</span>
+                                    </Button>
+                                  )}
+                                </div>
+                              )
+                            }
+
+                            if (hasPaid) {
+                              return (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    const rData = buildBookingReceiptData(item.rawBooking)
+                                    setReceiptModalData(rData)
+                                    setReceiptModalOpen(true)
+                                  }}
+                                  className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                                  title="Cetak Struk Transaksi"
+                                >
+                                  <Receipt className="size-3.5" />
+                                  <span>Cetak Struk</span>
+                                </Button>
+                              )
+                            }
+
+                            if (canEdit) {
+                              return isDirectEdit ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenEditModal(item.rawBooking)}
+                                  className="w-full font-semibold gap-1 text-xs shadow-xs"
+                                >
+                                  <NotePencil className="size-3.5" />
+                                  <span>Ubah Paket Booking</span>
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => handleOpenChangeRequest(item.rawBooking)}
+                                  className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                                >
+                                  <NotePencil className="size-3.5" />
+                                  <span>Request Edit Paket</span>
+                                </Button>
+                              )
+                            }
+
+                            return null
+                          })()}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )
+      })()}
 
       {/* POP-UP MODAL 1: PROSES PEMBAYARAN POS */}
       <Dialog
@@ -1711,7 +2157,7 @@ export default function PembayaranPage() {
               <div className="rounded-xl border border-orange-300/70 bg-orange-50/70 p-3.5 dark:border-orange-700/60 dark:bg-orange-950/40 space-y-2 text-xs">
                 <div className="flex items-start justify-between">
                   <div>
-                    <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
+                    <span className="font-mono font-bold text-primary text-sm">
                       {selectedBookingForPay.booking_number.slice(-7)} ({selectedBookingForPay.booking_number})
                     </span>
                     <p className="font-bold text-foreground mt-0.5 text-sm">
@@ -1719,7 +2165,7 @@ export default function PembayaranPage() {
                       {selectedBookingForPay.customer?.phone_number ? ` — ${selectedBookingForPay.customer.phone_number}` : ""}
                     </p>
                   </div>
-                  <Badge className={cn("border font-semibold text-[10px]", activeModalBreakdown.badgeTone)}>
+                  <Badge variant={activeModalBreakdown.badgeVariant} size="sm">
                     {activeModalBreakdown.statusText}
                   </Badge>
                 </div>
@@ -1961,7 +2407,7 @@ export default function PembayaranPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Status Pembayaran:</span>
-                <Badge className="bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 text-[10px] font-bold">
+                <Badge variant={computeBookingPaymentBreakdown(bookingForChangeRequest).badgeVariant} size="sm">
                   {computeBookingPaymentBreakdown(bookingForChangeRequest).statusText}
                 </Badge>
               </div>
@@ -2018,10 +2464,10 @@ export default function PembayaranPage() {
               {/* Header Info */}
               <div className="rounded-xl border border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/40 p-3 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
+                  <span className="font-mono font-bold text-primary text-sm">
                     {bookingForEdit.booking_number.slice(-7)} ({bookingForEdit.booking_number})
                   </span>
-                  <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[10px] font-bold">
+                  <Badge variant="success" size="sm">
                     Mode Edit Aktif
                   </Badge>
                 </div>
@@ -2035,7 +2481,7 @@ export default function PembayaranPage() {
               <div className="space-y-2 rounded-xl border border-border p-3 bg-muted/20">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1">
-                    <Clock className="size-4 text-orange-500" />
+                    <Clock className="size-4 text-primary" />
                     <span>Jadwal Reservasi</span>
                   </span>
                   <div className="grid grid-cols-2 gap-1 p-0.5 bg-muted rounded-lg border border-border text-xs">
@@ -2045,7 +2491,7 @@ export default function PembayaranPage() {
                       className={cn(
                         "py-1 px-3 rounded-md font-semibold transition-all cursor-pointer",
                         !editIsFlexibleSchedule
-                          ? "bg-orange-500 text-white shadow-xs"
+                          ? "bg-primary text-primary-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -2084,7 +2530,7 @@ export default function PembayaranPage() {
                     {editIsFlexibleSchedule ? (
                       <div className="mt-1 flex items-center justify-between px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-9">
                         <span>Bebas (08:00 - 18:00 WIB)</span>
-                        <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/20 font-bold">
+                        <Badge variant="success" size="sm">
                           Fleksibel
                         </Badge>
                       </div>

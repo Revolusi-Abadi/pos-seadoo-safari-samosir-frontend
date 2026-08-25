@@ -71,12 +71,23 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
 
 const toneToBadgeClass: Record<StatusTone, string> = {
   success:
-    "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30",
   warning:
-    "bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
-  info: "bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300",
-  danger: "bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
-  neutral: "bg-muted text-muted-foreground",
+    "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+  info: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30",
+  danger: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30",
+  neutral: "bg-muted text-muted-foreground border border-border",
+}
+
+export type ServiceType = "jetski" | "parasailing" | "drone"
+
+export const serviceBadgeClasses: Record<ServiceType, string> = {
+  jetski:
+    "bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30",
+  parasailing:
+    "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30",
+  drone:
+    "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30",
 }
 
 function normalizeStatus(status: string) {

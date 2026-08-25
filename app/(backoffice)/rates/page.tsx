@@ -447,7 +447,7 @@ export default function MasterRatesPage() {
           title="Paket Safari Jetski"
           value={jetskiRates.length}
           description="Pilihan tarif armada jetski"
-          tone="orange"
+          tone="sky"
           icon={<Waves className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
@@ -455,7 +455,7 @@ export default function MasterRatesPage() {
           title="Paket Parasailing"
           value={parasailingRates.length}
           description="Pilihan tarif parasailing boat"
-          tone="sky"
+          tone="indigo"
           icon={<Parachute className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
@@ -463,7 +463,7 @@ export default function MasterRatesPage() {
           title="Paket Drone"
           value={droneRates.length}
           description="Pilihan tarif foto & video udara"
-          tone="purple"
+          tone="emerald"
           icon={<AirplaneTilt className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
@@ -477,11 +477,11 @@ export default function MasterRatesPage() {
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
             activeTab === "JETSKI"
-              ? "bg-background text-orange-600 dark:text-orange-400 shadow-xs border border-orange-500/30 font-bold"
+              ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
-          <Waves className="size-4 text-orange-500" />
+          <Waves className="size-4 text-sky-500" />
           <span>Tarif Jetski ({jetskiRates.length})</span>
         </button>
 
@@ -491,11 +491,11 @@ export default function MasterRatesPage() {
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
             activeTab === "PARASAILING"
-              ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
+              ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
-          <Parachute className="size-4 text-sky-500" />
+          <Parachute className="size-4 text-indigo-500" />
           <span>Tarif Parasailing ({parasailingRates.length})</span>
         </button>
 
@@ -505,11 +505,11 @@ export default function MasterRatesPage() {
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
             activeTab === "DRONE"
-              ? "bg-background text-purple-600 dark:text-purple-400 shadow-xs border border-purple-500/30 font-bold"
+              ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-xs border border-emerald-500/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
-          <AirplaneTilt className="size-4 text-purple-500" />
+          <AirplaneTilt className="size-4 text-emerald-500" />
           <span>Tarif Drone ({droneRates.length})</span>
         </button>
       </div>
@@ -518,7 +518,7 @@ export default function MasterRatesPage() {
       {activeTab === "JETSKI" ? (
         <DataTable
           title="Daftar Tarif Paket Safari Jetski"
-          icon={<Waves className="size-5 text-orange-500" />}
+          icon={<Waves className="size-5 text-sky-500" />}
           columns={jetskiColumns}
           data={jetskiRates}
           isLoading={isLoading}
@@ -528,7 +528,7 @@ export default function MasterRatesPage() {
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
                 <span>Tambah Tarif Jetski</span>
@@ -539,7 +539,7 @@ export default function MasterRatesPage() {
       ) : activeTab === "PARASAILING" ? (
         <DataTable
           title="Daftar Tarif Parasailing Boat"
-          icon={<Parachute className="size-5 text-sky-500" />}
+          icon={<Parachute className="size-5 text-indigo-500" />}
           columns={parasailingColumns}
           data={parasailingRates}
           isLoading={isLoading}
@@ -549,7 +549,7 @@ export default function MasterRatesPage() {
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
                 <span>Tambah Tarif Parasailing</span>
@@ -560,7 +560,7 @@ export default function MasterRatesPage() {
       ) : (
         <DataTable
           title="Daftar Tarif Dokumentasi Drone"
-          icon={<AirplaneTilt className="size-5 text-purple-500" />}
+          icon={<AirplaneTilt className="size-5 text-emerald-500" />}
           columns={droneColumns}
           data={droneRates}
           isLoading={isLoading}
@@ -570,7 +570,7 @@ export default function MasterRatesPage() {
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
                 <span>Tambah Tarif Drone</span>
@@ -584,7 +584,7 @@ export default function MasterRatesPage() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <div className="flex items-center gap-2 text-orange-500">
+            <div className="flex items-center gap-2 text-primary">
               <Tag className="size-6" weight="bold" />
               <DialogTitle className="text-lg font-bold text-foreground">
                 {editingId

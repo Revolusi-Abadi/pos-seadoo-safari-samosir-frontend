@@ -114,6 +114,14 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    --color-success: #10b981;
+    --color-success-foreground: #ffffff;
+    --color-info: #0284c7;
+    --color-info-foreground: #ffffff;
+    --color-warning: #f59e0b;
+    --color-warning-foreground: #ffffff;
+    --color-danger: #f43f5e;
+    --color-danger-foreground: #ffffff;
 }
 
 @layer base {

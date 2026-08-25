@@ -11,6 +11,7 @@ export type MetricCardTone =
   | "orange"
   | "rose"
   | "purple"
+  | "indigo"
   | "blue"
   | "neutral"
   | "default"
@@ -22,6 +23,7 @@ const toneBorderMap: Record<MetricCardTone, string> = {
   orange: "border-l-4 border-l-orange-500",
   rose: "border-l-4 border-l-rose-500",
   purple: "border-l-4 border-l-purple-500",
+  indigo: "border-l-4 border-l-indigo-500",
   blue: "border-l-4 border-l-blue-500",
   neutral: "border-l-4 border-l-muted-foreground",
   default: "border-l-4 border-l-primary",
@@ -34,6 +36,7 @@ const toneIconColorMap: Record<MetricCardTone, string> = {
   orange: "text-orange-500 dark:text-orange-400",
   rose: "text-rose-500 dark:text-rose-400",
   purple: "text-purple-500 dark:text-purple-400",
+  indigo: "text-indigo-500 dark:text-indigo-400",
   blue: "text-blue-500 dark:text-blue-400",
   neutral: "text-muted-foreground",
   default: "text-primary",
@@ -46,6 +49,7 @@ const toneIconBgMap: Record<MetricCardTone, string> = {
   orange: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
   rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
   purple: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+  indigo: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
   blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
   neutral: "bg-muted text-muted-foreground",
   default: "bg-primary/10 text-primary",

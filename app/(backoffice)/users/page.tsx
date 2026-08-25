@@ -101,7 +101,7 @@ export default function UsersPage() {
       header: "Kode Pengguna",
       accessorKey: "user_code",
       sortable: true,
-      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+      className: "font-semibold text-primary font-mono",
     },
     {
       key: "user_name",
@@ -154,7 +154,7 @@ export default function UsersPage() {
       <div className={sectionHeroClass}>
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+            <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
               MASTER DATA
             </p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Pengguna</h1>
@@ -222,7 +222,7 @@ export default function UsersPage() {
 
       <DataTable
         title="Daftar Pengguna"
-        icon={<UserGear className="size-5 text-orange-500" />}
+        icon={<UserGear className="size-5 text-primary" />}
         columns={columns}
         data={filteredUsers}
         isLoading={isLoading}
@@ -247,7 +247,7 @@ export default function UsersPage() {
           </Select>
         }
         actionSlot={
-          <Button render={<Link href="/users/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+          <Button render={<Link href="/users/create" />}>
             <Plus className="size-4" /> Tambah Pengguna
           </Button>
         }

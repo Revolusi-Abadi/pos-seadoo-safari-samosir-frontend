@@ -67,7 +67,7 @@ export default function CreateOutletPage() {
   return (
     <div className="space-y-5">
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Tambah Outlet</h1>
         <p className="text-muted-foreground">Lengkapi data outlet baru untuk dikelola.</p>
       </div>
@@ -89,7 +89,7 @@ export default function CreateOutletPage() {
           <CardTitle>Informasi Outlet</CardTitle>
           <CardAction>
             <p className="text-xs text-muted-foreground">
-              <span className="font-semibold text-rose-500">*</span> Kolom wajib diisi
+              <span className="font-semibold text-destructive">*</span> Kolom wajib diisi
             </p>
           </CardAction>
         </CardHeader>
@@ -98,7 +98,7 @@ export default function CreateOutletPage() {
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="outlet_name">
-                  Nama Outlet <span className="text-rose-500">*</span>
+                  Nama Outlet <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   id="outlet_name"
@@ -139,7 +139,7 @@ export default function CreateOutletPage() {
               <Button variant="outline" type="button" onClick={handleCancel}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <>
                     <Spinner className="size-4" /> Menyimpan...

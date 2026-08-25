@@ -80,7 +80,7 @@ export default function OutletsPage() {
       header: "Kode Outlet",
       accessorKey: "outlet_code",
       sortable: true,
-      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+      className: "font-semibold text-primary font-mono",
     },
     {
       key: "outlet_name",
@@ -133,7 +133,7 @@ export default function OutletsPage() {
       <div className={sectionHeroClass}>
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+            <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
               MASTER DATA
             </p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Outlet</h1>
@@ -150,7 +150,7 @@ export default function OutletsPage() {
               className="gap-1.5"
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
-              Segarkan Data
+              Segarkan
             </Button>
           </div>
         </div>
@@ -160,13 +160,13 @@ export default function OutletsPage() {
         <MetricCard
           title="Total Outlet"
           value={counts.total}
-          description="Semua cabang terdaftar"
+          description="Semua pos dermaga"
           tone="neutral"
           icon={<Buildings className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Outlet Aktif"
+          title="Aktif Beroperasi"
           value={counts.active}
           description="Beroperasi normal"
           tone="emerald"
@@ -185,7 +185,7 @@ export default function OutletsPage() {
 
       <DataTable
         title="Daftar Outlet"
-        icon={<Buildings className="size-5 text-orange-500" />}
+        icon={<Buildings className="size-5 text-primary" />}
         columns={columns}
         data={filteredOutlets}
         isLoading={isLoading}
@@ -211,7 +211,7 @@ export default function OutletsPage() {
         }
         actionSlot={
           <PermissionGate permission="MASTER_MANAGE">
-            <Button render={<Link href="/outlets/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
+            <Button render={<Link href="/outlets/create" />}>
               <Plus className="size-4" /> Tambah Outlet
             </Button>
           </PermissionGate>

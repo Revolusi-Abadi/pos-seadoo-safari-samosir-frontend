@@ -5,6 +5,8 @@ import {
   Calendar,
   CheckCircle,
   Clock,
+  ClockCounterClockwise,
+  Compass,
   CreditCard,
   Eye,
   Info,
@@ -99,11 +101,11 @@ export function BookingDetailModal({
               </div>
 
               <div className="flex items-center sm:flex-col sm:items-end gap-1 shrink-0 pt-1 sm:pt-0">
-                <Badge className={cn("border font-bold text-[10px]", breakdown.badgeTone)}>
+                <Badge variant={breakdown.badgeVariant} size="sm">
                   {breakdown.statusText}
                 </Badge>
                 {isUnlocked ? (
-                  <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[9px] font-bold">
+                  <Badge variant="success" size="sm" className="text-[9px]">
                     Izin Edit Terbuka
                   </Badge>
                 ) : null}
@@ -225,10 +227,10 @@ export function BookingDetailModal({
                 <>
                   {/* 2.1 Paket Safari Jetski */}
                   {jetskiDetails.length > 0 ? (
-                    <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
-                      <div className="flex items-center justify-between border-b border-orange-500/20 pb-1.5">
+                    <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
                         <span className="font-bold text-foreground flex items-center gap-1.5">
-                          <Waves className="size-3.5 text-orange-500" />
+                          <Waves className="size-3.5 text-sky-500" />
                           <span>Paket Safari Jetski ({jetskiDetails.length} Jenis Paket)</span>
                         </span>
                         <span className="text-[11px] text-muted-foreground">
@@ -250,9 +252,9 @@ export function BookingDetailModal({
                             >
                               <div className="space-y-1 flex-1 min-w-0">
                                 <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                  <span className="text-orange-600 dark:text-orange-400 font-bold">#{idx + 1}</span>
+                                  <span className="text-sky-600 dark:text-sky-400 font-bold">#{idx + 1}</span>
                                   <span>{d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Jetski"}</span>
-                                  <Badge variant="outline" className="text-[10px] font-mono">
+                                  <Badge variant="jetski" size="sm" className="font-mono">
                                     {d.quantity} Unit
                                   </Badge>
                                 </div>
@@ -263,16 +265,18 @@ export function BookingDetailModal({
                                 </p>
 
                                 {(d.jetski?.jetski_code || d.jetski_code_snapshot || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
-                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
-                                    {d.jetski?.jetski_code || d.jetski_code_snapshot ? (
-                                      <span className="font-mono text-orange-600 dark:text-orange-400 font-semibold bg-orange-500/10 px-1.5 py-0.5 rounded border border-orange-500/30">
-                                        Armada: {d.jetski?.jetski_code || d.jetski_code_snapshot}
-                                      </span>
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                                    {(d.jetski?.jetski_code || d.jetski_code_snapshot) ? (
+                                      <div className="flex items-center gap-1 bg-sky-500/10 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded border border-sky-500/30 font-medium">
+                                        <Compass className="size-3" />
+                                        <span>Armada: {d.jetski?.jetski_code || d.jetski_code_snapshot}</span>
+                                      </div>
                                     ) : null}
-                                    {d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED") ? (
-                                      <span className="text-muted-foreground font-mono bg-muted/50 px-1.5 py-0.5 rounded border border-border/60">
-                                        HM Awal: {d.jetski.hour_meter} Jam
-                                      </span>
+                                    {d.jetski?.hour_meter !== undefined ? (
+                                      <div className="flex items-center gap-1 bg-muted px-2 py-0.5 rounded border border-border text-muted-foreground font-mono text-[10px]">
+                                        <ClockCounterClockwise className="size-3" />
+                                        <span>HM: {d.jetski.hour_meter} Jam</span>
+                                      </div>
                                     ) : null}
                                   </div>
                                 ) : null}
@@ -310,10 +314,10 @@ export function BookingDetailModal({
 
                   {/* 2.2 Paket Parasailing */}
                   {hasParasailing ? (
-                    <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
-                      <div className="flex items-center justify-between border-b border-sky-500/20 pb-1.5">
+                    <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-indigo-500/20 pb-1.5">
                         <span className="font-bold text-foreground flex items-center gap-1.5">
-                          <Parachute className="size-3.5 text-sky-500" />
+                          <Parachute className="size-3.5 text-indigo-500" />
                           <span>
                             Layanan Parasailing
                             {parasailingDetails.length > 1 ? ` (${parasailingDetails.length} Jenis Paket)` : ""}
@@ -343,9 +347,9 @@ export function BookingDetailModal({
                               >
                                 <div className="space-y-1 flex-1 min-w-0">
                                   <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                    <span className="text-sky-600 dark:text-sky-400 font-bold">#{idx + 1}</span>
+                                    <span className="text-indigo-600 dark:text-indigo-400 font-bold">#{idx + 1}</span>
                                     <span>{d.rate_name_snapshot || d.parasailing_rate?.rate_name || "Paket Parasailing"}</span>
-                                    <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                                    <Badge variant="parasailing" size="sm" className="font-mono">
                                       {d.quantity} Unit
                                     </Badge>
                                   </div>
@@ -383,13 +387,12 @@ export function BookingDetailModal({
                             )
                           })
                         ) : (
-                          // Fallback single legacy
                           <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="text-sky-600 dark:text-sky-400 font-bold">#1</span>
+                                <span className="text-indigo-600 dark:text-indigo-400 font-bold">#1</span>
                                 <span>{booking.parasailing_rate?.rate_name || "Paket Parasailing"}</span>
-                                <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                                <Badge variant="parasailing" size="sm" className="font-mono">
                                   {booking.parasailing_quantity || 1} Unit
                                 </Badge>
                               </div>
@@ -401,7 +404,7 @@ export function BookingDetailModal({
                             {!hidePricing ? (
                               <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
                                 <span className="font-mono font-bold text-foreground text-sm">
-                                  {formatRupiah(booking.parasailing_price || booking.parasailing_rate?.price || 0)}
+                                  {formatRupiah((booking.parasailing_rate?.price || 0) * (booking.parasailing_quantity || 1))}
                                 </span>
                               </div>
                             ) : null}
@@ -413,12 +416,12 @@ export function BookingDetailModal({
 
                   {/* 2.3 Dokumentasi Drone Jetski */}
                   {hasDroneJetski ? (
-                    <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">
-                      <div className="flex items-center justify-between border-b border-purple-500/20 pb-1.5">
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
                         <span className="font-bold text-foreground flex items-center gap-1.5">
-                          <AirplaneTilt className="size-3.5 text-purple-500" />
+                          <AirplaneTilt className="size-3.5 text-emerald-500" />
                           <span>
-                            Dokumentasi Drone Safari Jetski
+                            Dokumentasi Drone Jetski
                             {droneJetskiDetails.length > 1 ? ` (${droneJetskiDetails.length} Jenis Paket)` : ""}
                           </span>
                         </span>
@@ -432,96 +435,69 @@ export function BookingDetailModal({
                       </div>
 
                       <div className="space-y-1.5">
-                        {droneJetskiDetails.length > 0 ? (
-                          droneJetskiDetails.map((d, idx) => {
-                            const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
-                            const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
-                            const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
-                            const lineNet = Math.max(0, linePrice - disc)
+                        {droneJetskiDetails.map((d, idx) => {
+                          const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
+                          const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
+                          const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
+                          const lineNet = Math.max(0, linePrice - disc)
 
-                            return (
-                              <div
-                                key={d.booking_detail_id || idx}
-                                className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                              >
-                                <div className="space-y-1 flex-1 min-w-0">
-                                  <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                    <span className="text-purple-600 dark:text-purple-400 font-bold">#{idx + 1}</span>
-                                    <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Jetski"}</span>
-                                    <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
-                                      {d.quantity} Sesi
-                                    </Badge>
-                                  </div>
-
-                                  {!hidePricing ? (
-                                    <p className="text-[11px] text-muted-foreground">
-                                      {formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/sesi
-                                    </p>
-                                  ) : null}
-
-                                  {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
-                                    <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
-                                      <Tag className="size-3" />
-                                      <span>
-                                        Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
-                                        {d.discount_percent && d.discount_amount ? " + " : ""}
-                                        {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
-                                      </span>
-                                    </p>
-                                  ) : null}
+                          return (
+                            <div
+                              key={d.booking_detail_id || idx}
+                              className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            >
+                              <div className="space-y-1 flex-1 min-w-0">
+                                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">#{idx + 1}</span>
+                                  <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Jetski"}</span>
+                                  <Badge variant="drone" size="sm" className="font-mono">
+                                    {d.quantity} Sesi
+                                  </Badge>
                                 </div>
 
                                 {!hidePricing ? (
-                                  <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
-                                    {disc > 0 ? (
-                                      <p className="line-through text-muted-foreground text-[10px]">
-                                        {formatRupiah(linePrice)}
-                                      </p>
-                                    ) : null}
-                                    <span className="font-mono font-bold text-foreground text-sm">
-                                      {formatRupiah(lineNet)}
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/sesi
+                                  </p>
+                                ) : null}
+
+                                {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
+                                  <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
+                                    <Tag className="size-3" />
+                                    <span>
+                                      Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
+                                      {d.discount_percent && d.discount_amount ? " + " : ""}
+                                      {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
                                     </span>
-                                  </div>
+                                  </p>
                                 ) : null}
                               </div>
-                            )
-                          })
-                        ) : (
-                          // Fallback single legacy
-                          <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            <div className="space-y-1 flex-1 min-w-0">
-                              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="text-purple-600 dark:text-purple-400 font-bold">#1</span>
-                                <span>{booking.drone_jetski_rate?.rate_name || booking.drone_rate?.rate_name || "Dokumentasi Drone Jetski"}</span>
-                                <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
-                                  {booking.drone_jetski_quantity || booking.drone_quantity || 1} Sesi
-                                </Badge>
-                              </div>
+
                               {!hidePricing ? (
-                                <p className="text-[11px] text-muted-foreground">
-                                  {formatRupiah(booking.drone_jetski_price || booking.drone_price || 0)}/sesi
-                                </p>
+                                <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                  {disc > 0 ? (
+                                    <p className="line-through text-muted-foreground text-[10px]">
+                                      {formatRupiah(linePrice)}
+                                    </p>
+                                  ) : null}
+                                  <span className="font-mono font-bold text-foreground text-sm">
+                                    {formatRupiah(lineNet)}
+                                  </span>
+                                </div>
                               ) : null}
                             </div>
-                            {!hidePricing ? (
-                              <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
-                                <span className="font-mono font-bold text-foreground text-sm">
-                                  {formatRupiah(booking.drone_jetski_price || booking.drone_price || 0)}
-                                </span>
-                              </div>
-                            ) : null}
-                          </div>
-                        )}
+                          )
+                        })}
                       </div>
                     </div>
                   ) : null}
 
                   {/* 2.4 Dokumentasi Drone Parasailing */}
                   {hasDroneParasailing ? (
-                    <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2">
-                      <div className="flex items-center justify-between border-b border-indigo-500/20 pb-1.5">
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
                         <span className="font-bold text-foreground flex items-center gap-1.5">
-                          <AirplaneTilt className="size-3.5 text-indigo-500" />
+                          <AirplaneTilt className="size-3.5 text-emerald-500" />
                           <span>
                             Dokumentasi Drone Parasailing
                             {droneParasailingDetails.length > 1 ? ` (${droneParasailingDetails.length} Jenis Paket)` : ""}
@@ -551,9 +527,9 @@ export function BookingDetailModal({
                               >
                                 <div className="space-y-1 flex-1 min-w-0">
                                   <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                    <span className="text-indigo-600 dark:text-indigo-400 font-bold">#{idx + 1}</span>
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">#{idx + 1}</span>
                                     <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Parasailing"}</span>
-                                    <Badge variant="outline" className="text-[10px] font-mono border-indigo-500/40 text-indigo-600 bg-indigo-500/10">
+                                    <Badge variant="drone" size="sm" className="font-mono">
                                       {d.quantity} Sesi
                                     </Badge>
                                   </div>
@@ -596,9 +572,9 @@ export function BookingDetailModal({
                           <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="text-indigo-600 dark:text-indigo-400 font-bold">#1</span>
+                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">#1</span>
                                 <span>{booking.drone_parasailing_rate?.rate_name || "Dokumentasi Drone Parasailing"}</span>
-                                <Badge variant="outline" className="text-[10px] font-mono border-indigo-500/40 text-indigo-600 bg-indigo-500/10">
+                                <Badge variant="drone" size="sm" className="font-mono">
                                   {booking.drone_parasailing_quantity || 1} Sesi
                                 </Badge>
                               </div>

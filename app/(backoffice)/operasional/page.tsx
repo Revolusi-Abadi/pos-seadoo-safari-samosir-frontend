@@ -94,28 +94,31 @@ export function getBookingPaymentInfo(booking: Booking) {
   if (paidAmount >= grandTotal && grandTotal > 0) {
     return {
       status: "PAID" as const,
+      variant: "success" as const,
       label: "LUNAS",
       paidAmount,
       balanceAmount: 0,
-      badgeClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+      badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
       isEligibleForCheckIn: true,
     }
   } else if (paidAmount > 0 || booking.status === "PAYMENT") {
     return {
       status: "PARTIAL" as const,
+      variant: "info" as const,
       label: `DP: ${formatRupiah(paidAmount)}`,
       paidAmount,
       balanceAmount: Math.max(0, grandTotal - paidAmount),
-      badgeClass: "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30",
+      badgeClass: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
       isEligibleForCheckIn: false, // Wajib lunas 100% sebelum check-in
     }
   } else {
     return {
       status: "UNPAID" as const,
+      variant: "danger" as const,
       label: "BELUM DIBAYAR",
       paidAmount: 0,
       balanceAmount: grandTotal,
-      badgeClass: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+      badgeClass: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
       isEligibleForCheckIn: false,
     }
   }

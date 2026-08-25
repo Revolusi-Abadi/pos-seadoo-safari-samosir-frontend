@@ -128,7 +128,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
   if (isLoading) {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3">
-        <Spinner className="size-8 text-orange-500" />
+        <Spinner className="size-8 text-primary" />
         <p className="text-sm text-muted-foreground">Memuat data metode pembayaran...</p>
       </div>
     )
@@ -137,9 +137,9 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-5">
       <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-          Edit Metode Pembayaran: <span className="font-mono text-orange-500">{method?.payment_method_code}</span>
+          Edit Metode Pembayaran: <span className="font-mono text-primary">{method?.payment_method_code}</span>
         </h1>
         <p className="text-muted-foreground">Perbarui nama kanal transfer, QRIS, EDC, atau status aktif kasir.</p>
       </div>
@@ -161,7 +161,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
           <CardTitle>Informasi Kanal Pembayaran</CardTitle>
           <CardAction>
             <p className="text-xs text-muted-foreground">
-              <span className="font-semibold text-rose-500">*</span> Kolom wajib diisi
+              <span className="font-semibold text-destructive">*</span> Kolom wajib diisi
             </p>
           </CardAction>
         </CardHeader>
@@ -170,7 +170,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="payment_method_code">
-                  Kode Metode <span className="text-rose-500">*</span>
+                  Kode Metode <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   id="payment_method_code"
@@ -185,7 +185,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
 
               <Field>
                 <FieldLabel htmlFor="payment_method_name">
-                  Nama Channel / Bank <span className="text-rose-500">*</span>
+                  Nama Channel / Bank <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   id="payment_method_name"
@@ -220,7 +220,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
               <Button variant="outline" type="button" onClick={handleCancel}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting || !isDirty} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button type="submit" disabled={isSubmitting || !isDirty}>
                 {isSubmitting ? (
                   <>
                     <Spinner className="size-4" /> Menyimpan Perubahan...

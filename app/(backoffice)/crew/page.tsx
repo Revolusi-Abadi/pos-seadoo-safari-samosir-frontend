@@ -217,7 +217,7 @@ export default function MasterCrewPage() {
             size="sm"
             variant="outline"
             onClick={() => handleOpenDelete(item.captain_id, item.name)}
-            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            className="h-8 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
           >
             <Trash className="size-3.5" />
             <span>Hapus</span>
@@ -253,7 +253,7 @@ export default function MasterCrewPage() {
             size="sm"
             variant="outline"
             onClick={() => handleOpenDelete(item.pilot_drone_jetski_id, item.name)}
-            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            className="h-8 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
           >
             <Trash className="size-3.5" />
             <span>Hapus</span>
@@ -289,7 +289,7 @@ export default function MasterCrewPage() {
             size="sm"
             variant="outline"
             onClick={() => handleOpenDelete(item.pilot_drone_parasailing_id, item.name)}
-            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            className="h-8 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
           >
             <Trash className="size-3.5" />
             <span>Hapus</span>
@@ -365,19 +365,19 @@ export default function MasterCrewPage() {
         />
       </MetricCardGrid>
 
-      {/* Tab Navigation (3 Kategori) */}
-      <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
+      {/* Tabs Switcher */}
+      <div className="flex flex-wrap items-center gap-2 p-1 bg-muted/50 rounded-xl border border-border/80 text-xs font-medium">
         <button
           type="button"
           onClick={() => setActiveTab("CAPTAIN_JETSKI")}
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
             activeTab === "CAPTAIN_JETSKI"
-              ? "bg-background text-orange-600 dark:text-orange-400 shadow-xs border border-orange-500/30 font-bold"
+              ? "bg-background text-primary shadow-xs border border-primary/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
-          <Waves className="size-4 text-orange-500" />
+          <Waves className="size-4 text-primary" />
           <span>Captain Jetski ({captains.length})</span>
         </button>
 
@@ -414,7 +414,7 @@ export default function MasterCrewPage() {
       {activeTab === "CAPTAIN_JETSKI" ? (
         <DataTable
           title="Daftar Captain Safari Jetski"
-          icon={<Waves className="size-5 text-orange-500" />}
+          icon={<Waves className="size-5 text-primary" />}
           columns={captainJetskiColumns}
           data={captains}
           isLoading={isLoading}
@@ -426,7 +426,7 @@ export default function MasterCrewPage() {
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
                 <span>Tambah Captain Jetski</span>
@@ -449,7 +449,7 @@ export default function MasterCrewPage() {
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
                 <span>Tambah Pilot Drone Jetski</span>
@@ -472,7 +472,7 @@ export default function MasterCrewPage() {
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
                 <span>Tambah Pilot Drone Parasailing</span>
@@ -486,7 +486,7 @@ export default function MasterCrewPage() {
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <div className="flex items-center gap-2 text-orange-500">
+            <div className="flex items-center gap-2 text-primary">
               <IdentificationBadge className="size-6" weight="bold" />
               <DialogTitle className="text-lg font-bold text-foreground">
                 {editingId
@@ -511,7 +511,7 @@ export default function MasterCrewPage() {
             <FieldGroup>
               <Field>
                 <FieldLabel className="text-xs font-semibold text-foreground">
-                  Nama Personil *
+                  Nama Personil <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Input
                   value={crewName}
@@ -537,7 +537,7 @@ export default function MasterCrewPage() {
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
+                className="font-semibold gap-1.5"
               >
                 {isSubmitting ? <Spinner className="size-4" /> : null}
                 <span>{editingId ? "Simpan Perubahan" : "Simpan Personil"}</span>
@@ -551,7 +551,7 @@ export default function MasterCrewPage() {
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <div className="flex items-center gap-2 text-rose-600">
+            <div className="flex items-center gap-2 text-destructive">
               <Trash className="size-6" weight="bold" />
               <DialogTitle className="text-lg font-bold text-foreground">
                 Konfirmasi Hapus Personil
@@ -578,9 +578,10 @@ export default function MasterCrewPage() {
             </Button>
             <Button
               type="button"
+              variant="destructive"
               onClick={handleConfirmDelete}
               disabled={isDeleting}
-              className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5"
+              className="font-semibold gap-1.5"
             >
               {isDeleting ? <Spinner className="size-4" /> : <Trash className="size-4" />}
               <span>Hapus Data</span>

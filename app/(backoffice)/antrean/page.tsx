@@ -158,7 +158,7 @@ export default function AntreanPage() {
       header: "No. Booking",
       accessorKey: "booking_number",
       sortable: true,
-      className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+      className: "font-semibold text-primary font-mono",
     },
     {
       key: "customer_name",
@@ -195,8 +195,8 @@ export default function AntreanPage() {
         return (
           <div>
             <div className="flex items-center gap-1 text-xs">
-              <Clock className={cn("size-3.5", isExpired ? "text-rose-500" : "text-muted-foreground")} />
-              <span className={cn(isExpired && "text-rose-600 dark:text-rose-400 font-medium")}>
+              <Clock className={cn("size-3.5", isExpired ? "text-destructive" : "text-muted-foreground")} />
+              <span className={cn(isExpired ? "text-destructive font-semibold" : "text-foreground")}>
                 {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)} WIB
               </span>
             </div>
@@ -205,7 +205,7 @@ export default function AntreanPage() {
                 {b.duration_minutes} Menit
               </span>
               {isExpired ? (
-                <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] py-0 px-1.5">
+                <Badge variant="danger" className="text-[10px] py-0 px-1.5">
                   Lewat Jadwal
                 </Badge>
               ) : null}
@@ -220,7 +220,7 @@ export default function AntreanPage() {
       cell: (b) => {
         const assignedJetski = b.details?.map((d) => d.jetski?.jetski_code).filter(Boolean).join(", ")
         return assignedJetski ? (
-          <Badge variant="outline" className="font-mono text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
+          <Badge variant="jetski" className="font-mono text-xs">
             {assignedJetski}
           </Badge>
         ) : (
@@ -235,7 +235,7 @@ export default function AntreanPage() {
       cell: (b) => {
         const payInfo = getBookingPaymentInfo(b)
         return (
-          <Badge className={cn("border font-semibold text-xs", payInfo.badgeClass)}>
+          <Badge variant={payInfo.variant}>
             {payInfo.label}
           </Badge>
         )
@@ -254,7 +254,6 @@ export default function AntreanPage() {
       header: "Aksi Terkait",
       align: "right",
       cell: (b) => {
-        const isExpired = isBookingScheduleExpired(b)
         const payInfo = getBookingPaymentInfo(b)
 
         return (
@@ -266,7 +265,7 @@ export default function AntreanPage() {
                 setSelectedBookingForDetail(b)
                 setDetailModalOpen(true)
               }}
-              className="border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 gap-1 font-semibold text-xs h-8"
+              className="gap-1 font-semibold text-xs h-8"
               title="Lihat rincian lengkap reservasi"
             >
               <Eye className="size-3.5" />
@@ -277,17 +276,18 @@ export default function AntreanPage() {
               {payInfo.isEligibleForCheckIn ? (
                 <Button
                   size="sm"
+                  variant="default"
                   render={<Link href={`/operasional?booking_id=${b.booking_id}`} />}
-                  className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-xs text-xs h-8"
+                  className="font-semibold gap-1.5 shadow-xs text-xs h-8"
                 >
                   <NavigationArrow className="size-3.5" /> Check-In
                 </Button>
               ) : (
                 <Button
                   size="sm"
+                  variant="default"
                   render={<Link href={`/pembayaran?booking_id=${b.booking_id}`} />}
-                  variant="outline"
-                  className="border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 font-semibold gap-1 text-xs h-8"
+                  className="font-semibold gap-1.5 shadow-xs text-xs h-8"
                 >
                   <CreditCard className="size-3.5" /> Kasir
                 </Button>
@@ -305,7 +305,7 @@ export default function AntreanPage() {
       <div className={sectionHeroClass}>
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+            <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
               OPERASIONAL & TRANSAKSI
             </p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
@@ -324,7 +324,7 @@ export default function AntreanPage() {
               className="gap-1.5"
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
-              Segarkan
+              Segarkan Data
             </Button>
           </div>
         </div>
@@ -376,9 +376,9 @@ export default function AntreanPage() {
 
       {/* Main Table */}
       <DataTable
-        title="Daftar Seluruh Antrean Booking"
+        title="Daftar Antrean Reservasi"
         lastUpdated={lastUpdated}
-        icon={<CalendarCheck className="size-5 text-orange-500" />}
+        icon={<CalendarCheck className="size-5 text-primary" />}
         data={filteredBookings}
         columns={columns}
         isLoading={isLoading}
