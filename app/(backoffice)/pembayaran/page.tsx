@@ -132,6 +132,27 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   const balance = Math.max(0, grandTotal - paid)
   const halfDp = Math.round(grandTotal * 0.5)
 
+  // Hitung Subtotal Kotor & Total Diskon dari Item Details jika tersedia
+  let subtotalGross = 0
+  let totalItemDiscount = 0
+
+  if (b.details && b.details.length > 0) {
+    b.details.forEach((d) => {
+      const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
+      const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
+      const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
+      subtotalGross += linePrice
+      totalItemDiscount += disc
+    })
+  } else {
+    // Fallback legacy booking
+    subtotalGross = b.subtotal || grandTotal
+    totalItemDiscount = b.discount_amount || 0
+  }
+
+  const additionalFee = b.additional_fee || 0
+  const totalDiscount = totalItemDiscount > 0 ? totalItemDiscount : b.discount_amount || 0
+
   let statusText = "BELUM BAYAR"
   let badgeTone = "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
 
@@ -144,6 +165,9 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   }
 
   return {
+    subtotalGross,
+    totalDiscount,
+    additionalFee,
     grandTotal,
     paidAmount: paid,
     balanceAmount: balance,
@@ -2229,32 +2253,58 @@ export default function PembayaranPage() {
               </div>
 
               {/* Live Preview Kalkulasi Tagihan Baru & Rekonsiliasi Kas */}
-              <div className="rounded-xl border border-orange-500/40 bg-orange-50/50 dark:bg-orange-950/30 p-3 text-xs space-y-1.5">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Total Tagihan Baru:</span>
-                  <span className="font-mono font-bold text-foreground">{formatRupiah(editPreviewCalculation.grandTotal)}</span>
-                </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Dana Yang Sudah Masuk Kas:</span>
-                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                    {formatRupiah(editPreviewCalculation.alreadyPaid)}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-orange-500/30 pt-1.5 font-bold">
-                  <span>Status Selisih Pembayaran:</span>
-                  {editPreviewCalculation.newBalance > 0 ? (
-                    <span className="font-mono text-amber-600 dark:text-amber-400">
-                      Kurang Bayar: {formatRupiah(editPreviewCalculation.newBalance)}
+              <div className="rounded-xl border border-orange-500/40 bg-orange-50/50 dark:bg-orange-950/30 p-3.5 text-xs space-y-2">
+                <span className="font-bold text-foreground text-[11px] uppercase tracking-wider block text-orange-600 dark:text-orange-400">
+                  Ringkasan Kalkulasi & Rekonsiliasi Kas:
+                </span>
+
+                <div className="space-y-1 text-muted-foreground">
+                  {editPreviewCalculation.totalDiscount > 0 ? (
+                    <div className="flex justify-between">
+                      <span>Subtotal Paket (Harga Normal):</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatRupiah(editPreviewCalculation.subtotal)}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {editPreviewCalculation.totalDiscount > 0 ? (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                      <span>Total Potongan Diskon:</span>
+                      <span className="font-mono font-bold">
+                        - {formatRupiah(editPreviewCalculation.totalDiscount)}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <div className={cn("flex justify-between text-foreground font-bold", editPreviewCalculation.totalDiscount > 0 && "border-t border-dashed border-orange-500/30 pt-1")}>
+                    <span>Total Tagihan Baru:</span>
+                    <span className="font-mono text-sm">{formatRupiah(editPreviewCalculation.grandTotal)}</span>
+                  </div>
+
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <span>Dana Yang Sudah Masuk Kas:</span>
+                    <span className="font-mono">
+                      {formatRupiah(editPreviewCalculation.alreadyPaid)}
                     </span>
-                  ) : editPreviewCalculation.overpaid > 0 ? (
-                    <span className="font-mono text-sky-600 dark:text-sky-400">
-                      Lebih Bayar: {formatRupiah(editPreviewCalculation.overpaid)}
-                    </span>
-                  ) : (
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
-                      Lunas Pas (Tidak Ada Selisih)
-                    </span>
-                  )}
+                  </div>
+
+                  <div className="flex justify-between border-t border-orange-500/30 pt-1.5 font-bold">
+                    <span className="text-foreground">Status Selisih Pembayaran:</span>
+                    {editPreviewCalculation.newBalance > 0 ? (
+                      <span className="font-mono text-amber-600 dark:text-amber-400 font-extrabold">
+                        Kurang Bayar: {formatRupiah(editPreviewCalculation.newBalance)}
+                      </span>
+                    ) : editPreviewCalculation.overpaid > 0 ? (
+                      <span className="font-mono text-sky-600 dark:text-sky-400 font-extrabold">
+                        Lebih Bayar: {formatRupiah(editPreviewCalculation.overpaid)}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                        Lunas Pas (Tidak Ada Selisih)
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 

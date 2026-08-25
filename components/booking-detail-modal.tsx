@@ -558,34 +558,66 @@ export function BookingDetailModal({
 
           {/* 3. Rekapitulasi Finansial & Pembayaran */}
           {!hidePricing ? (
-            <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
-              <span className="font-bold text-foreground flex items-center gap-1.5">
+            <div className="rounded-xl border border-border/80 bg-card p-3.5 space-y-2.5">
+              <span className="font-bold text-foreground flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
                 <Receipt className="size-4 text-orange-500" />
                 <span>Rekapitulasi Keuangan & Pembayaran</span>
               </span>
 
-              <div className="space-y-1.5 pt-1 text-muted-foreground">
-                <div className="flex justify-between">
-                  <span>Total Nilai Tagihan:</span>
+              <div className="space-y-1.5 text-xs text-muted-foreground">
+                {/* Subtotal Kotor jika ada diskon */}
+                {breakdown.totalDiscount > 0 ? (
+                  <div className="flex justify-between">
+                    <span>Subtotal Paket (Harga Normal):</span>
+                    <span className="font-mono font-medium text-foreground">
+                      {formatRupiah(breakdown.subtotalGross)}
+                    </span>
+                  </div>
+                ) : null}
+
+                {/* Total Diskon jika ada */}
+                {breakdown.totalDiscount > 0 ? (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                    <span>Total Potongan Diskon:</span>
+                    <span className="font-mono font-bold">
+                      - {formatRupiah(breakdown.totalDiscount)}
+                    </span>
+                  </div>
+                ) : null}
+
+                {/* Biaya Tambahan Khusus jika ada */}
+                {breakdown.additionalFee > 0 ? (
+                  <div className="flex justify-between text-sky-600 dark:text-sky-400 font-medium">
+                    <span>Biaya Tambahan Lainnya:</span>
+                    <span className="font-mono font-bold">
+                      + {formatRupiah(breakdown.additionalFee)}
+                    </span>
+                  </div>
+                ) : null}
+
+                <div className={cn("flex justify-between items-center pt-1 font-bold", breakdown.totalDiscount > 0 && "border-t border-dashed border-border")}>
+                  <span className="text-foreground">Total Nilai Tagihan:</span>
                   <span className="font-mono font-bold text-foreground text-sm">
                     {formatRupiah(breakdown.grandTotal)}
                   </span>
                 </div>
-                <div className="flex justify-between">
+
+                <div className="flex justify-between items-center text-emerald-700 dark:text-emerald-400 font-semibold">
                   <span>Dana Diterima (DP / Lunas):</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono font-bold text-sm">
                     {formatRupiah(breakdown.paidAmount)}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-border pt-1.5 font-bold">
-                  <span>Sisa Tagihan yang Harus Dibayar:</span>
+
+                <div className="flex justify-between items-center border-t border-border pt-2 font-bold">
+                  <span className="text-foreground">Sisa Tagihan yang Harus Dibayar:</span>
                   {breakdown.balanceAmount > 0 ? (
-                    <span className="font-mono text-amber-600 dark:text-amber-400">
+                    <span className="font-mono text-amber-600 dark:text-amber-400 text-sm font-extrabold">
                       {formatRupiah(breakdown.balanceAmount)}
                     </span>
                   ) : (
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                      <CheckCircle className="size-3.5" weight="fill" />
+                    <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 text-xs">
+                      <CheckCircle className="size-4" weight="fill" />
                       <span>LUNAS 100%</span>
                     </span>
                   )}
