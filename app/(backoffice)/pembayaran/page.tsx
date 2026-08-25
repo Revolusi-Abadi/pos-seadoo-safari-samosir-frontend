@@ -42,6 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { RupiahInput } from "@/components/ui/rupiah-input"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
 import {
@@ -1793,14 +1794,14 @@ export default function PembayaranPage() {
                             ) : null}
                           </div>
 
-                          <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="grid gap-2.5 sm:grid-cols-2">
                             <div>
-                              <label className="text-[11px] text-muted-foreground">Metode *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
                               <Select
                                 value={item.payment_method_id}
                                 onValueChange={(val) => updateSplitItem(idx, "payment_method_id", val ?? "")}
                               >
-                                <SelectTrigger className="mt-1 h-8 text-xs bg-background">
+                                <SelectTrigger className="mt-1 bg-background">
                                   <SelectValue placeholder="Pilih Metode" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1813,25 +1814,28 @@ export default function PembayaranPage() {
                               </Select>
                             </div>
                             <div>
-                              <label className="text-[11px] text-muted-foreground">Nominal (Rp) *</label>
-                              <Input
-                                type="number"
-                                min="0"
-                                placeholder="0"
-                                value={item.amount}
-                                onChange={(e) => updateSplitItem(idx, "amount", e.target.value)}
-                                className="mt-1 h-8 font-mono text-xs font-semibold bg-background"
-                                required
-                              />
+                              <label className="text-xs font-semibold text-muted-foreground">Nominal (Rp) *</label>
+                              <div className="mt-1">
+                                <RupiahInput
+                                  placeholder="0"
+                                  value={item.amount}
+                                  onChange={(e) => updateSplitItem(idx, "amount", e.target.value)}
+                                  className="font-mono font-semibold bg-background"
+                                  required
+                                />
+                              </div>
                             </div>
                           </div>
 
-                          <Input
-                            placeholder="No. Referensi / EDC / QRIS ID (opsional)"
-                            value={item.reference_number}
-                            onChange={(e) => updateSplitItem(idx, "reference_number", e.target.value)}
-                            className="h-7 text-[11px] bg-background"
-                          />
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">No. Referensi / EDC / QRIS ID (Opsional)</label>
+                            <Input
+                              placeholder="No. Referensi / EDC / QRIS ID (opsional)"
+                              value={item.reference_number}
+                              onChange={(e) => updateSplitItem(idx, "reference_number", e.target.value)}
+                              className="mt-1 bg-background"
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -2064,23 +2068,23 @@ export default function PembayaranPage() {
 
                 <div className="grid gap-2.5 sm:grid-cols-2 pt-2">
                   <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">Tanggal Sewa *</label>
+                    <label className="text-xs font-semibold text-muted-foreground">Tanggal Sewa *</label>
                     <Input
                       type="date"
                       value={editBookingDate}
                       onChange={(e) => setEditBookingDate(e.target.value)}
-                      className="mt-1 h-8 text-xs bg-background"
+                      className="mt-1 text-xs bg-background"
                       required
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">
+                    <label className="text-xs font-semibold text-muted-foreground">
                       {editIsFlexibleSchedule ? "Status Jam" : "Jam Mulai *"}
                     </label>
                     {editIsFlexibleSchedule ? (
-                      <div className="mt-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-8">
+                      <div className="mt-1 flex items-center justify-between px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-9">
                         <span>Bebas (08:00 - 18:00 WIB)</span>
-                        <Badge variant="outline" className="text-[9px] border-emerald-500/40 bg-emerald-500/20 font-bold">
+                        <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/20 font-bold">
                           Fleksibel
                         </Badge>
                       </div>
@@ -2089,7 +2093,7 @@ export default function PembayaranPage() {
                         type="time"
                         value={editStartTime}
                         onChange={(e) => setEditStartTime(e.target.value)}
-                        className="mt-1 h-8 text-xs bg-background"
+                        className="mt-1 text-xs bg-background font-mono"
                         required={!editIsFlexibleSchedule}
                       />
                     )}
@@ -2109,7 +2113,7 @@ export default function PembayaranPage() {
                     size="sm"
                     variant="outline"
                     onClick={addEditJetskiRow}
-                    className="h-6 text-[10px] gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400"
+                    className="h-7 text-xs gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400"
                   >
                     <Plus className="size-3" /> Tambah Paket
                   </Button>
@@ -2136,7 +2140,7 @@ export default function PembayaranPage() {
                               value={row.jetski_rate_id}
                               onValueChange={(val) => updateEditJetskiRow(row.id, "jetski_rate_id", val ?? "")}
                             >
-                              <SelectTrigger className="h-8 text-xs bg-card">
+                              <SelectTrigger className="text-xs bg-card">
                                 <SelectValue placeholder="Pilih Tarif" />
                               </SelectTrigger>
                               <SelectContent>
@@ -2156,7 +2160,7 @@ export default function PembayaranPage() {
                                 placeholder="Qty"
                                 value={row.quantity || 1}
                                 onChange={(e) => updateEditJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                className="h-8 text-xs font-mono font-bold bg-card"
+                                className="text-xs font-mono font-bold bg-card"
                               />
                               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Unit</span>
                             </div>
@@ -2164,13 +2168,11 @@ export default function PembayaranPage() {
                         </div>
 
                         <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <Input
-                            type="number"
-                            min="0"
-                            placeholder="Diskon Nominal (Rp)"
+                          <RupiahInput
+                            placeholder="Diskon Nominal"
                             value={row.discount_amount}
                             onChange={(e) => updateEditJetskiRow(row.id, "discount_amount", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
+                            className="text-xs font-mono bg-muted/20"
                           />
                           <Input
                             type="number"
@@ -2179,7 +2181,7 @@ export default function PembayaranPage() {
                             placeholder="Diskon Persen (%)"
                             value={row.discount_percent}
                             onChange={(e) => updateEditJetskiRow(row.id, "discount_percent", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
+                            className="text-xs font-mono bg-muted/20"
                           />
                         </div>
                       </div>
@@ -2204,7 +2206,7 @@ export default function PembayaranPage() {
                       variant="outline"
                       onClick={addEditDroneJetskiRow}
                       disabled={editJetskiRows.length === 0}
-                      className="h-6 text-[10px] gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="h-7 text-xs gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Plus className="size-3" /> Tambah Sesi Drone
                     </Button>
@@ -2231,7 +2233,7 @@ export default function PembayaranPage() {
                                 value={row.drone_rate_id}
                                 onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
                               >
-                                <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectTrigger className="text-xs bg-card">
                                   <SelectValue placeholder="Pilih Tarif Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -2251,7 +2253,7 @@ export default function PembayaranPage() {
                                   placeholder="Qty"
                                   value={row.quantity || 1}
                                   onChange={(e) => updateEditDroneJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                  className="h-8 text-xs font-mono font-bold bg-card"
+                                  className="text-xs font-mono font-bold bg-card"
                                 />
                                 <span className="text-[11px] text-muted-foreground whitespace-nowrap">Sesi</span>
                               </div>
@@ -2259,13 +2261,11 @@ export default function PembayaranPage() {
                           </div>
 
                           <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder="Diskon Nominal (Rp)"
+                            <RupiahInput
+                              placeholder="Diskon Nominal"
                               value={row.discount_amount}
                               onChange={(e) => updateEditDroneJetskiRow(row.id, "discount_amount", e.target.value)}
-                              className="h-7 text-[11px] font-mono bg-muted/20"
+                              className="text-xs font-mono bg-muted/20"
                             />
                             <Input
                               type="number"
@@ -2274,7 +2274,7 @@ export default function PembayaranPage() {
                               placeholder="Diskon Persen (%)"
                               value={row.discount_percent}
                               onChange={(e) => updateEditDroneJetskiRow(row.id, "discount_percent", e.target.value)}
-                              className="h-7 text-[11px] font-mono bg-muted/20"
+                              className="text-xs font-mono bg-muted/20"
                             />
                           </div>
                         </div>
@@ -2302,7 +2302,7 @@ export default function PembayaranPage() {
                     size="sm"
                     variant="outline"
                     onClick={addEditParasailingRow}
-                    className="h-6 text-[10px] gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400"
+                    className="h-7 text-xs gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400"
                   >
                     <Plus className="size-3" /> Tambah Paket
                   </Button>
@@ -2329,7 +2329,7 @@ export default function PembayaranPage() {
                               value={row.parasailing_rate_id}
                               onValueChange={(val) => updateEditParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
                             >
-                              <SelectTrigger className="h-8 text-xs bg-card">
+                              <SelectTrigger className="text-xs bg-card">
                                 <SelectValue placeholder="Pilih Tarif Parasailing" />
                               </SelectTrigger>
                               <SelectContent>
@@ -2349,7 +2349,7 @@ export default function PembayaranPage() {
                                 placeholder="Qty"
                                 value={row.quantity || 1}
                                 onChange={(e) => updateEditParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                className="h-8 text-xs font-mono font-bold bg-card"
+                                className="text-xs font-mono font-bold bg-card"
                               />
                               <span className="text-[11px] text-muted-foreground whitespace-nowrap">Tiket</span>
                             </div>
@@ -2357,13 +2357,11 @@ export default function PembayaranPage() {
                         </div>
 
                         <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <Input
-                            type="number"
-                            min="0"
-                            placeholder="Diskon Nominal (Rp)"
+                          <RupiahInput
+                            placeholder="Diskon Nominal"
                             value={row.discount_amount}
                             onChange={(e) => updateEditParasailingRow(row.id, "discount_amount", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
+                            className="text-xs font-mono bg-muted/20"
                           />
                           <Input
                             type="number"
@@ -2372,7 +2370,7 @@ export default function PembayaranPage() {
                             placeholder="Diskon Persen (%)"
                             value={row.discount_percent}
                             onChange={(e) => updateEditParasailingRow(row.id, "discount_percent", e.target.value)}
-                            className="h-7 text-[11px] font-mono bg-muted/20"
+                            className="text-xs font-mono bg-muted/20"
                           />
                         </div>
                       </div>
@@ -2397,7 +2395,7 @@ export default function PembayaranPage() {
                       variant="outline"
                       onClick={addEditDroneParasailingRow}
                       disabled={editParasailingRows.length === 0}
-                      className="h-6 text-[10px] gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="h-7 text-xs gap-1 border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Plus className="size-3" /> Tambah Sesi Drone
                     </Button>
@@ -2424,7 +2422,7 @@ export default function PembayaranPage() {
                                 value={row.drone_rate_id}
                                 onValueChange={(val) => updateEditDroneParasailingRow(row.id, "drone_rate_id", val ?? "")}
                               >
-                                <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectTrigger className="text-xs bg-card">
                                   <SelectValue placeholder="Pilih Tarif Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -2444,7 +2442,7 @@ export default function PembayaranPage() {
                                   placeholder="Qty"
                                   value={row.quantity || 1}
                                   onChange={(e) => updateEditDroneParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                  className="h-8 text-xs font-mono font-bold bg-card"
+                                  className="text-xs font-mono font-bold bg-card"
                                 />
                                 <span className="text-[11px] text-muted-foreground whitespace-nowrap">Sesi</span>
                               </div>
@@ -2452,13 +2450,11 @@ export default function PembayaranPage() {
                           </div>
 
                           <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                            <Input
-                              type="number"
-                              min="0"
-                              placeholder="Diskon Nominal (Rp)"
+                            <RupiahInput
+                              placeholder="Diskon Nominal"
                               value={row.discount_amount}
                               onChange={(e) => updateEditDroneParasailingRow(row.id, "discount_amount", e.target.value)}
-                              className="h-7 text-[11px] font-mono bg-muted/20"
+                              className="text-xs font-mono bg-muted/20"
                             />
                             <Input
                               type="number"
@@ -2467,7 +2463,7 @@ export default function PembayaranPage() {
                               placeholder="Diskon Persen (%)"
                               value={row.discount_percent}
                               onChange={(e) => updateEditDroneParasailingRow(row.id, "discount_percent", e.target.value)}
-                              className="h-7 text-[11px] font-mono bg-muted/20"
+                              className="text-xs font-mono bg-muted/20"
                             />
                           </div>
                         </div>
@@ -2486,23 +2482,23 @@ export default function PembayaranPage() {
               {/* 5. Biaya Tambahan & Catatan */}
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div>
-                  <label className="text-[11px] font-medium text-muted-foreground">Biaya Tambahan (Rp)</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={editAdditionalFee}
-                    onChange={(e) => setEditAdditionalFee(e.target.value)}
-                    className="mt-1 h-8 font-mono text-xs bg-background"
-                  />
+                  <label className="text-xs font-semibold text-muted-foreground">Biaya Tambahan (Rp)</label>
+                  <div className="mt-1">
+                    <RupiahInput
+                      placeholder="0"
+                      value={editAdditionalFee}
+                      onChange={(e) => setEditAdditionalFee(e.target.value)}
+                      className="font-mono bg-background"
+                    />
+                  </div>
                 </div>
                 <div>
-                  <label className="text-[11px] font-medium text-muted-foreground">Keterangan Biaya Tambahan</label>
+                  <label className="text-xs font-semibold text-muted-foreground">Keterangan Biaya Tambahan</label>
                   <Input
                     placeholder="Keterangan biaya"
                     value={editAdditionalFeeNote}
                     onChange={(e) => setEditAdditionalFeeNote(e.target.value)}
-                    className="mt-1 h-8 text-xs bg-background"
+                    className="mt-1 bg-background"
                   />
                 </div>
               </div>

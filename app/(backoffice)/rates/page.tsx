@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { RupiahInput } from "@/components/ui/rupiah-input"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
 import { Spinner } from "@/components/ui/spinner"
@@ -647,9 +648,7 @@ export default function MasterRatesPage() {
                 <FieldLabel className="text-xs font-semibold text-foreground">
                   Harga Tiket (Rp) *
                 </FieldLabel>
-                <Input
-                  type="number"
-                  min="0"
+                <RupiahInput
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
                   placeholder="contoh: 900000"
@@ -663,12 +662,10 @@ export default function MasterRatesPage() {
                   <FieldLabel className="text-xs font-semibold text-foreground">
                     Komisi Pilot (Rp) *
                   </FieldLabel>
-                  <Input
-                    type="number"
-                    min="0"
+                  <RupiahInput
                     value={pilotCommission}
                     onChange={(e) => setPilotCommission(e.target.value)}
-                    placeholder="contoh: 150000"
+                    placeholder="contoh: 50000"
                     className="mt-1 font-mono text-xs"
                     required
                   />

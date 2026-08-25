@@ -28,6 +28,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
+import { RupiahInput } from "@/components/ui/rupiah-input"
+import { FormFieldWrapper } from "@/components/ui/form-field-wrapper"
 import { PermissionGate } from "@/components/permission-gate"
 import {
   Select,
@@ -908,9 +910,6 @@ export default function ReservasiPage() {
               </h1>
             </div>
           </div>
-          <Badge variant="outline" className="w-fit border-orange-500/30 text-orange-600 dark:text-orange-400 bg-orange-500/10 text-xs px-3 py-1 font-semibold">
-            Input Cepat (Desktop / Tablet / Mobile)
-          </Badge>
         </div>
       </div>
 
@@ -1046,36 +1045,26 @@ export default function ReservasiPage() {
             </CardHeader>
             <CardContent className="pt-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground">
-                    Tanggal Sewa *
-                  </label>
-                  <div className="mt-1">
-                    <DatePicker
-                      value={selectedDate ? new Date(selectedDate + "T00:00:00") : undefined}
-                      onChange={(d) => {
-                        if (d) {
-                          const year = d.getFullYear()
-                          const month = String(d.getMonth() + 1).padStart(2, "0")
-                          const day = String(d.getDate()).padStart(2, "0")
-                          setSelectedDate(`${year}-${month}-${day}`)
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
+                <FormFieldWrapper label="Tanggal Sewa" required>
+                  <DatePicker
+                    value={selectedDate ? new Date(selectedDate + "T00:00:00") : undefined}
+                    onChange={(d) => {
+                      if (d) {
+                        const year = d.getFullYear()
+                        const month = String(d.getMonth() + 1).padStart(2, "0")
+                        const day = String(d.getDate()).padStart(2, "0")
+                        setSelectedDate(`${year}-${month}-${day}`)
+                      }
+                    }}
+                  />
+                </FormFieldWrapper>
 
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-muted-foreground">
-                      {isFlexibleSchedule ? "Status Jam Kedatangan" : "Jam Mulai (Opsional)"}
-                    </label>
-                    <span className="text-[11px] text-muted-foreground italic">
-                      {isFlexibleSchedule ? "Seharian" : "Bebas/Fleksibel"}
-                    </span>
-                  </div>
+                <FormFieldWrapper
+                  label={isFlexibleSchedule ? "Status Jam Kedatangan" : "Jam Mulai (Opsional)"}
+                  hint={isFlexibleSchedule ? "Seharian" : "Bebas/Fleksibel"}
+                >
                   {isFlexibleSchedule ? (
-                    <div className="mt-1 flex items-center justify-between px-3 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-9">
+                    <div className="flex items-center justify-between px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300 font-medium h-9">
                       <span className="truncate">Bebas Datang (08:00 - 18:00 WIB)</span>
                       <Badge variant="outline" className="text-[10px] border-emerald-500/40 bg-emerald-500/20 font-bold shrink-0 ml-1">
                         Fleksibel
@@ -1087,10 +1076,10 @@ export default function ReservasiPage() {
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
                       placeholder="Opsional (Kosongkan jika fleksibel)"
-                      className="mt-1 bg-background"
+                      className="bg-background font-mono"
                     />
                   )}
-                </div>
+                </FormFieldWrapper>
               </div>
             </CardContent>
           </Card>
@@ -1176,14 +1165,14 @@ export default function ReservasiPage() {
                           </div>
                         </div>
 
-                        <div className="grid gap-2 sm:grid-cols-12">
+                        <div className="grid gap-2.5 sm:grid-cols-12">
                           <div className="sm:col-span-8">
-                            <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Tarif *</label>
+                            <label className="text-xs font-semibold text-muted-foreground">Pilih Paket Tarif *</label>
                             <Select
                               value={row.jetski_rate_id}
                               onValueChange={(val) => updateJetskiRow(row.id, "jetski_rate_id", val ?? "")}
                             >
-                              <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                              <SelectTrigger className="mt-1 bg-card">
                                 <SelectValue placeholder="Pilih Paket Tarif" />
                               </SelectTrigger>
                               <SelectContent>
@@ -1196,43 +1185,45 @@ export default function ReservasiPage() {
                             </Select>
                           </div>
                           <div className="sm:col-span-4">
-                            <label className="text-[11px] font-medium text-muted-foreground">Quantity (Unit) *</label>
+                            <label className="text-xs font-semibold text-muted-foreground">Quantity (Unit) *</label>
                             <Input
                               type="number"
                               min="1"
                               value={row.quantity}
                               onChange={(e) => updateJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                              className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                              className="mt-1 font-mono font-bold bg-card"
                             />
                           </div>
                         </div>
 
                         {/* Diskon per Baris Jetski */}
-                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="1000"
-                              placeholder="Diskon Nominal (Rp)"
-                              value={row.discount_amount}
-                              onChange={(e) => updateJetskiRow(row.id, "discount_amount", e.target.value)}
-                              className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                            />
-                            <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
+                        <div className="grid gap-2.5 sm:grid-cols-2 pt-1 border-t border-border/50">
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Diskon Nominal (Rp)</label>
+                            <div className="mt-1">
+                              <RupiahInput
+                                placeholder="0"
+                                value={row.discount_amount}
+                                onChange={(e) => updateJetskiRow(row.id, "discount_amount", e.target.value)}
+                                className="font-mono bg-card"
+                              />
+                            </div>
                           </div>
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="1"
-                              placeholder="Diskon Persen (%)"
-                              value={row.discount_percent}
-                              onChange={(e) => updateJetskiRow(row.id, "discount_percent", e.target.value)}
-                              className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                            />
-                            <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Diskon Persen (%)</label>
+                            <div className="relative mt-1">
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                placeholder="0"
+                                value={row.discount_percent}
+                                onChange={(e) => updateJetskiRow(row.id, "discount_percent", e.target.value)}
+                                className="font-mono pr-7 bg-card"
+                              />
+                              <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-semibold">%</span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1290,7 +1281,7 @@ export default function ReservasiPage() {
                       return (
                         <div
                           key={row.id}
-                          className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs shadow-xs"
+                          className="rounded-lg border border-orange-500/20 bg-background p-3 space-y-3 text-xs shadow-xs"
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-orange-600 dark:text-orange-400 flex items-center gap-1.5">
@@ -1317,14 +1308,14 @@ export default function ReservasiPage() {
                             </div>
                           </div>
 
-                          <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="grid gap-2.5 sm:grid-cols-12">
                             <div className="sm:col-span-8">
-                              <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Pilih Paket Drone *</label>
                               <Select
                                 value={row.drone_rate_id}
                                 onValueChange={(val) => updateDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
                               >
-                                <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                <SelectTrigger className="mt-1 bg-card">
                                   <SelectValue placeholder="Pilih Paket Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1337,43 +1328,45 @@ export default function ReservasiPage() {
                               </Select>
                             </div>
                             <div className="sm:col-span-4">
-                              <label className="text-[11px] font-medium text-muted-foreground">Quantity (Sesi) *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Quantity (Sesi) *</label>
                               <Input
                                 type="number"
                                 min="1"
                                 value={row.quantity}
                                 onChange={(e) => updateDroneJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                                className="mt-1 font-mono font-bold bg-card"
                               />
                             </div>
                           </div>
 
                           {/* Diskon per Baris Drone Jetski */}
-                          <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                            <div className="relative">
-                              <Input
-                                type="number"
-                                min="0"
-                                step="1000"
-                                placeholder="Diskon Nominal (Rp)"
-                                value={row.discount_amount}
-                                onChange={(e) => updateDroneJetskiRow(row.id, "discount_amount", e.target.value)}
-                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                              />
-                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
+                          <div className="grid gap-2.5 sm:grid-cols-2 pt-1 border-t border-border/50">
+                            <div>
+                              <label className="text-[11px] font-medium text-muted-foreground">Diskon Nominal (Rp)</label>
+                              <div className="mt-1">
+                                <RupiahInput
+                                  placeholder="0"
+                                  value={row.discount_amount}
+                                  onChange={(e) => updateDroneJetskiRow(row.id, "discount_amount", e.target.value)}
+                                  className="font-mono bg-card"
+                                />
+                              </div>
                             </div>
-                            <div className="relative">
-                              <Input
-                                type="number"
-                                min="0"
-                                max="100"
-                                step="1"
-                                placeholder="Diskon Persen (%)"
-                                value={row.discount_percent}
-                                onChange={(e) => updateDroneJetskiRow(row.id, "discount_percent", e.target.value)}
-                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                              />
-                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                            <div>
+                              <label className="text-[11px] font-medium text-muted-foreground">Diskon Persen (%)</label>
+                              <div className="relative mt-1">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  step="1"
+                                  placeholder="0"
+                                  value={row.discount_percent}
+                                  onChange={(e) => updateDroneJetskiRow(row.id, "discount_percent", e.target.value)}
+                                  className="font-mono pr-7 bg-card"
+                                />
+                                <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-semibold">%</span>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1460,15 +1453,15 @@ export default function ReservasiPage() {
                           </div>
                         </div>
 
-                        <div className="grid gap-2 sm:grid-cols-12">
+                        <div className="grid gap-2.5 sm:grid-cols-12">
                           <div className="sm:col-span-8">
-                            <label className="text-[11px] font-medium text-muted-foreground">Pilih Tarif Parasailing *</label>
+                            <label className="text-xs font-semibold text-muted-foreground">Pilih Paket Parasailing *</label>
                             <Select
                               value={row.parasailing_rate_id}
                               onValueChange={(val) => updateParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
                             >
-                              <SelectTrigger className="mt-1 h-8 text-xs bg-card">
-                                <SelectValue placeholder="Pilih Tarif Parasailing" />
+                              <SelectTrigger className="mt-1 h-9 bg-card">
+                                <SelectValue placeholder="Pilih Paket Parasailing" />
                               </SelectTrigger>
                               <SelectContent>
                                 {parasailingRates.map((pr) => (
@@ -1480,43 +1473,45 @@ export default function ReservasiPage() {
                             </Select>
                           </div>
                           <div className="sm:col-span-4">
-                            <label className="text-[11px] font-medium text-muted-foreground">Quantity (Tiket) *</label>
+                            <label className="text-xs font-semibold text-muted-foreground">Quantity (Tiket) *</label>
                             <Input
                               type="number"
                               min="1"
                               value={row.quantity}
                               onChange={(e) => updateParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                              className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                              className="mt-1 h-9 font-mono font-bold bg-card"
                             />
                           </div>
                         </div>
 
                         {/* Diskon per Baris Parasailing */}
-                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="1000"
-                              placeholder="Diskon Nominal (Rp)"
-                              value={row.discount_amount}
-                              onChange={(e) => updateParasailingRow(row.id, "discount_amount", e.target.value)}
-                              className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                            />
-                            <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
+                        <div className="grid gap-2.5 sm:grid-cols-2 pt-1 border-t border-border/50">
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Diskon Nominal (Rp)</label>
+                            <div className="mt-1">
+                              <RupiahInput
+                                placeholder="0"
+                                value={row.discount_amount}
+                                onChange={(e) => updateParasailingRow(row.id, "discount_amount", e.target.value)}
+                                className="h-9 font-mono bg-card"
+                              />
+                            </div>
                           </div>
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="1"
-                              placeholder="Diskon Persen (%)"
-                              value={row.discount_percent}
-                              onChange={(e) => updateParasailingRow(row.id, "discount_percent", e.target.value)}
-                              className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                            />
-                            <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Diskon Persen (%)</label>
+                            <div className="relative mt-1">
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                placeholder="0"
+                                value={row.discount_percent}
+                                onChange={(e) => updateParasailingRow(row.id, "discount_percent", e.target.value)}
+                                className="h-9 font-mono pr-7 bg-card"
+                              />
+                              <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-semibold">%</span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1600,14 +1595,14 @@ export default function ReservasiPage() {
                             </div>
                           </div>
 
-                          <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="grid gap-2.5 sm:grid-cols-12">
                             <div className="sm:col-span-8">
-                              <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Pilih Paket Drone *</label>
                               <Select
                                 value={row.drone_rate_id}
                                 onValueChange={(val) => updateDroneParasailingRow(row.id, "drone_rate_id", val ?? "")}
                               >
-                                <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                <SelectTrigger className="mt-1 h-9 bg-card">
                                   <SelectValue placeholder="Pilih Paket Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1620,43 +1615,45 @@ export default function ReservasiPage() {
                               </Select>
                             </div>
                             <div className="sm:col-span-4">
-                              <label className="text-[11px] font-medium text-muted-foreground">Quantity (Sesi) *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Quantity (Sesi) *</label>
                               <Input
                                 type="number"
                                 min="1"
                                 value={row.quantity}
                                 onChange={(e) => updateDroneParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                                className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                                className="mt-1 h-9 font-mono font-bold bg-card"
                               />
                             </div>
                           </div>
 
                           {/* Diskon per Baris Drone Parasailing */}
-                          <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                            <div className="relative">
-                              <Input
-                                type="number"
-                                min="0"
-                                step="1000"
-                                placeholder="Diskon Nominal (Rp)"
-                                value={row.discount_amount}
-                                onChange={(e) => updateDroneParasailingRow(row.id, "discount_amount", e.target.value)}
-                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                              />
-                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
+                          <div className="grid gap-2.5 sm:grid-cols-2 pt-1 border-t border-border/50">
+                            <div>
+                              <label className="text-[11px] font-medium text-muted-foreground">Diskon Nominal (Rp)</label>
+                              <div className="mt-1">
+                                <RupiahInput
+                                  placeholder="0"
+                                  value={row.discount_amount}
+                                  onChange={(e) => updateDroneParasailingRow(row.id, "discount_amount", e.target.value)}
+                                  className="h-9 font-mono bg-card"
+                                />
+                              </div>
                             </div>
-                            <div className="relative">
-                              <Input
-                                type="number"
-                                min="0"
-                                max="100"
-                                step="1"
-                                placeholder="Diskon Persen (%)"
-                                value={row.discount_percent}
-                                onChange={(e) => updateDroneParasailingRow(row.id, "discount_percent", e.target.value)}
-                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                              />
-                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                            <div>
+                              <label className="text-[11px] font-medium text-muted-foreground">Diskon Persen (%)</label>
+                              <div className="relative mt-1">
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  step="1"
+                                  placeholder="0"
+                                  value={row.discount_percent}
+                                  onChange={(e) => updateDroneParasailingRow(row.id, "discount_percent", e.target.value)}
+                                  className="h-9 font-mono pr-7 bg-card"
+                                />
+                                <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-semibold">%</span>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1682,10 +1679,7 @@ export default function ReservasiPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground">Nominal Biaya Tambahan (Rp)</label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1000"
+                  <RupiahInput
                     placeholder="0 (misal: 150000)"
                     value={additionalFee}
                     onChange={(e) => setAdditionalFee(e.target.value)}
@@ -1840,19 +1834,18 @@ export default function ReservasiPage() {
                         <span>Nominal DP (Uang Muka) Mandatory *</span>
                         <span className="text-[11px] font-normal">Wajib diisi jika belum lunas</span>
                       </label>
-                      <div className="relative">
-                        <Input
-                          type="number"
-                          min="1000"
-                          step="1000"
-                          placeholder="Masukkan nominal DP (misal: 200000)"
-                          value={dpAmount}
-                          onChange={(e) => setDpAmount(e.target.value)}
-                          className="font-mono text-sm font-bold bg-background pr-10"
-                          required
-                        />
-                        <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-bold">Rp</span>
-                      </div>
+                      <RupiahInput
+                        placeholder="Masukkan nominal DP"
+                        value={dpAmount}
+                        onChange={(e) => setDpAmount(e.target.value)}
+                        className="font-mono text-sm font-bold bg-background"
+                        quickPresets={[
+                          { label: `DP 50% (${formatRupiah(Math.round(grandTotal * 0.5))})`, value: Math.round(grandTotal * 0.5) },
+                          { label: `DP 30% (${formatRupiah(Math.round(grandTotal * 0.3))})`, value: Math.round(grandTotal * 0.3) },
+                          { label: `Lunas (${formatRupiah(grandTotal)})`, value: grandTotal },
+                        ]}
+                        required
+                      />
                       {parsedDpAmount > 0 ? (
                         <div className="flex justify-between text-xs font-medium text-amber-900 dark:text-amber-200 pt-1">
                           <span>Sisa Tagihan yang Harus Dilunasi Nanti:</span>
@@ -1934,9 +1927,9 @@ export default function ReservasiPage() {
                             ) : null}
                           </div>
 
-                          <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="grid gap-2.5 sm:grid-cols-2">
                             <div>
-                              <label className="text-[11px] text-muted-foreground">Metode *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
                               <Select
                                 value={item.payment_method_id}
                                 onValueChange={(val) => {
@@ -1947,7 +1940,7 @@ export default function ReservasiPage() {
                                   })
                                 }}
                               >
-                                <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                <SelectTrigger className="mt-1 bg-card">
                                   <SelectValue placeholder="Pilih Metode" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1960,26 +1953,42 @@ export default function ReservasiPage() {
                               </Select>
                             </div>
                             <div>
-                              <label className="text-[11px] text-muted-foreground">Nominal (Rp) *</label>
-                              <Input
-                                type="number"
-                                min="0"
-                                placeholder="0"
-                                value={item.amount}
-                                onChange={(e) => {
-                                  setSplitItems((prev) => {
-                                    const next = [...prev]
-                                    next[idx] = { ...next[idx], amount: e.target.value }
-                                    if (idx < next.length - 1) {
-                                      return recalculateSplitList(next, targetPaymentAmount)
-                                    }
-                                    return next
-                                  })
-                                }}
-                                className="mt-1 h-8 font-mono text-xs font-semibold bg-card"
-                                required
-                              />
+                              <label className="text-xs font-semibold text-muted-foreground">Nominal (Rp) *</label>
+                              <div className="mt-1">
+                                <RupiahInput
+                                  placeholder="0"
+                                  value={item.amount}
+                                  onChange={(e) => {
+                                    setSplitItems((prev) => {
+                                      const next = [...prev]
+                                      next[idx] = { ...next[idx], amount: e.target.value }
+                                      if (idx < next.length - 1) {
+                                        return recalculateSplitList(next, targetPaymentAmount)
+                                      }
+                                      return next
+                                    })
+                                  }}
+                                  className="font-mono font-semibold bg-card"
+                                  required
+                                />
+                              </div>
                             </div>
+                          </div>
+
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">No. Referensi / EDC / QRIS ID (Opsional)</label>
+                            <Input
+                              placeholder="Contoh: TRF-BCA-984128"
+                              value={item.reference_number}
+                              onChange={(e) => {
+                                setSplitItems((prev) => {
+                                  const next = [...prev]
+                                  next[idx] = { ...next[idx], reference_number: e.target.value }
+                                  return next
+                                })
+                              }}
+                              className="mt-1 bg-card"
+                            />
                           </div>
                         </div>
                       ))}
@@ -1989,7 +1998,7 @@ export default function ReservasiPage() {
                       <div>
                         <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
                         <Select value={selectedPaymentMethodId} onValueChange={(val) => setSelectedPaymentMethodId(val ?? "")}>
-                          <SelectTrigger className="mt-1 text-xs bg-card">
+                          <SelectTrigger className="mt-1 bg-card">
                             <SelectValue placeholder="Pilih Metode Pembayaran" />
                           </SelectTrigger>
                           <SelectContent>
@@ -2007,7 +2016,7 @@ export default function ReservasiPage() {
                           placeholder="Contoh: TRF-BCA-984128"
                           value={paymentRefNumber}
                           onChange={(e) => setPaymentRefNumber(e.target.value)}
-                          className="mt-1 text-xs bg-card"
+                          className="mt-1 bg-card"
                         />
                       </div>
                     </div>

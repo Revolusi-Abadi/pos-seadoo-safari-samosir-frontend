@@ -61,9 +61,8 @@ export function DatePicker({
             disabled={disabled}
             data-empty={!value}
             className={cn(
-              "w-full justify-between text-left font-normal transition-colors",
+              "flex h-9 w-full min-w-0 items-center justify-between rounded-lg border border-input bg-background px-3 py-1.5 text-left text-xs font-medium shadow-xs transition-colors outline-hidden hover:border-orange-500/50 hover:bg-orange-500/5 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50",
               "data-[empty=true]:text-muted-foreground",
-              "hover:border-orange-500/50 hover:bg-orange-500/5",
               className
             )}
           >

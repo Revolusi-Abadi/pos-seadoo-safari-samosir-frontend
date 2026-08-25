@@ -1581,7 +1581,7 @@ export default function OperasionalPage() {
                         }
                       }}
                     >
-                      <SelectTrigger id="captain_jetski_booking_select" className="bg-background text-xs h-8">
+                      <SelectTrigger id="captain_jetski_booking_select" className="bg-background text-xs">
                         <SelectValue placeholder="+ Tambah Captain Jetski" />
                       </SelectTrigger>
                       <SelectContent>
@@ -1746,7 +1746,7 @@ export default function OperasionalPage() {
                           }
                         }}
                       >
-                        <SelectTrigger id="pilot_drone_jetski_select" className="bg-background text-xs h-8">
+                        <SelectTrigger id="pilot_drone_jetski_select" className="bg-background text-xs">
                           <SelectValue placeholder="+ Tambah Pilot Drone Jetski" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1816,7 +1816,7 @@ export default function OperasionalPage() {
                           }
                         }}
                       >
-                        <SelectTrigger id="pilot_drone_parasailing_select" className="bg-background text-xs h-8">
+                        <SelectTrigger id="pilot_drone_parasailing_select" className="bg-background text-xs">
                           <SelectValue placeholder="+ Tambah Pilot Drone Parasailing" />
                         </SelectTrigger>
                         <SelectContent>
