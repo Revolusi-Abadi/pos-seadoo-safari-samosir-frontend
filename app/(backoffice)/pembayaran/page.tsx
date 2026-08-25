@@ -1257,46 +1257,71 @@ export default function PembayaranPage() {
 
     // Susun Riwayat Pembayaran Termin (DP & Pelunasan)
     const paymentHistory: ReceiptPaymentHistoryItem[] = []
-    let cumulativePaid = 0
 
     if (validPayments.length > 0) {
-      validPayments.forEach((p, idx) => {
-        cumulativePaid += p.amount
-        let pCategory = "PEMBAYARAN"
-        let pLabel = "Pembayaran"
-        const isSplitNote = p.notes && p.notes.includes("[Split")
+      // 1. Hitung total yang sudah dibayar dari seluruh payments
+      const totalPaidAll = validPayments.reduce((s, p) => s + p.amount, 0)
+      const isLunasOverall = totalPaidAll >= booking.grand_total
 
+      // 2. Cari index pertama di mana sesi Pelunasan Akhir dimulai
+      //    Jika booking lunas, sesi pelunasan adalah batch terakhir (pembayaran tunggal terakhir atau sekelompok split terakhir)
+      let pelunasanStartIndex = -1
+      if (isLunasOverall) {
         if (validPayments.length === 1) {
-          if (cumulativePaid >= booking.grand_total) {
-            pCategory = "PELUNASAN"
-            pLabel = "Bayar Lunas"
-          } else {
-            pCategory = "DP"
-            pLabel = "Uang Muka (DP)"
-          }
+          pelunasanStartIndex = 0
         } else {
-          // Jika ada lebih dari 1 payment record
-          if (isSplitNote) {
-            const splitMatch = p.notes?.match(/\[(?:Direct )?Split \d+\/\d+\]/i)?.[0] || "Split"
-            if (p.notes?.includes("DP") || (!p.notes?.includes("Pelunasan") && cumulativePaid < booking.grand_total)) {
-              pCategory = "DP"
-              pLabel = `${splitMatch}`
-            } else {
-              pCategory = "PELUNASAN"
-              pLabel = `${splitMatch}`
+          // Cari apakah payment-payment terakhir adalah split batch yang sama
+          const lastPayment = validPayments[validPayments.length - 1]
+          const lastIsSplit = lastPayment.notes && lastPayment.notes.includes("[Split")
+          
+          if (lastIsSplit) {
+            // Cari index awal dari rentetan [Split ...] di akhir pembayaran
+            let idx = validPayments.length - 1
+            while (idx >= 0 && validPayments[idx]?.notes?.includes("[Split")) {
+              idx--
             }
+            pelunasanStartIndex = idx + 1
           } else {
-            if (idx === 0) {
-              pCategory = "DP"
-              pLabel = "Uang Muka (DP)"
-            } else if (idx === validPayments.length - 1 && cumulativePaid >= booking.grand_total) {
-              pCategory = "PELUNASAN"
-              pLabel = "Pelunasan Akhir"
-            } else {
-              pCategory = "PELUNASAN"
-              pLabel = `Pembayaran Termin #${idx + 1}`
-            }
+            // Pembayaran terakhir non-split adalah sesi pelunasan
+            pelunasanStartIndex = validPayments.length - 1
           }
+        }
+      }
+
+      let dpCount = 0
+      validPayments.forEach((p, idx) => {
+        let pCategory: "DP" | "PELUNASAN" = "DP"
+        let pLabel = "Pembayaran"
+
+        const pNotes = p.notes || ""
+        const isExplicitPelunasanNote = pNotes.includes("Pelunasan") || pNotes.includes("Lunas")
+        const isExplicitDpNote = pNotes.includes("DP") || pNotes.includes("Uang Muka")
+        const isSplitNote = pNotes.includes("[Split")
+        const pType = (p as any).payment_type
+
+        if (isExplicitPelunasanNote) {
+          pCategory = "PELUNASAN"
+        } else if (isExplicitDpNote) {
+          pCategory = "DP"
+        } else if (pType === "DP") {
+          pCategory = "DP"
+        } else if (pType === "FULL" || pType === "PELUNASAN") {
+          pCategory = "PELUNASAN"
+        } else if (pelunasanStartIndex >= 0 && idx >= pelunasanStartIndex) {
+          pCategory = "PELUNASAN"
+        } else {
+          pCategory = "DP"
+        }
+
+        // Tentukan Label Tampilan
+        if (isSplitNote) {
+          const splitMatch = p.notes?.match(/\[(?:Direct )?Split \d+\/\d+\]/i)?.[0] || "Split"
+          pLabel = splitMatch
+        } else if (pCategory === "DP") {
+          dpCount++
+          pLabel = dpCount === 1 ? "Uang Muka (DP)" : `Pembayaran Termin #${dpCount}`
+        } else {
+          pLabel = "Pelunasan"
         }
 
         const methodName =
