@@ -365,7 +365,9 @@ export default function OperasionalPage() {
     const details = booking.details || []
     const jetskiDetails = details.filter((d) => d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id))
     const parasailingDetails = details.filter((d) => d.item_type === "PARASAILING" || (!d.item_type && d.parasailing_rate_id))
-    const droneDetails = details.filter((d) => d.item_type === "DRONE" || (!d.item_type && d.drone_rate_id))
+    const droneJetskiDetails = details.filter((d) => d.item_type === "DRONE_JETSKI")
+    const droneParasailingDetails = details.filter((d) => d.item_type === "DRONE_PARASAILING")
+    const legacyDroneDetails = details.filter((d) => d.item_type === "DRONE" || (!d.item_type && d.drone_rate_id))
 
     // 1. Alokasi Jetski Fisik (Expand sesuai quantity per detail JETSKI)
     const availableUnits = jetskis.filter((j) => j.status === "AVAILABLE")
@@ -412,27 +414,33 @@ export default function OperasionalPage() {
     }
 
     // 3. Alokasi Drone (Bisa 1 atau Lebih Pilot Drone level Booking)
-    // Skenario 1: Jika drone dipesan (totalDroneOrdered > 0):
-    //   - Jika ada unit jetski (jetskiSlots.length > 0) -> Sediakan penugasan Pilot Drone Jetski
-    //   - Jika ada unit parasailing (parasailingSlots.length > 0) -> Sediakan penugasan Pilot Drone Parasailing
-    // Skenario 2: Jika drone sama sekali TIDAK dipesan (totalDroneOrdered == 0):
-    //   - Jika ada unit parasailing (parasailingSlots.length > 0) -> Sediakan penugasan Pilot Drone Parasailing (Free Drone)
-    //   - Selain itu -> Tidak usah ada penugasan pilot drone sama sekali.
-    let totalDroneOrdered = 0
-    if (droneDetails.length > 0) {
-      totalDroneOrdered = droneDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
-    } else if (booking.drone_rate_id) {
-      totalDroneOrdered = booking.drone_quantity || 1
+    // Opsi B:
+    // - Drone Jetski: Hanya butuh penugasan Pilot jika ada order DRONE_JETSKI (atau legacy drone dengan jetski)
+    // - Drone Parasailing: Selalu sediakan slot penugasan Pilot Drone Parasailing jika tamu memesan Parasailing (Free / Berbayar)
+    let totalDroneJetskiOrdered = 0
+    if (droneJetskiDetails.length > 0) {
+      totalDroneJetskiOrdered = droneJetskiDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+    } else if (booking.drone_jetski_rate_id) {
+      totalDroneJetskiOrdered = booking.drone_jetski_quantity || 1
+    } else if (legacyDroneDetails.length > 0 && jetskiDetails.length > 0) {
+      totalDroneJetskiOrdered = legacyDroneDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+    }
+
+    let totalDroneParasailingOrdered = 0
+    if (droneParasailingDetails.length > 0) {
+      totalDroneParasailingOrdered = droneParasailingDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+    } else if (booking.drone_parasailing_rate_id) {
+      totalDroneParasailingOrdered = booking.drone_parasailing_quantity || 1
     }
 
     const hasJetski = jetskiSlots.length > 0
     const hasParasailing = parasailingSlots.length > 0
 
-    const isNeedDroneJetski = totalDroneOrdered > 0 && hasJetski
-    const isNeedDroneParasailing = hasParasailing // Baik drone dipesan maupun gratis saat parasailing
+    const isNeedDroneJetski = totalDroneJetskiOrdered > 0 && hasJetski
+    const isNeedDroneParasailing = hasParasailing || totalDroneParasailingOrdered > 0
 
-    const totalJetskiDroneUnits = isNeedDroneJetski ? totalDroneOrdered : 0
-    const totalParasailingDroneUnits = isNeedDroneParasailing ? (totalDroneOrdered > 0 ? totalDroneOrdered : 1) : 0
+    const totalJetskiDroneUnits = isNeedDroneJetski ? totalDroneJetskiOrdered : 0
+    const totalParasailingDroneUnits = isNeedDroneParasailing ? (totalDroneParasailingOrdered > 0 ? totalDroneParasailingOrdered : 1) : 0
 
     setCheckInUnits(jetskiSlots)
     setCheckInParasailingUnits(parasailingSlots)

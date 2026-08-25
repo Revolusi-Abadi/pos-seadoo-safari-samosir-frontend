@@ -139,8 +139,12 @@ export default function ReservasiPage() {
   const [enableParasailing, setEnableParasailing] = useState<boolean>(false)
   const [parasailingRows, setParasailingRows] = useState<ParasailingRowItem[]>([])
 
-  const [enableDrone, setEnableDrone] = useState<boolean>(false)
-  const [droneRows, setDroneRows] = useState<DroneRowItem[]>([])
+  // Pisahkan Drone Jetski vs Drone Parasailing
+  const [enableDroneJetski, setEnableDroneJetski] = useState<boolean>(false)
+  const [droneJetskiRows, setDroneJetskiRows] = useState<DroneRowItem[]>([])
+
+  const [enableDroneParasailing, setEnableDroneParasailing] = useState<boolean>(false)
+  const [droneParasailingRows, setDroneParasailingRows] = useState<DroneRowItem[]>([])
 
   // Biaya Tambahan Kustom & Diskon Global (Opsional)
   const [additionalFee, setAdditionalFee] = useState<string>("")
@@ -242,6 +246,8 @@ export default function ReservasiPage() {
       const next = prev.filter((r) => r.id !== id)
       if (next.length === 0) {
         setEnableJetski(false)
+        setEnableDroneJetski(false)
+        setDroneJetskiRows([])
       }
       return next
     })
@@ -265,6 +271,8 @@ export default function ReservasiPage() {
       const next = prev.filter((r) => r.id !== id)
       if (next.length === 0) {
         setEnableParasailing(false)
+        setEnableDroneParasailing(false)
+        setDroneParasailingRows([])
       }
       return next
     })
@@ -274,31 +282,56 @@ export default function ReservasiPage() {
     setParasailingRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
   }
 
-  function addDroneRow() {
+  // Handlers Drone Jetski
+  function addDroneJetskiRow() {
     const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
-    setDroneRows((prev) => [
+    setDroneJetskiRows((prev) => [
       ...prev,
       { id: String(Date.now()), drone_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
     ])
-    setEnableDrone(true)
+    setEnableDroneJetski(true)
   }
 
-  function removeDroneRow(id: string) {
-    setDroneRows((prev) => {
+  function removeDroneJetskiRow(id: string) {
+    setDroneJetskiRows((prev) => {
       const next = prev.filter((r) => r.id !== id)
       if (next.length === 0) {
-        setEnableDrone(false)
+        setEnableDroneJetski(false)
       }
       return next
     })
   }
 
-  function updateDroneRow(id: string, field: keyof DroneRowItem, value: any) {
-    setDroneRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+  function updateDroneJetskiRow(id: string, field: keyof DroneRowItem, value: any) {
+    setDroneJetskiRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+  }
+
+  // Handlers Drone Parasailing
+  function addDroneParasailingRow() {
+    const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
+    setDroneParasailingRows((prev) => [
+      ...prev,
+      { id: String(Date.now()), drone_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
+    ])
+    setEnableDroneParasailing(true)
+  }
+
+  function removeDroneParasailingRow(id: string) {
+    setDroneParasailingRows((prev) => {
+      const next = prev.filter((r) => r.id !== id)
+      if (next.length === 0) {
+        setEnableDroneParasailing(false)
+      }
+      return next
+    })
+  }
+
+  function updateDroneParasailingRow(id: string, field: keyof DroneRowItem, value: any) {
+    setDroneParasailingRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
   }
 
   // ==========================================
-  // KALKULASI MULTI-ITEM BREAKDOWN & AKUMULASI
+  // KALKULASI FINANSIAL SECARA REAKTIF & PREVIEW
   // ==========================================
   const jetskiBreakdown = useMemo(() => {
     if (!enableJetski || jetskiRows.length === 0) {
@@ -390,8 +423,8 @@ export default function ReservasiPage() {
     return { items, totalGross, totalDisc, totalNet, totalQty, maxDuration }
   }, [enableParasailing, parasailingRows, parasailingRates])
 
-  const droneBreakdown = useMemo(() => {
-    if (!enableDrone || droneRows.length === 0) {
+  const droneJetskiBreakdown = useMemo(() => {
+    if (!enableDroneJetski || droneJetskiRows.length === 0) {
       return { items: [], totalGross: 0, totalDisc: 0, totalNet: 0, totalQty: 0 }
     }
 
@@ -400,7 +433,7 @@ export default function ReservasiPage() {
     let totalNet = 0
     let totalQty = 0
 
-    const items = droneRows.map((row) => {
+    const items = droneJetskiRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
       const price = rate?.price || 0
       const qty = Math.max(1, Number(row.quantity) || 1)
@@ -428,7 +461,47 @@ export default function ReservasiPage() {
     })
 
     return { items, totalGross, totalDisc, totalNet, totalQty }
-  }, [enableDrone, droneRows, droneRates])
+  }, [enableDroneJetski, droneJetskiRows, droneRates])
+
+  const droneParasailingBreakdown = useMemo(() => {
+    if (!enableDroneParasailing || droneParasailingRows.length === 0) {
+      return { items: [], totalGross: 0, totalDisc: 0, totalNet: 0, totalQty: 0 }
+    }
+
+    let totalGross = 0
+    let totalDisc = 0
+    let totalNet = 0
+    let totalQty = 0
+
+    const items = droneParasailingRows.map((row) => {
+      const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
+      const price = rate?.price || 0
+      const qty = Math.max(1, Number(row.quantity) || 1)
+      totalQty += qty
+      const gross = price * qty
+      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pctVal = (gross * pct) / 100
+      const disc = Math.min(gross, pctVal + amt)
+      const net = Math.max(0, gross - disc)
+
+      totalGross += gross
+      totalDisc += disc
+      totalNet += net
+
+      return {
+        row,
+        rate,
+        price,
+        qty,
+        gross,
+        disc,
+        net,
+      }
+    })
+
+    return { items, totalGross, totalDisc, totalNet, totalQty }
+  }, [enableDroneParasailing, droneParasailingRows, droneRates])
 
   const parsedAdditionalFee = useMemo(() => Math.max(0, Number(additionalFee) || 0), [additionalFee])
 
@@ -438,12 +511,34 @@ export default function ReservasiPage() {
   }, [jetskiBreakdown.maxDuration, parasailingBreakdown.maxDuration])
 
   const subtotalGross = useMemo(() => {
-    return jetskiBreakdown.totalGross + parasailingBreakdown.totalGross + droneBreakdown.totalGross + parsedAdditionalFee
-  }, [jetskiBreakdown.totalGross, parasailingBreakdown.totalGross, droneBreakdown.totalGross, parsedAdditionalFee])
+    return (
+      jetskiBreakdown.totalGross +
+      parasailingBreakdown.totalGross +
+      droneJetskiBreakdown.totalGross +
+      droneParasailingBreakdown.totalGross +
+      parsedAdditionalFee
+    )
+  }, [
+    jetskiBreakdown.totalGross,
+    parasailingBreakdown.totalGross,
+    droneJetskiBreakdown.totalGross,
+    droneParasailingBreakdown.totalGross,
+    parsedAdditionalFee,
+  ])
 
   const totalItemDiscounts = useMemo(() => {
-    return jetskiBreakdown.totalDisc + parasailingBreakdown.totalDisc + droneBreakdown.totalDisc
-  }, [jetskiBreakdown.totalDisc, parasailingBreakdown.totalDisc, droneBreakdown.totalDisc])
+    return (
+      jetskiBreakdown.totalDisc +
+      parasailingBreakdown.totalDisc +
+      droneJetskiBreakdown.totalDisc +
+      droneParasailingBreakdown.totalDisc
+    )
+  }, [
+    jetskiBreakdown.totalDisc,
+    parasailingBreakdown.totalDisc,
+    droneJetskiBreakdown.totalDisc,
+    droneParasailingBreakdown.totalDisc,
+  ])
 
   const grandTotal = useMemo(() => {
     return Math.max(0, subtotalGross - totalItemDiscounts)
@@ -497,15 +592,21 @@ export default function ReservasiPage() {
 
     const hasJetski = enableJetski && jetskiBreakdown.items.length > 0
     const hasParasailing = enableParasailing && parasailingBreakdown.items.length > 0
-    const hasDrone = enableDrone && droneBreakdown.items.length > 0
+    const hasDroneJetski = enableDroneJetski && droneJetskiBreakdown.items.length > 0
+    const hasDroneParasailing = enableDroneParasailing && droneParasailingBreakdown.items.length > 0
 
-    if (!hasJetski && !hasParasailing && !hasDrone) {
+    if (!hasJetski && !hasParasailing && !hasDroneJetski && !hasDroneParasailing) {
       toast.error("Pilih minimal salah satu paket wisata (Jetski atau Parasailing).")
       return
     }
 
-    if (hasDrone && !hasJetski && !hasParasailing) {
-      toast.error("Paket Dokumentasi Drone tidak dapat dipesan tersendiri. Anda wajib memilih minimal 1 Paket Jetski atau Parasailing.")
+    if (hasDroneJetski && !hasJetski) {
+      toast.error("Paket Dokumentasi Drone Jetski hanya dapat dipesan jika memilih Paket Jetski.")
+      return
+    }
+
+    if (hasDroneParasailing && !hasParasailing) {
+      toast.error("Paket Dokumentasi Drone Parasailing hanya dapat dipesan jika memilih Paket Parasailing.")
       return
     }
 
@@ -536,15 +637,28 @@ export default function ReservasiPage() {
       }
     }
 
-    for (let i = 0; i < droneRows.length; i++) {
-      const pct = Number(droneRows[i].discount_percent) || 0
-      const amt = Number(droneRows[i].discount_amount) || 0
+    for (let i = 0; i < droneJetskiRows.length; i++) {
+      const pct = Number(droneJetskiRows[i].discount_percent) || 0
+      const amt = Number(droneJetskiRows[i].discount_amount) || 0
       if (pct < 0 || pct > 100) {
-        toast.error(`Diskon persen pada Drone #${i + 1} harus berada di antara 0% sampai 100%.`)
+        toast.error(`Diskon persen pada Drone Jetski #${i + 1} harus berada di antara 0% sampai 100%.`)
         return
       }
       if (amt < 0) {
-        toast.error(`Diskon nominal pada Drone #${i + 1} tidak boleh bernilai negatif.`)
+        toast.error(`Diskon nominal pada Drone Jetski #${i + 1} tidak boleh bernilai negatif.`)
+        return
+      }
+    }
+
+    for (let i = 0; i < droneParasailingRows.length; i++) {
+      const pct = Number(droneParasailingRows[i].discount_percent) || 0
+      const amt = Number(droneParasailingRows[i].discount_amount) || 0
+      if (pct < 0 || pct > 100) {
+        toast.error(`Diskon persen pada Drone Parasailing #${i + 1} harus berada di antara 0% sampai 100%.`)
+        return
+      }
+      if (amt < 0) {
+        toast.error(`Diskon nominal pada Drone Parasailing #${i + 1} tidak boleh bernilai negatif.`)
         return
       }
     }
@@ -630,7 +744,7 @@ export default function ReservasiPage() {
         return
       }
 
-      // 2. Siapkan Details Multi-Item (Jetski, Parasailing, Drone)
+      // 2. Siapkan Details Multi-Item (Jetski, Parasailing, Drone Jetski, Drone Parasailing)
       const details = []
       if (hasJetski) {
         for (const item of jetskiBreakdown.items) {
@@ -666,11 +780,28 @@ export default function ReservasiPage() {
         }
       }
 
-      if (hasDrone) {
-        for (const item of droneBreakdown.items) {
+      if (hasDroneJetski) {
+        for (const item of droneJetskiBreakdown.items) {
           if (item.rate) {
             details.push({
-              item_type: "DRONE" as const,
+              item_type: "DRONE_JETSKI" as const,
+              drone_rate_id: item.rate.drone_rate_id,
+              quantity: item.qty,
+              unit_price: item.price,
+              price: item.price,
+              duration_minutes: 0,
+              discount_percent: Number(item.row.discount_percent) || 0,
+              discount_amount: Number(item.row.discount_amount) || 0,
+            })
+          }
+        }
+      }
+
+      if (hasDroneParasailing) {
+        for (const item of droneParasailingBreakdown.items) {
+          if (item.rate) {
+            details.push({
+              item_type: "DRONE_PARASAILING" as const,
               drone_rate_id: item.rate.drone_rate_id,
               quantity: item.qty,
               unit_price: item.price,
@@ -684,7 +815,8 @@ export default function ReservasiPage() {
       }
 
       const primaryParasailing = parasailingBreakdown.items[0]?.rate
-      const primaryDrone = droneBreakdown.items[0]?.rate
+      const primaryDroneJetski = droneJetskiBreakdown.items[0]?.rate
+      const primaryDroneParasailing = droneParasailingBreakdown.items[0]?.rate
 
       const newBooking = await createBooking({
         customer_id: finalCustomerId,
@@ -694,8 +826,10 @@ export default function ReservasiPage() {
         duration_minutes: durationMinutes,
         parasailing_rate_id: primaryParasailing ? primaryParasailing.parasailing_rate_id : undefined,
         parasailing_quantity: primaryParasailing ? parasailingBreakdown.totalQty : undefined,
-        drone_rate_id: primaryDrone ? primaryDrone.drone_rate_id : undefined,
-        drone_quantity: primaryDrone ? droneBreakdown.totalQty : undefined,
+        drone_jetski_rate_id: primaryDroneJetski ? primaryDroneJetski.drone_rate_id : undefined,
+        drone_jetski_quantity: primaryDroneJetski ? droneJetskiBreakdown.totalQty : undefined,
+        drone_parasailing_rate_id: primaryDroneParasailing ? primaryDroneParasailing.drone_rate_id : undefined,
+        drone_parasailing_quantity: primaryDroneParasailing ? droneParasailingBreakdown.totalQty : undefined,
         additional_fee: parsedAdditionalFee > 0 ? parsedAdditionalFee : undefined,
         additional_fee_note: additionalFeeNote.trim() || undefined,
         discount_amount: totalItemDiscounts > 0 ? totalItemDiscounts : undefined,
@@ -1244,147 +1378,291 @@ export default function ReservasiPage() {
               )}
             </div>
 
-            {/* 3.3 PAKET DOKUMENTASI DRONE (MULTI-ITEM REPEATER) */}
-            <div className="rounded-xl border border-purple-500/40 bg-purple-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-purple-500/20 pb-3">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 font-bold text-foreground">
-                    <AirplaneTilt className="size-5 text-purple-500 shrink-0" weight="bold" />
-                    <span className="text-sm">Paket Dokumentasi Drone</span>
+            {/* 3.3 PAKET DOKUMENTASI DRONE JETSKI (MULTI-ITEM REPEATER) */}
+            {enableJetski ? (
+              <div className="rounded-xl border border-purple-500/40 bg-purple-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-purple-500/20 pb-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 font-bold text-foreground">
+                      <AirplaneTilt className="size-5 text-purple-500 shrink-0" weight="bold" />
+                      <span className="text-sm">Dokumentasi Drone Safari Jetski</span>
+                    </div>
+                    {droneJetskiBreakdown.totalQty > 0 ? (
+                      <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
+                        {droneJetskiBreakdown.totalQty} Sesi
+                      </Badge>
+                    ) : null}
                   </div>
-                  {droneBreakdown.totalQty > 0 ? (
-                    <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
-                      {droneBreakdown.totalQty} Sesi
-                    </Badge>
-                  ) : null}
+                  <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                    {droneJetskiBreakdown.totalNet > 0 ? (
+                      <Badge variant="outline" className="border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10 font-bold px-2.5 py-1 text-xs">
+                        Subtotal: {formatRupiah(droneJetskiBreakdown.totalNet)}
+                      </Badge>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={addDroneJetskiRow}
+                      className="h-8 text-xs gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 font-semibold"
+                    >
+                      <Plus className="size-3.5" /> Tambah Drone Jetski
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
-                  {droneBreakdown.totalNet > 0 ? (
-                    <Badge variant="outline" className="border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10 font-bold px-2.5 py-1 text-xs">
-                      Subtotal: {formatRupiah(droneBreakdown.totalNet)}
-                    </Badge>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={addDroneRow}
-                    className="h-8 text-xs gap-1 border-purple-500/40 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 font-semibold"
-                  >
-                    <Plus className="size-3.5" /> Tambah Paket
-                  </Button>
-                </div>
-              </div>
 
-              {droneRows.length > 0 ? (
-                <div className="space-y-2.5 pt-1">
-                  {droneRows.map((row, idx) => {
-                    const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
-                    const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
-                    const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
-                    const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
-                    const lineNet = Math.max(0, linePrice - disc)
+                {droneJetskiRows.length > 0 ? (
+                  <div className="space-y-2.5 pt-1">
+                    {droneJetskiRows.map((row, idx) => {
+                      const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
+                      const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
+                      const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
+                      const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
+                      const lineNet = Math.max(0, linePrice - disc)
 
-                    return (
-                      <div
-                        key={row.id}
-                        className="rounded-lg border border-border/80 bg-background p-3 space-y-2.5 text-xs shadow-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
-                            <span>Drone #{idx + 1}</span>
-                            {selectedRate ? (
-                              <span className="text-muted-foreground text-[11px] font-normal">
-                                ({formatRupiah(selectedRate.price)}/sesi)
-                              </span>
-                            ) : null}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-foreground">
-                              {disc > 0 ? <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(linePrice)}</span> : null}
-                              {formatRupiah(lineNet)}
+                      return (
+                        <div
+                          key={row.id}
+                          className="rounded-lg border border-border/80 bg-background p-3 space-y-2.5 text-xs shadow-xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                              <span>Drone Jetski #{idx + 1}</span>
+                              {selectedRate ? (
+                                <span className="text-muted-foreground text-[11px] font-normal">
+                                  ({formatRupiah(selectedRate.price)}/sesi)
+                                </span>
+                              ) : null}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => removeDroneRow(row.id)}
-                              className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
-                            >
-                              <Trash className="size-4" />
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-foreground">
+                                {disc > 0 ? <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(linePrice)}</span> : null}
+                                {formatRupiah(lineNet)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => removeDroneJetskiRow(row.id)}
+                                className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                              >
+                                <Trash className="size-4" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="grid gap-2 sm:grid-cols-12">
-                          <div className="sm:col-span-8">
-                            <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
-                            <Select
-                              value={row.drone_rate_id}
-                              onValueChange={(val) => updateDroneRow(row.id, "drone_rate_id", val ?? "")}
-                            >
-                              <SelectTrigger className="mt-1 h-8 text-xs bg-card">
-                                <SelectValue placeholder="Pilih Paket Drone" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {droneRates.map((dr) => (
-                                  <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                    {dr.rate_name} — {formatRupiah(dr.price)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                          <div className="grid gap-2 sm:grid-cols-12">
+                            <div className="sm:col-span-8">
+                              <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
+                              <Select
+                                value={row.drone_rate_id}
+                                onValueChange={(val) => updateDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                              >
+                                <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                  <SelectValue placeholder="Pilih Paket Drone" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {droneRates.map((dr) => (
+                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                      {dr.rate_name} — {formatRupiah(dr.price)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="sm:col-span-4">
+                              <label className="text-[11px] font-medium text-muted-foreground">Quantity (Sesi) *</label>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={row.quantity}
+                                onChange={(e) => updateDroneJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                              />
+                            </div>
                           </div>
-                          <div className="sm:col-span-4">
-                            <label className="text-[11px] font-medium text-muted-foreground">Quantity (Sesi) *</label>
-                            <Input
-                              type="number"
-                              min="1"
-                              value={row.quantity}
-                              onChange={(e) => updateDroneRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
-                              className="mt-1 h-8 text-xs font-mono font-bold bg-card"
-                            />
-                          </div>
-                        </div>
 
-                        {/* Diskon per Baris Drone */}
-                        <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              min="0"
-                              step="1000"
-                              placeholder="Diskon Nominal (Rp)"
-                              value={row.discount_amount}
-                              onChange={(e) => updateDroneRow(row.id, "discount_amount", e.target.value)}
-                              className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                            />
-                            <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
-                          </div>
-                          <div className="relative">
-                            <Input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="1"
-                              placeholder="Diskon Persen (%)"
-                              value={row.discount_percent}
-                              onChange={(e) => updateDroneRow(row.id, "discount_percent", e.target.value)}
-                              className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
-                            />
-                            <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                          {/* Diskon per Baris Drone Jetski */}
+                          <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                            <div className="relative">
+                              <Input
+                                type="number"
+                                min="0"
+                                step="1000"
+                                placeholder="Diskon Nominal (Rp)"
+                                value={row.discount_amount}
+                                onChange={(e) => updateDroneJetskiRow(row.id, "discount_amount", e.target.value)}
+                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
+                              />
+                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
+                            </div>
+                            <div className="relative">
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                placeholder="Diskon Persen (%)"
+                                value={row.discount_percent}
+                                onChange={(e) => updateDroneJetskiRow(row.id, "discount_percent", e.target.value)}
+                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
+                              />
+                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-3 text-center text-xs text-muted-foreground bg-background/50 rounded-lg border border-dashed border-border">
+                    Tidak ada drone jetski yang dipilih. Klik <span className="font-semibold text-purple-600">+ Tambah Drone Jetski</span> jika tamu memesan dokumentasi jetski.
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {/* 3.4 PAKET DOKUMENTASI DRONE PARASAILING (MULTI-ITEM REPEATER) */}
+            {enableParasailing ? (
+              <div className="rounded-xl border border-indigo-500/40 bg-indigo-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-indigo-500/20 pb-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 font-bold text-foreground">
+                      <AirplaneTilt className="size-5 text-indigo-500 shrink-0" weight="bold" />
+                      <span className="text-sm">Dokumentasi Drone Parasailing</span>
+                    </div>
+                    {droneParasailingBreakdown.totalQty > 0 ? (
+                      <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
+                        {droneParasailingBreakdown.totalQty} Sesi
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                    {droneParasailingBreakdown.totalNet > 0 ? (
+                      <Badge variant="outline" className="border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 font-bold px-2.5 py-1 text-xs">
+                        Subtotal: {formatRupiah(droneParasailingBreakdown.totalNet)}
+                      </Badge>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={addDroneParasailingRow}
+                      className="h-8 text-xs gap-1 border-indigo-500/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 font-semibold"
+                    >
+                      <Plus className="size-3.5" /> Tambah Drone Parasailing
+                    </Button>
+                  </div>
                 </div>
-              ) : (
-                <div className="p-3 text-center text-xs text-muted-foreground bg-background/50 rounded-lg border border-dashed border-border">
-                  Tidak ada paket drone yang dipilih. Klik <span className="font-semibold text-purple-600">+ Tambah Drone</span> jika tamu memesan dokumentasi drone.
-                </div>
-              )}
-            </div>
 
-            {/* 3.4 BIAYA TAMBAHAN KUSTOM */}
+                {droneParasailingRows.length > 0 ? (
+                  <div className="space-y-2.5 pt-1">
+                    {droneParasailingRows.map((row, idx) => {
+                      const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
+                      const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
+                      const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
+                      const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
+                      const lineNet = Math.max(0, linePrice - disc)
+
+                      return (
+                        <div
+                          key={row.id}
+                          className="rounded-lg border border-border/80 bg-background p-3 space-y-2.5 text-xs shadow-xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                              <span>Drone Parasailing #{idx + 1}</span>
+                              {selectedRate ? (
+                                <span className="text-muted-foreground text-[11px] font-normal">
+                                  ({formatRupiah(selectedRate.price)}/sesi)
+                                </span>
+                              ) : null}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-foreground">
+                                {disc > 0 ? <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(linePrice)}</span> : null}
+                                {formatRupiah(lineNet)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => removeDroneParasailingRow(row.id)}
+                                className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                              >
+                                <Trash className="size-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-2 sm:grid-cols-12">
+                            <div className="sm:col-span-8">
+                              <label className="text-[11px] font-medium text-muted-foreground">Pilih Paket Drone *</label>
+                              <Select
+                                value={row.drone_rate_id}
+                                onValueChange={(val) => updateDroneParasailingRow(row.id, "drone_rate_id", val ?? "")}
+                              >
+                                <SelectTrigger className="mt-1 h-8 text-xs bg-card">
+                                  <SelectValue placeholder="Pilih Paket Drone" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {droneRates.map((dr) => (
+                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                      {dr.rate_name} — {formatRupiah(dr.price)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="sm:col-span-4">
+                              <label className="text-[11px] font-medium text-muted-foreground">Quantity (Sesi) *</label>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={row.quantity}
+                                onChange={(e) => updateDroneParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                className="mt-1 h-8 text-xs font-mono font-bold bg-card"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Diskon per Baris Drone Parasailing */}
+                          <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
+                            <div className="relative">
+                              <Input
+                                type="number"
+                                min="0"
+                                step="1000"
+                                placeholder="Diskon Nominal (Rp)"
+                                value={row.discount_amount}
+                                onChange={(e) => updateDroneParasailingRow(row.id, "discount_amount", e.target.value)}
+                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
+                              />
+                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">Rp</span>
+                            </div>
+                            <div className="relative">
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                placeholder="Diskon Persen (%)"
+                                value={row.discount_percent}
+                                onChange={(e) => updateDroneParasailingRow(row.id, "discount_percent", e.target.value)}
+                                className="h-7 text-[11px] font-mono pr-7 bg-muted/20"
+                              />
+                              <span className="absolute right-2.5 top-1.5 text-[9px] text-muted-foreground font-semibold">%</span>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-3 text-center text-xs text-muted-foreground bg-background/50 rounded-lg border border-dashed border-border">
+                    Tidak ada drone parasailing yang dipilih. Klik <span className="font-semibold text-indigo-600">+ Tambah Drone Parasailing</span> jika tamu memesan dokumentasi parasailing.
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {/* 3.5 BIAYA TAMBAHAN KUSTOM */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-3">
               <span className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Plus className="size-3.5 text-amber-500" />
@@ -1448,9 +1726,21 @@ export default function ReservasiPage() {
                 </div>
               ))}
 
-              {droneBreakdown.items.map((it, idx) => (
+              {droneJetskiBreakdown.items.map((it, idx) => (
                 <div key={it.row.id} className="flex justify-between text-muted-foreground">
-                  <span>Drone #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
+                  <span>Drone Jetski #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
+                  <span className="font-mono font-medium text-foreground">
+                    {it.disc > 0 ? (
+                      <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
+                    ) : null}
+                    {formatRupiah(it.net)}
+                  </span>
+                </div>
+              ))}
+
+              {droneParasailingBreakdown.items.map((it, idx) => (
+                <div key={it.row.id} className="flex justify-between text-muted-foreground">
+                  <span>Drone Parasailing #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
                   <span className="font-mono font-medium text-foreground">
                     {it.disc > 0 ? (
                       <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>

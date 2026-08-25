@@ -213,11 +213,13 @@ export function BookingDetailModal({
               const allDetails = booking.details || []
               const jetskiDetails = allDetails.filter((d) => !d.item_type || d.item_type === "JETSKI")
               const parasailingDetails = allDetails.filter((d) => d.item_type === "PARASAILING")
-              const droneDetails = allDetails.filter((d) => d.item_type === "DRONE")
+              const droneJetskiDetails = allDetails.filter((d) => d.item_type === "DRONE_JETSKI")
+              const droneParasailingDetails = allDetails.filter((d) => d.item_type === "DRONE_PARASAILING")
+              const legacyDroneDetails = allDetails.filter((d) => d.item_type === "DRONE")
 
-              // Fallback legacy jika parasailing/drone belum masuk ke details
               const hasParasailing = parasailingDetails.length > 0 || !!booking.parasailing_rate_id
-              const hasDrone = droneDetails.length > 0 || !!booking.drone_rate_id
+              const hasDroneJetski = droneJetskiDetails.length > 0 || !!booking.drone_jetski_rate_id || (legacyDroneDetails.length > 0 && jetskiDetails.length > 0)
+              const hasDroneParasailing = droneParasailingDetails.length > 0 || !!booking.drone_parasailing_rate_id
 
               return (
                 <>
@@ -257,7 +259,7 @@ export function BookingDetailModal({
 
                                 <p className="text-[11px] text-muted-foreground">
                                   {d.duration_minutes} Mnt
-                                  {!hidePricing ? ` · ${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
+                                  {!hidePricing ? ` · ${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
                                 </p>
 
                                 {(d.jetski?.jetski_code || d.jetski_code_snapshot || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
@@ -350,7 +352,7 @@ export function BookingDetailModal({
 
                                   <p className="text-[11px] text-muted-foreground">
                                     {d.duration_minutes ? `${d.duration_minutes} Mnt` : ""}
-                                    {!hidePricing ? `${d.duration_minutes ? " · " : ""}${formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit` : ""}
+                                    {!hidePricing ? `${d.duration_minutes ? " · " : ""}${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
                                   </p>
 
                                   {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
@@ -409,29 +411,29 @@ export function BookingDetailModal({
                     </div>
                   ) : null}
 
-                  {/* 2.3 Paket Drone */}
-                  {hasDrone ? (
+                  {/* 2.3 Dokumentasi Drone Jetski */}
+                  {hasDroneJetski ? (
                     <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">
                       <div className="flex items-center justify-between border-b border-purple-500/20 pb-1.5">
                         <span className="font-bold text-foreground flex items-center gap-1.5">
                           <AirplaneTilt className="size-3.5 text-purple-500" />
                           <span>
-                            Dokumentasi Drone
-                            {droneDetails.length > 1 ? ` (${droneDetails.length} Jenis Paket)` : ""}
+                            Dokumentasi Drone Safari Jetski
+                            {droneJetskiDetails.length > 1 ? ` (${droneJetskiDetails.length} Jenis Paket)` : ""}
                           </span>
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          Total Unit:{" "}
-                          {droneDetails.length > 0
-                            ? droneDetails.reduce((s, d) => s + (d.quantity || 1), 0)
-                            : booking.drone_quantity || 1}{" "}
-                          Unit
+                          Total Sesi:{" "}
+                          {droneJetskiDetails.length > 0
+                            ? droneJetskiDetails.reduce((s, d) => s + (d.quantity || 1), 0)
+                            : booking.drone_jetski_quantity || booking.drone_quantity || 1}{" "}
+                          Sesi
                         </span>
                       </div>
 
                       <div className="space-y-1.5">
-                        {droneDetails.length > 0 ? (
-                          droneDetails.map((d, idx) => {
+                        {droneJetskiDetails.length > 0 ? (
+                          droneJetskiDetails.map((d, idx) => {
                             const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
                             const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
                             const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
@@ -445,33 +447,17 @@ export function BookingDetailModal({
                                 <div className="space-y-1 flex-1 min-w-0">
                                   <div className="font-semibold text-foreground flex items-center gap-1.5">
                                     <span className="text-purple-600 dark:text-purple-400 font-bold">#{idx + 1}</span>
-                                    <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone"}</span>
+                                    <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Jetski"}</span>
                                     <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
-                                      {d.quantity} Unit
+                                      {d.quantity} Sesi
                                     </Badge>
                                   </div>
 
                                   {!hidePricing ? (
                                     <p className="text-[11px] text-muted-foreground">
-                                      {formatRupiah(d.unit_price_snapshot || d.unit_price)}/unit
+                                      {formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/sesi
                                     </p>
                                   ) : null}
-
-                                  {(() => {
-                                    const droneCrews = (booking.crews || [])
-                                      .filter((c) => (c.crew_role === "PILOT_DRONE_JETSKI" || c.crew_role === "PILOT_DRONE_PARASAILING" || c.crew_role === "PILOT_PARASAILING") && (c.pilot_drone_jetski?.name || c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name || c.captain?.name))
-                                      .map((c) => c.pilot_drone_jetski?.name || c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name || c.captain?.name)
-                                    const dronePilotName = droneCrews.length > 0 ? droneCrews.join(", ") : d.captain?.name || d.pilot?.name || null
-                                    if (!dronePilotName) return null
-
-                                    return (
-                                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
-                                        <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
-                                          Pilot Drone: <strong className="text-foreground">{dronePilotName}</strong>
-                                        </span>
-                                      </div>
-                                    )
-                                  })()}
 
                                   {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
                                     <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
@@ -506,28 +492,126 @@ export function BookingDetailModal({
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="font-semibold text-foreground flex items-center gap-1.5">
                                 <span className="text-purple-600 dark:text-purple-400 font-bold">#1</span>
-                                <span>{booking.drone_rate?.rate_name || "Dokumentasi Drone"}</span>
+                                <span>{booking.drone_jetski_rate?.rate_name || booking.drone_rate?.rate_name || "Dokumentasi Drone Jetski"}</span>
                                 <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
-                                  {booking.drone_quantity || 1} Unit
+                                  {booking.drone_jetski_quantity || booking.drone_quantity || 1} Sesi
                                 </Badge>
                               </div>
                               {!hidePricing ? (
                                 <p className="text-[11px] text-muted-foreground">
-                                  {formatRupiah(booking.drone_rate?.price || 0)}/unit
+                                  {formatRupiah(booking.drone_jetski_price || booking.drone_price || 0)}/sesi
                                 </p>
-                              ) : null}
-                              {booking.captain?.name || booking.pilot?.name ? (
-                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
-                                  <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
-                                    Captain Drone: <strong className="text-foreground">{booking.captain?.name || booking.pilot?.name}</strong>
-                                  </span>
-                                </div>
                               ) : null}
                             </div>
                             {!hidePricing ? (
                               <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
                                 <span className="font-mono font-bold text-foreground text-sm">
-                                  {formatRupiah(booking.drone_price || booking.drone_rate?.price || 0)}
+                                  {formatRupiah(booking.drone_jetski_price || booking.drone_price || 0)}
+                                </span>
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* 2.4 Dokumentasi Drone Parasailing */}
+                  {hasDroneParasailing ? (
+                    <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-indigo-500/20 pb-1.5">
+                        <span className="font-bold text-foreground flex items-center gap-1.5">
+                          <AirplaneTilt className="size-3.5 text-indigo-500" />
+                          <span>
+                            Dokumentasi Drone Parasailing
+                            {droneParasailingDetails.length > 1 ? ` (${droneParasailingDetails.length} Jenis Paket)` : ""}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Total Sesi:{" "}
+                          {droneParasailingDetails.length > 0
+                            ? droneParasailingDetails.reduce((s, d) => s + (d.quantity || 1), 0)
+                            : booking.drone_parasailing_quantity || 1}{" "}
+                          Sesi
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {droneParasailingDetails.length > 0 ? (
+                          droneParasailingDetails.map((d, idx) => {
+                            const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
+                            const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
+                            const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
+                            const lineNet = Math.max(0, linePrice - disc)
+
+                            return (
+                              <div
+                                key={d.booking_detail_id || idx}
+                                className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              >
+                                <div className="space-y-1 flex-1 min-w-0">
+                                  <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                    <span className="text-indigo-600 dark:text-indigo-400 font-bold">#{idx + 1}</span>
+                                    <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Parasailing"}</span>
+                                    <Badge variant="outline" className="text-[10px] font-mono border-indigo-500/40 text-indigo-600 bg-indigo-500/10">
+                                      {d.quantity} Sesi
+                                    </Badge>
+                                  </div>
+
+                                  {!hidePricing ? (
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/sesi
+                                    </p>
+                                  ) : null}
+
+                                  {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
+                                    <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">
+                                      <Tag className="size-3" />
+                                      <span>
+                                        Diskon: {d.discount_percent ? `${d.discount_percent}%` : ""}
+                                        {d.discount_percent && d.discount_amount ? " + " : ""}
+                                        {d.discount_amount ? formatRupiah(d.discount_amount) : ""}
+                                      </span>
+                                    </p>
+                                  ) : null}
+                                </div>
+
+                                {!hidePricing ? (
+                                  <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                    {disc > 0 ? (
+                                      <p className="line-through text-muted-foreground text-[10px]">
+                                        {formatRupiah(linePrice)}
+                                      </p>
+                                    ) : null}
+                                    <span className="font-mono font-bold text-foreground text-sm">
+                                      {formatRupiah(lineNet)}
+                                    </span>
+                                  </div>
+                                ) : null}
+                              </div>
+                            )
+                          })
+                        ) : (
+                          // Fallback single legacy
+                          <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                <span className="text-indigo-600 dark:text-indigo-400 font-bold">#1</span>
+                                <span>{booking.drone_parasailing_rate?.rate_name || "Dokumentasi Drone Parasailing"}</span>
+                                <Badge variant="outline" className="text-[10px] font-mono border-indigo-500/40 text-indigo-600 bg-indigo-500/10">
+                                  {booking.drone_parasailing_quantity || 1} Sesi
+                                </Badge>
+                              </div>
+                              {!hidePricing ? (
+                                <p className="text-[11px] text-muted-foreground">
+                                  {formatRupiah(booking.drone_parasailing_price || 0)}/sesi
+                                </p>
+                              ) : null}
+                            </div>
+                            {!hidePricing ? (
+                              <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
+                                <span className="font-mono font-bold text-foreground text-sm">
+                                  {formatRupiah(booking.drone_parasailing_price || 0)}
                                 </span>
                               </div>
                             ) : null}

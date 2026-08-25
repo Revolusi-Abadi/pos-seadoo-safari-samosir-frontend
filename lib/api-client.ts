@@ -701,7 +701,7 @@ export function getScheduler(date?: string, outletId?: number) {
 export type BookingDetail = {
   booking_detail_id: number
   booking_id: number
-  item_type?: "JETSKI" | "PARASAILING" | "DRONE"
+  item_type: "JETSKI" | "PARASAILING" | "DRONE" | "DRONE_JETSKI" | "DRONE_PARASAILING"
   jetski_rate_id?: number | null
   jetski_rate?: JetskiRate | null
   parasailing_rate_id?: number | null
@@ -709,9 +709,9 @@ export type BookingDetail = {
   drone_rate_id?: number | null
   drone_rate?: DroneRate | null
   quantity: number
-  rate_name_snapshot?: string
-  unit_price: number
+  rate_name_snapshot?: string | null
   unit_price_snapshot?: number
+  unit_price?: number
   duration_minutes: number
   discount_percent?: number
   discount_amount?: number
@@ -773,6 +773,14 @@ export type Booking = {
   pilot_parasailing?: PilotParasailing | null
   captain_parasailing_id?: number | null
   captain_parasailing?: PilotParasailing | null
+  drone_jetski_rate_id?: number | null
+  drone_jetski_rate?: DroneRate | null
+  drone_jetski_quantity?: number
+  drone_jetski_price?: number
+  drone_parasailing_rate_id?: number | null
+  drone_parasailing_rate?: DroneRate | null
+  drone_parasailing_quantity?: number
+  drone_parasailing_price?: number
   drone_rate_id?: number | null
   drone_rate?: DroneRate | null
   drone_quantity?: number
@@ -800,7 +808,7 @@ export type Booking = {
 }
 
 export type CreateBookingDetailInput = {
-  item_type?: "JETSKI" | "PARASAILING" | "DRONE"
+  item_type?: "JETSKI" | "PARASAILING" | "DRONE" | "DRONE_JETSKI" | "DRONE_PARASAILING"
   jetski_rate_id?: number
   parasailing_rate_id?: number
   drone_rate_id?: number
@@ -826,6 +834,10 @@ export type CreateBookingInput = {
   parasailing_quantity?: number
   pilot_parasailing_id?: number
   captain_parasailing_id?: number
+  drone_jetski_rate_id?: number
+  drone_jetski_quantity?: number
+  drone_parasailing_rate_id?: number
+  drone_parasailing_quantity?: number
   drone_rate_id?: number
   drone_quantity?: number
   captain_id?: number
