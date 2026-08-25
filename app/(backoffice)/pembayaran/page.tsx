@@ -1109,28 +1109,39 @@ export default function PembayaranPage() {
     if (validPayments.length > 0) {
       validPayments.forEach((p, idx) => {
         cumulativePaid += p.amount
+        let pCategory = "PEMBAYARAN"
         let pLabel = "Pembayaran"
         const isSplitNote = p.notes && p.notes.includes("[Split")
 
         if (validPayments.length === 1) {
-          pLabel = cumulativePaid >= booking.grand_total ? "Bayar Lunas" : "Uang Muka (DP)"
+          if (cumulativePaid >= booking.grand_total) {
+            pCategory = "PELUNASAN"
+            pLabel = "Bayar Lunas"
+          } else {
+            pCategory = "DP"
+            pLabel = "Uang Muka (DP)"
+          }
         } else {
           // Jika ada lebih dari 1 payment record
           if (isSplitNote) {
-            // Ekstrak info split misal "[Split 1/2]"
             const splitMatch = p.notes?.match(/\[(?:Direct )?Split \d+\/\d+\]/i)?.[0] || "Split"
-            if (cumulativePaid >= booking.grand_total) {
-              pLabel = `${splitMatch} (Pelunasan)`
+            if (p.notes?.includes("DP") || (!p.notes?.includes("Pelunasan") && cumulativePaid < booking.grand_total)) {
+              pCategory = "DP"
+              pLabel = `${splitMatch}`
             } else {
-              pLabel = `${splitMatch} (DP)`
+              pCategory = "PELUNASAN"
+              pLabel = `${splitMatch}`
             }
           } else {
             if (idx === 0) {
+              pCategory = "DP"
               pLabel = "Uang Muka (DP)"
             } else if (idx === validPayments.length - 1 && cumulativePaid >= booking.grand_total) {
-              pLabel = "Pelunasan"
+              pCategory = "PELUNASAN"
+              pLabel = "Pelunasan Akhir"
             } else {
-              pLabel = `Pembayaran #${idx + 1}`
+              pCategory = "PELUNASAN"
+              pLabel = `Pembayaran Termin #${idx + 1}`
             }
           }
         }
@@ -1143,6 +1154,7 @@ export default function PembayaranPage() {
         paymentHistory.push({
           paymentNumber: p.payment_number,
           paymentType: pLabel,
+          category: pCategory,
           paymentMethodName: methodName,
           paymentDate: p.payment_date,
           amount: p.amount,
@@ -1153,6 +1165,7 @@ export default function PembayaranPage() {
       paymentHistory.push({
         paymentNumber: receiptNum,
         paymentType: pType === "DP" ? "Uang Muka (DP)" : "Bayar Lunas",
+        category: pType === "DP" ? "DP" : "PELUNASAN",
         paymentMethodName: methodName || "Tunai / Transfer",
         paymentDate: new Date(),
         amount: paymentAmount,

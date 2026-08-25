@@ -164,30 +164,92 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
             <div className="border-t border-dashed border-slate-400 my-2.5" />
 
             {/* Rincian Pembayaran & Riwayat */}
-            <div className="space-y-1.5 text-[11px] text-slate-700">
+            <div className="space-y-2 text-[11px] text-slate-700">
               {data.paymentHistory && data.paymentHistory.length > 0 ? (
-                <div className="space-y-1.5 pb-1">
-                  <span className="font-extrabold text-[10px] text-slate-900 uppercase block tracking-wider">
-                    Riwayat Pembayaran:
-                  </span>
-                  <div className="space-y-1">
-                    {data.paymentHistory.map((ph, idx) => (
-                      <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-1">
-                        <div className="flex justify-between items-center font-bold text-slate-900">
-                          <span className="text-[11px]">{idx + 1}. {ph.paymentType}</span>
-                          <span className="text-emerald-700 text-[11.5px] font-extrabold">{formatRupiah(ph.amount)}</span>
+                (() => {
+                  const dpItems = data.paymentHistory.filter((p) => p.category === "DP")
+                  const pelunasanItems = data.paymentHistory.filter((p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0]))
+                  const otherItems = data.paymentHistory.filter((p) => p.category !== "DP" && p.category !== "PELUNASAN")
+
+                  return (
+                    <div className="space-y-2.5 pb-1">
+                      {/* 1. BAGIAN UANG MUKA (DP) */}
+                      {dpItems.length > 0 ? (
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between items-center text-[10.5px] font-extrabold text-amber-900 bg-amber-500/10 px-2 py-1 rounded border border-amber-500/20">
+                            <span>UANG MUKA (DP)</span>
+                            <span>{formatRupiah(dpItems.reduce((s, it) => s + it.amount, 0))}</span>
+                          </div>
+                          <div className="space-y-1">
+                            {dpItems.map((ph, idx) => (
+                              <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5">
+                                <div className="flex justify-between items-center font-bold text-slate-900">
+                                  <span>{ph.paymentType.replace(" (DP)", "")}</span>
+                                  <span className="text-emerald-700 font-extrabold">{formatRupiah(ph.amount)}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-[10px] text-slate-700">
+                                  <span className="font-semibold text-slate-800">{ph.paymentMethodName}</span>
+                                  <span className="text-slate-500 font-mono">{ph.paymentNumber || ""}</span>
+                                </div>
+                                <div className="text-[9.5px] text-slate-400">
+                                  {formatWibDateTime(ph.paymentDate).replace(" WIB", "")}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div className="flex justify-between items-center text-[10px] text-slate-700">
-                          <span className="font-semibold text-slate-800">{ph.paymentMethodName}</span>
-                          <span className="text-slate-500 font-mono">{ph.paymentNumber || ""}</span>
+                      ) : null}
+
+                      {/* 2. BAGIAN PELUNASAN */}
+                      {pelunasanItems.length > 0 ? (
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between items-center text-[10.5px] font-extrabold text-emerald-950 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">
+                            <span>PELUNASAN</span>
+                            <span>{formatRupiah(pelunasanItems.reduce((s, it) => s + it.amount, 0))}</span>
+                          </div>
+                          <div className="space-y-1">
+                            {pelunasanItems.map((ph, idx) => (
+                              <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5">
+                                <div className="flex justify-between items-center font-bold text-slate-900">
+                                  <span>{ph.paymentType.replace(" (Pelunasan)", "")}</span>
+                                  <span className="text-emerald-700 font-extrabold">{formatRupiah(ph.amount)}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-[10px] text-slate-700">
+                                  <span className="font-semibold text-slate-800">{ph.paymentMethodName}</span>
+                                  <span className="text-slate-500 font-mono">{ph.paymentNumber || ""}</span>
+                                </div>
+                                <div className="text-[9.5px] text-slate-400">
+                                  {formatWibDateTime(ph.paymentDate).replace(" WIB", "")}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div className="text-[9.5px] text-slate-400">
-                          {formatWibDateTime(ph.paymentDate).replace(" WIB", "")}
+                      ) : null}
+
+                      {/* 3. PEMBAYARAN LAINNYA JIKA ADA */}
+                      {otherItems.length > 0 && dpItems.length === 0 && pelunasanItems.length === 0 ? (
+                        <div className="space-y-1">
+                          {otherItems.map((ph, idx) => (
+                            <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5">
+                              <div className="flex justify-between items-center font-bold text-slate-900">
+                                <span>{ph.paymentType}</span>
+                                <span className="text-emerald-700 font-extrabold">{formatRupiah(ph.amount)}</span>
+                              </div>
+                              <div className="flex justify-between items-center text-[10px] text-slate-700">
+                                <span className="font-semibold text-slate-800">{ph.paymentMethodName}</span>
+                                <span className="text-slate-500 font-mono">{ph.paymentNumber || ""}</span>
+                              </div>
+                              <div className="text-[9.5px] text-slate-400">
+                                {formatWibDateTime(ph.paymentDate).replace(" WIB", "")}
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                      ) : null}
+                    </div>
+                  )
+                })()
               ) : (
                 <>
                   <div className="flex justify-between">

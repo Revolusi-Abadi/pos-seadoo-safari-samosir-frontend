@@ -10,6 +10,7 @@ export interface ReceiptItem {
 export interface ReceiptPaymentHistoryItem {
   paymentNumber?: string
   paymentType: "DP" | "PELUNASAN" | "FULL" | "SPLIT" | string
+  category?: "DP" | "PELUNASAN" | string
   paymentMethodName: string
   paymentDate: string | Date
   amount: number
@@ -232,31 +233,93 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
 
   ${
     data.paymentHistory && data.paymentHistory.length > 0
-      ? `
-  <div style="margin-bottom: 4px;">
-    <div style="font-weight: bold; font-size: 10px; margin-bottom: 3px; text-transform: uppercase;">Riwayat Pembayaran:</div>
-    ${data.paymentHistory
-      .map(
-        (ph, idx) => `
-      <div style="margin-bottom: 4px; font-size: 10.5px; border-bottom: 1px dotted #ccc; padding-bottom: 3px;">
-        <div style="display: flex; justify-content: space-between; font-weight: bold;">
-          <span>${idx + 1}. ${ph.paymentType}</span>
-          <span>${formatRupiah(ph.amount)}</span>
-        </div>
-        <div style="font-size: 9.5px; color: #222; font-weight: 600; margin-top: 1px;">
-          ${ph.paymentMethodName}
-        </div>
-        <div style="font-size: 9px; color: #666; display: flex; justify-content: space-between; margin-top: 1px;">
-          <span>${formatWibDateTime(ph.paymentDate).replace(" WIB", "")}</span>
-          <span>${ph.paymentNumber || ""}</span>
-        </div>
-      </div>
-    `
-      )
-      .join("")}
-  </div>
-  <div class="divider" style="border-top: 1px dotted #000;"></div>
-  `
+      ? (() => {
+          const dpItems = data.paymentHistory.filter((p) => p.category === "DP")
+          const pelunasanItems = data.paymentHistory.filter((p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0]))
+          const otherItems = data.paymentHistory.filter((p) => p.category !== "DP" && p.category !== "PELUNASAN")
+
+          let htmlOutput = `<div style="margin-bottom: 4px;">`
+
+          if (dpItems.length > 0) {
+            htmlOutput += `
+            <div style="font-weight: bold; font-size: 10px; margin-bottom: 2px; text-transform: uppercase; border-bottom: 1px dotted #000; padding-bottom: 2px;">
+              UANG MUKA (DP)
+            </div>
+            ${dpItems
+              .map(
+                (ph) => `
+              <div style="margin-bottom: 4px; font-size: 10.5px; padding-top: 2px;">
+                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+                  <span>${ph.paymentType.replace(" (DP)", "")}</span>
+                  <span>${formatRupiah(ph.amount)}</span>
+                </div>
+                <div style="font-size: 9.5px; color: #222; font-weight: 600; margin-top: 1px;">
+                  ${ph.paymentMethodName}
+                </div>
+                <div style="font-size: 9px; color: #666; display: flex; justify-content: space-between; margin-top: 1px;">
+                  <span>${formatWibDateTime(ph.paymentDate).replace(" WIB", "")}</span>
+                  <span>${ph.paymentNumber || ""}</span>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+            `
+          }
+
+          if (pelunasanItems.length > 0) {
+            htmlOutput += `
+            <div style="font-weight: bold; font-size: 10px; margin-top: 4px; margin-bottom: 2px; text-transform: uppercase; border-bottom: 1px dotted #000; padding-bottom: 2px;">
+              PELUNASAN
+            </div>
+            ${pelunasanItems
+              .map(
+                (ph) => `
+              <div style="margin-bottom: 4px; font-size: 10.5px; padding-top: 2px;">
+                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+                  <span>${ph.paymentType.replace(" (Pelunasan)", "")}</span>
+                  <span>${formatRupiah(ph.amount)}</span>
+                </div>
+                <div style="font-size: 9.5px; color: #222; font-weight: 600; margin-top: 1px;">
+                  ${ph.paymentMethodName}
+                </div>
+                <div style="font-size: 9px; color: #666; display: flex; justify-content: space-between; margin-top: 1px;">
+                  <span>${formatWibDateTime(ph.paymentDate).replace(" WIB", "")}</span>
+                  <span>${ph.paymentNumber || ""}</span>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+            `
+          }
+
+          if (otherItems.length > 0 && dpItems.length === 0 && pelunasanItems.length === 0) {
+            htmlOutput += `
+            <div style="font-weight: bold; font-size: 10px; margin-bottom: 2px; text-transform: uppercase;">
+              PEMBAYARAN
+            </div>
+            ${otherItems
+              .map(
+                (ph) => `
+              <div style="margin-bottom: 4px; font-size: 10.5px;">
+                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+                  <span>${ph.paymentType}</span>
+                  <span>${formatRupiah(ph.amount)}</span>
+                </div>
+                <div style="font-size: 9.5px; color: #222; font-weight: 600;">
+                  ${ph.paymentMethodName}
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+            `
+          }
+
+          htmlOutput += `</div><div class="divider" style="border-top: 1px dotted #000;"></div>`
+          return htmlOutput
+        })()
       : `
   <table class="summary-table">
     <tr>
@@ -487,11 +550,24 @@ export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: 
 
   // Payment Breakdown
   if (data.paymentHistory && data.paymentHistory.length > 0) {
-    enc.bold(true).line("RIWAYAT PEMBAYARAN:").bold(false)
-    for (let i = 0; i < data.paymentHistory.length; i++) {
-      const ph = data.paymentHistory[i]
-      enc.bold(true).twoColumn(`${i + 1}. ${ph.paymentType}`, formatRupiah(ph.amount), maxChars).bold(false)
-      enc.line(`   ${ph.paymentMethodName}`)
+    const dpItems = data.paymentHistory.filter((p) => p.category === "DP")
+    const pelunasanItems = data.paymentHistory.filter((p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0]))
+
+    if (dpItems.length > 0) {
+      enc.bold(true).line("[ UANG MUKA (DP) ]").bold(false)
+      for (const ph of dpItems) {
+        enc.bold(true).twoColumn(` ${ph.paymentType.replace(" (DP)", "")}`, formatRupiah(ph.amount), maxChars).bold(false)
+        enc.line(`   ${ph.paymentMethodName}`)
+      }
+    }
+
+    if (pelunasanItems.length > 0) {
+      if (dpItems.length > 0) enc.divider(".", maxChars)
+      enc.bold(true).line("[ PELUNASAN ]").bold(false)
+      for (const ph of pelunasanItems) {
+        enc.bold(true).twoColumn(` ${ph.paymentType.replace(" (Pelunasan)", "")}`, formatRupiah(ph.amount), maxChars).bold(false)
+        enc.line(`   ${ph.paymentMethodName}`)
+      }
     }
     enc.divider("-", maxChars)
   } else {
