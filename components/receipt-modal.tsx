@@ -7,6 +7,7 @@ import {
   CurrencyCircleDollar,
   Printer,
   Receipt,
+  Usb,
   WarningCircle,
   X,
 } from "@phosphor-icons/react"
@@ -25,6 +26,7 @@ import {
 import {
   type ReceiptData,
   printThermalReceiptBluetooth,
+  printThermalReceiptUsb,
   printThermalReceiptWeb,
 } from "@/lib/receipt-printer"
 import { formatRupiah, formatWibDateTime } from "@/lib/utils"
@@ -37,6 +39,7 @@ interface ReceiptModalProps {
 
 export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
   const [isPrintingBluetooth, setIsPrintingBluetooth] = useState(false)
+  const [isPrintingUsb, setIsPrintingUsb] = useState(false)
   const [paperWidth, setPaperWidth] = useState<"58mm" | "80mm">("58mm")
 
   if (!data) return null
@@ -54,6 +57,20 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
       toast.error(err?.message || "Gagal mencetak ke printer bluetooth.")
     } finally {
       setIsPrintingBluetooth(false)
+    }
+  }
+
+  async function handlePrintUsb() {
+    if (!data) return
+    setIsPrintingUsb(true)
+    try {
+      await printThermalReceiptUsb(data, paperWidth === "80mm" ? 48 : 32)
+      toast.success("Struk berhasil dikirim ke printer USB!")
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err?.message || "Gagal mencetak ke printer USB.")
+    } finally {
+      setIsPrintingUsb(false)
     }
   }
 
@@ -336,6 +353,17 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
             >
               <Printer className="size-4" />
               <span>Cetak Pop-up</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handlePrintUsb}
+              disabled={isPrintingUsb}
+              className="gap-1.5 text-xs font-semibold h-9 px-3 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 shrink-0"
+            >
+              <Usb className="size-4 text-emerald-600" />
+              <span>{isPrintingUsb ? "Menghubungkan USB..." : "Cetak USB (ESC/POS)"}</span>
             </Button>
             <Button
               type="button"

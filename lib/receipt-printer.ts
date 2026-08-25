@@ -465,54 +465,12 @@ export class EscPosEncoder {
 }
 
 /**
- * Mencetak Struk Langsung via Web Bluetooth API (ESC/POS)
+ * Helper untuk menyusun data biner ESC/POS dari ReceiptData
  */
-export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: number = 32): Promise<void> {
-  const nav = navigator as unknown as { bluetooth?: { requestDevice(options: unknown): Promise<any> } }
-  if (!nav.bluetooth) {
-    throw new Error("Web Bluetooth tidak didukung pada browser ini. Silakan gunakan tombol Cetak Browser/PDF.")
-  }
-
-  // Cari perangkat Bluetooth printer thermal
-  const device = await nav.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: [
-      "000018f0-0000-1000-8000-00805f9b34fb", // Standar POS Printer Service
-      "e7810a71-73ae-499d-8c15-faa9aef0c3f2", // Common thermal service
-      "49535343-fe7d-4ae5-8fa9-9fafd205e455", // ISSC Transparent
-    ],
-  })
-
-  if (!device || !device.gatt) {
-    throw new Error("Perangkat Bluetooth tidak ditemukan atau gagal terhubung.")
-  }
-
-  const server = await device.gatt.connect()
-  const services = await server.getPrimaryServices()
-  if (services.length === 0) {
-    throw new Error("Tidak ditemukan GATT service yang cocok pada printer bluetooth.")
-  }
-
-  let writeCharacteristic: any = null
-  for (const service of services) {
-    const characteristics = await service.getCharacteristics()
-    for (const char of characteristics) {
-      if (char.properties.write || char.properties.writeWithoutResponse) {
-        writeCharacteristic = char
-        break
-      }
-    }
-    if (writeCharacteristic) break
-  }
-
-  if (!writeCharacteristic) {
-    throw new Error("Karakteristik write ESC/POS tidak ditemukan pada printer bluetooth ini.")
-  }
-
+export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 32): Uint8Array {
   const isLunas = data.remainingBalance <= 0
   const dateFormatted = formatWibDateTime(data.transactionDate)
 
-  // Bangun Perintah ESC/POS
   const enc = new EscPosEncoder()
   enc.init()
   enc.align("center").bold(true).size(true, false).line("SEADOO SAFARI SAMOSIR")
@@ -592,7 +550,55 @@ export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: 
   enc.feed(3)
   enc.cut()
 
-  const bytes = enc.getBytes()
+  return enc.getBytes()
+}
+
+/**
+ * Mencetak Struk Langsung via Web Bluetooth API (ESC/POS)
+ */
+export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: number = 32): Promise<void> {
+  const nav = navigator as unknown as { bluetooth?: { requestDevice(options: unknown): Promise<any> } }
+  if (!nav.bluetooth) {
+    throw new Error("Web Bluetooth tidak didukung pada browser ini. Silakan gunakan tombol Cetak Pop-up atau Cetak USB.")
+  }
+
+  // Cari perangkat Bluetooth printer thermal
+  const device = await nav.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: [
+      "000018f0-0000-1000-8000-00805f9b34fb", // Standar POS Printer Service
+      "e7810a71-73ae-499d-8c15-faa9aef0c3f2", // Common thermal service
+      "49535343-fe7d-4ae5-8fa9-9fafd205e455", // ISSC Transparent
+    ],
+  })
+
+  if (!device || !device.gatt) {
+    throw new Error("Perangkat Bluetooth tidak ditemukan atau gagal terhubung.")
+  }
+
+  const server = await device.gatt.connect()
+  const services = await server.getPrimaryServices()
+  if (services.length === 0) {
+    throw new Error("Tidak ditemukan GATT service yang cocok pada printer bluetooth.")
+  }
+
+  let writeCharacteristic: any = null
+  for (const service of services) {
+    const characteristics = await service.getCharacteristics()
+    for (const char of characteristics) {
+      if (char.properties.write || char.properties.writeWithoutResponse) {
+        writeCharacteristic = char
+        break
+      }
+    }
+    if (writeCharacteristic) break
+  }
+
+  if (!writeCharacteristic) {
+    throw new Error("Karakteristik write ESC/POS tidak ditemukan pada printer bluetooth ini.")
+  }
+
+  const bytes = buildEscPosReceiptBuffer(data, maxChars)
 
   // Kirim data per chunk (512 bytes) agar buffer bluetooth stabil
   const chunkSize = 512
@@ -600,4 +606,98 @@ export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: 
     const chunk = bytes.slice(i, i + chunkSize)
     await writeCharacteristic.writeValue(chunk)
   }
+}
+
+/**
+ * Mencetak Struk Langsung via USB Menggunakan ESC/POS (Web Serial / Virtual COM Port)
+ * Web Serial adalah standar paling umum & kompatibel untuk thermal receipt printer USB di Windows/Linux/Mac.
+ */
+export async function printThermalReceiptUsb(data: ReceiptData, maxChars: number = 32): Promise<void> {
+  const nav = navigator as any
+
+  // 1. Coba Web Serial API (Sangat kompatibel dengan printer thermal POS USB di desktop)
+  if (nav.serial) {
+    let port: any = null
+    try {
+      port = await nav.serial.requestPort()
+    } catch (err: any) {
+      if (err?.name === "NotFoundError") {
+        throw new Error("Pemilihan printer USB dibatalkan.")
+      }
+      throw new Error(err?.message || "Gagal memilih port USB printer.")
+    }
+
+    if (!port) {
+      throw new Error("Port USB printer tidak ditemukan.")
+    }
+
+    try {
+      await port.open({ baudRate: 9600 })
+      const bytes = buildEscPosReceiptBuffer(data, maxChars)
+      const writer = port.writable.getWriter()
+      await writer.write(bytes)
+      writer.releaseLock()
+      await port.close()
+      return
+    } catch (err: any) {
+      if (port && port.readable) {
+        try { await port.close() } catch {}
+      }
+      throw new Error(err?.message || "Gagal mengirim data ESC/POS ke printer USB.")
+    }
+  }
+
+  // 2. Fallback WebUSB API jika Web Serial tidak tersedia di browser tersebut
+  if (nav.usb) {
+    let device: any = null
+    try {
+      device = await nav.usb.requestDevice({ filters: [] })
+    } catch (err: any) {
+      if (err?.name === "NotFoundError") {
+        throw new Error("Pemilihan printer USB dibatalkan.")
+      }
+      throw new Error(err?.message || "Gagal memilih perangkat USB.")
+    }
+
+    if (!device) {
+      throw new Error("Perangkat USB tidak ditemukan.")
+    }
+
+    try {
+      await device.open()
+      if (device.configuration === null) {
+        await device.selectConfiguration(1)
+      }
+
+      let targetInterface = device.configuration.interfaces.find((iface: any) =>
+        iface.alternates.some((alt: any) => alt.interfaceClass === 7)
+      ) || device.configuration.interfaces[0]
+
+      if (!targetInterface) {
+        await device.close()
+        throw new Error("Interface printer tidak ditemukan pada perangkat USB ini.")
+      }
+
+      await device.claimInterface(targetInterface.interfaceNumber)
+      const alternate = targetInterface.alternates[0]
+      const outEndpoint = alternate.endpoints.find((ep: any) => ep.direction === "out")
+
+      if (!outEndpoint) {
+        await device.close()
+        throw new Error("Endpoint transfer out tidak ditemukan pada printer USB ini.")
+      }
+
+      const bytes = buildEscPosReceiptBuffer(data, maxChars)
+      await device.transferOut(outEndpoint.endpointNumber, bytes)
+      await device.close()
+      return
+    } catch (err: any) {
+      if (device && device.opened) {
+        try { await device.close() } catch {}
+      }
+      throw new Error(err?.message || "Gagal mencetak melalui WebUSB.")
+    }
+  }
+
+  throw new Error("Browser Anda belum mendukung Web Serial / WebUSB API. Silakan gunakan Google Chrome / Microsoft Edge atau tombol Cetak Pop-up.")
 }
