@@ -7,6 +7,15 @@ export interface ReceiptItem {
   total: number
 }
 
+export interface ReceiptPaymentHistoryItem {
+  paymentNumber?: string
+  paymentType: "DP" | "PELUNASAN" | "FULL" | "SPLIT" | string
+  paymentMethodName: string
+  paymentDate: string | Date
+  amount: number
+  referenceNumber?: string
+}
+
 export interface ReceiptData {
   receiptNumber: string
   bookingNumber: string
@@ -20,6 +29,7 @@ export interface ReceiptData {
   additionalFee?: number
   additionalFeeNote?: string
   grandTotal: number
+  paymentHistory?: ReceiptPaymentHistoryItem[]
   paidAmountThisTime: number
   paymentMethodName: string
   paymentType?: "DP" | "FULL" | "CUSTOM" | string
@@ -220,6 +230,34 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
 
   <div class="divider"></div>
 
+  ${
+    data.paymentHistory && data.paymentHistory.length > 0
+      ? `
+  <div style="margin-bottom: 4px;">
+    <div style="font-weight: bold; font-size: 10px; margin-bottom: 3px; text-transform: uppercase;">Riwayat Pembayaran:</div>
+    ${data.paymentHistory
+      .map(
+        (ph, idx) => `
+      <div style="margin-bottom: 4px; font-size: 10.5px; border-bottom: 1px dotted #ccc; padding-bottom: 3px;">
+        <div style="display: flex; justify-content: space-between; font-weight: bold;">
+          <span>${idx + 1}. ${ph.paymentType}</span>
+          <span>${formatRupiah(ph.amount)}</span>
+        </div>
+        <div style="font-size: 9.5px; color: #222; font-weight: 600; margin-top: 1px;">
+          ${ph.paymentMethodName}
+        </div>
+        <div style="font-size: 9px; color: #666; display: flex; justify-content: space-between; margin-top: 1px;">
+          <span>${formatWibDateTime(ph.paymentDate).replace(" WIB", "")}</span>
+          <span>${ph.paymentNumber || ""}</span>
+        </div>
+      </div>
+    `
+      )
+      .join("")}
+  </div>
+  <div class="divider" style="border-top: 1px dotted #000;"></div>
+  `
+      : `
   <table class="summary-table">
     <tr>
       <td>Metode Pembayaran</td>
@@ -229,9 +267,14 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
       <td>Bayar Transaksi Ini</td>
       <td class="text-right font-bold">${formatRupiah(data.paidAmountThisTime)}</td>
     </tr>
+  </table>
+  `
+  }
+
+  <table class="summary-table">
     <tr>
-      <td>Total Masuk (Akumulasi)</td>
-      <td class="text-right">${formatRupiah(data.totalPaidSoFar)}</td>
+      <td class="font-bold">Total Masuk (Akumulasi)</td>
+      <td class="text-right font-bold">${formatRupiah(data.totalPaidSoFar)}</td>
     </tr>
     <tr class="font-bold" style="border-top: 1px dotted #000;">
       <td style="padding-top: 2px;">Sisa Tagihan</td>
@@ -443,8 +486,18 @@ export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: 
   enc.divider("-", maxChars)
 
   // Payment Breakdown
-  enc.twoColumn("Metode", data.paymentMethodName, maxChars)
-  enc.bold(true).twoColumn("Bayar Sekarang", formatRupiah(data.paidAmountThisTime), maxChars).bold(false)
+  if (data.paymentHistory && data.paymentHistory.length > 0) {
+    enc.bold(true).line("RIWAYAT PEMBAYARAN:").bold(false)
+    for (let i = 0; i < data.paymentHistory.length; i++) {
+      const ph = data.paymentHistory[i]
+      enc.bold(true).twoColumn(`${i + 1}. ${ph.paymentType}`, formatRupiah(ph.amount), maxChars).bold(false)
+      enc.line(`   ${ph.paymentMethodName}`)
+    }
+    enc.divider("-", maxChars)
+  } else {
+    enc.twoColumn("Metode", data.paymentMethodName, maxChars)
+    enc.bold(true).twoColumn("Bayar Sekarang", formatRupiah(data.paidAmountThisTime), maxChars).bold(false)
+  }
   enc.twoColumn("Total Diterima", formatRupiah(data.totalPaidSoFar), maxChars)
   enc.bold(true).twoColumn("Sisa Tagihan", formatRupiah(data.remainingBalance), maxChars).bold(false)
 

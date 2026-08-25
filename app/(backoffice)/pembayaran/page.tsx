@@ -81,7 +81,7 @@ import {
 import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { ReceiptModal } from "@/components/receipt-modal"
-import { type ReceiptData, type ReceiptItem } from "@/lib/receipt-printer"
+import { type ReceiptData, type ReceiptItem, type ReceiptPaymentHistoryItem } from "@/lib/receipt-printer"
 
 export type BookingPaymentRow = {
   booking_id: number
@@ -536,7 +536,7 @@ export default function PembayaranPage() {
       const duration = rate?.duration_minutes || 30
       if (duration > maxJetskiDuration) maxJetskiDuration = duration
 
-      const qty = 1
+      const qty = Math.max(1, Number(row.quantity) || 1)
       const gross = price * qty
       const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = Math.max(0, Number(row.discount_amount) || 0)
@@ -562,7 +562,7 @@ export default function PembayaranPage() {
       const duration = rate?.duration_minutes || 15
       if (duration > maxParasailingDuration) maxParasailingDuration = duration
 
-      const qty = 1
+      const qty = Math.max(1, Number(row.quantity) || 1)
       const gross = price * qty
       const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = Math.max(0, Number(row.discount_amount) || 0)
@@ -584,7 +584,7 @@ export default function PembayaranPage() {
     const dItems = editDroneRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
       const price = rate?.price || 0
-      const qty = 1
+      const qty = Math.max(1, Number(row.quantity) || 1)
       const gross = price * qty
       const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = Math.max(0, Number(row.discount_amount) || 0)
@@ -673,7 +673,12 @@ export default function PembayaranPage() {
     const hasDrone = editPreviewCalculation.dItems.length > 0
 
     if (!hasJetski && !hasParasailing && !hasDrone) {
-      toast.error("Pilih minimal salah satu paket (Jetski, Parasailing, atau Drone).")
+      toast.error("Pilih minimal salah satu paket wisata (Jetski atau Parasailing).")
+      return
+    }
+
+    if (hasDrone && !hasJetski && !hasParasailing) {
+      toast.error("Paket Dokumentasi Drone adalah layanan add-on dan tidak dapat dipesan tanpa paket utama (Jetski atau Parasailing).")
       return
     }
 
@@ -1093,7 +1098,67 @@ export default function PembayaranPage() {
       })
     }
 
-    const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+    const validPayments = (booking.payments || [])
+      .filter((p) => p.status !== "VOID" && p.status !== "REFUNDED")
+      .sort((a, b) => new Date(a.payment_date).getTime() - new Date(b.payment_date).getTime() || a.payment_id - b.payment_id)
+
+    // Susun Riwayat Pembayaran Termin (DP & Pelunasan)
+    const paymentHistory: ReceiptPaymentHistoryItem[] = []
+    let cumulativePaid = 0
+
+    if (validPayments.length > 0) {
+      validPayments.forEach((p, idx) => {
+        cumulativePaid += p.amount
+        let pLabel = "Pembayaran"
+        const isSplitNote = p.notes && p.notes.includes("[Split")
+
+        if (validPayments.length === 1) {
+          pLabel = cumulativePaid >= booking.grand_total ? "Bayar Lunas" : "Uang Muka (DP)"
+        } else {
+          // Jika ada lebih dari 1 payment record
+          if (isSplitNote) {
+            // Ekstrak info split misal "[Split 1/2]"
+            const splitMatch = p.notes?.match(/\[(?:Direct )?Split \d+\/\d+\]/i)?.[0] || "Split"
+            if (cumulativePaid >= booking.grand_total) {
+              pLabel = `${splitMatch} (Pelunasan)`
+            } else {
+              pLabel = `${splitMatch} (DP)`
+            }
+          } else {
+            if (idx === 0) {
+              pLabel = "Uang Muka (DP)"
+            } else if (idx === validPayments.length - 1 && cumulativePaid >= booking.grand_total) {
+              pLabel = "Pelunasan"
+            } else {
+              pLabel = `Pembayaran #${idx + 1}`
+            }
+          }
+        }
+
+        const methodName =
+          p.payment_method?.payment_method_name ||
+          paymentMethods.find((pm) => pm.payment_method_id === p.payment_method_id)?.payment_method_name ||
+          "Tunai"
+
+        paymentHistory.push({
+          paymentNumber: p.payment_number,
+          paymentType: pLabel,
+          paymentMethodName: methodName,
+          paymentDate: p.payment_date,
+          amount: p.amount,
+          referenceNumber: p.reference_number || undefined,
+        })
+      })
+    } else if (paymentAmount && paymentAmount > 0) {
+      paymentHistory.push({
+        paymentNumber: receiptNum,
+        paymentType: pType === "DP" ? "Uang Muka (DP)" : "Bayar Lunas",
+        paymentMethodName: methodName || "Tunai / Transfer",
+        paymentDate: new Date(),
+        amount: paymentAmount,
+      })
+    }
+
     const lastPayment = validPayments[validPayments.length - 1]
     const effectivePaidThisTime = paymentAmount ?? (lastPayment?.amount || breakdown.paidAmount)
     const effectiveMethodName = methodName ?? (lastPayment?.payment_method?.payment_method_name || "Tunai / Transfer")
@@ -1114,6 +1179,7 @@ export default function PembayaranPage() {
       additionalFee: booking.additional_fee || 0,
       additionalFeeNote: booking.additional_fee_note || undefined,
       grandTotal: booking.grand_total,
+      paymentHistory,
       paidAmountThisTime: effectivePaidThisTime,
       paymentMethodName: effectiveMethodName,
       paymentType: pType,
@@ -1873,22 +1939,37 @@ export default function PembayaranPage() {
                             <Trash className="size-3.5" />
                           </button>
                         </div>
-                        <div>
-                          <Select
-                            value={row.jetski_rate_id}
-                            onValueChange={(val) => updateEditJetskiRow(row.id, "jetski_rate_id", val ?? "")}
-                          >
-                            <SelectTrigger className="h-8 text-xs bg-card">
-                              <SelectValue placeholder="Pilih Tarif" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {jetskiRates.map((r) => (
-                                <SelectItem key={r.jetski_rate_id} value={String(r.jetski_rate_id)}>
-                                  {r.rate_name} ({r.duration_minutes} mnt - {formatRupiah(r.price)})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <Select
+                              value={row.jetski_rate_id}
+                              onValueChange={(val) => updateEditJetskiRow(row.id, "jetski_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {jetskiRates.map((r) => (
+                                  <SelectItem key={r.jetski_rate_id} value={String(r.jetski_rate_id)}>
+                                    {r.rate_name} ({r.duration_minutes} mnt - {formatRupiah(r.price)})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                min="1"
+                                placeholder="Qty"
+                                value={row.quantity || 1}
+                                onChange={(e) => updateEditJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                className="h-8 text-xs font-mono font-bold bg-card"
+                              />
+                              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Unit</span>
+                            </div>
+                          </div>
                         </div>
 
                         <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
@@ -1953,22 +2034,37 @@ export default function PembayaranPage() {
                             <Trash className="size-3.5" />
                           </button>
                         </div>
-                        <div>
-                          <Select
-                            value={row.parasailing_rate_id}
-                            onValueChange={(val) => updateEditParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
-                          >
-                            <SelectTrigger className="h-8 text-xs bg-card">
-                              <SelectValue placeholder="Pilih Tarif Parasailing" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {parasailingRates.map((pr) => (
-                                <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
-                                  {pr.rate_name} ({formatRupiah(pr.price)})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <Select
+                              value={row.parasailing_rate_id}
+                              onValueChange={(val) => updateEditParasailingRow(row.id, "parasailing_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif Parasailing" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {parasailingRates.map((pr) => (
+                                  <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
+                                    {pr.rate_name} ({formatRupiah(pr.price)})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                min="1"
+                                placeholder="Qty"
+                                value={row.quantity || 1}
+                                onChange={(e) => updateEditParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                className="h-8 text-xs font-mono font-bold bg-card"
+                              />
+                              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Tiket</span>
+                            </div>
+                          </div>
                         </div>
 
                         <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">
@@ -2033,22 +2129,37 @@ export default function PembayaranPage() {
                             <Trash className="size-3.5" />
                           </button>
                         </div>
-                        <div>
-                          <Select
-                            value={row.drone_rate_id}
-                            onValueChange={(val) => updateEditDroneRow(row.id, "drone_rate_id", val ?? "")}
-                          >
-                            <SelectTrigger className="h-8 text-xs bg-card">
-                              <SelectValue placeholder="Pilih Tarif Drone" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {droneRates.map((dr) => (
-                                <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                  {dr.rate_name} — {formatRupiah(dr.price)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                        <div className="grid gap-2 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <Select
+                              value={row.drone_rate_id}
+                              onValueChange={(val) => updateEditDroneRow(row.id, "drone_rate_id", val ?? "")}
+                            >
+                              <SelectTrigger className="h-8 text-xs bg-card">
+                                <SelectValue placeholder="Pilih Tarif Drone" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {droneRates.map((dr) => (
+                                  <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                    {dr.rate_name} — {formatRupiah(dr.price)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                min="1"
+                                placeholder="Qty"
+                                value={row.quantity || 1}
+                                onChange={(e) => updateEditDroneRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                className="h-8 text-xs font-mono font-bold bg-card"
+                              />
+                              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Unit</span>
+                            </div>
+                          </div>
                         </div>
 
                         <div className="grid gap-2 sm:grid-cols-2 pt-1 border-t border-border/50">

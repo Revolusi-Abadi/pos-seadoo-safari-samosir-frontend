@@ -8,8 +8,6 @@ import {
   PencilSimple,
   Plus,
   Trash,
-  User,
-  Users,
   Waves,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
@@ -33,34 +31,34 @@ import { PermissionGate } from "@/components/permission-gate"
 import { Spinner } from "@/components/ui/spinner"
 import {
   ApiError,
-  createPilotJetski,
-  createPilotParasailing,
   createCaptain,
-  deletePilotJetski,
-  deletePilotParasailing,
+  createPilotDroneJetski,
+  createPilotDroneParasailing,
   deleteCaptain,
-  getPilotJetskis,
-  getPilotParasailings,
+  deletePilotDroneJetski,
+  deletePilotDroneParasailing,
   getCaptains,
-  updatePilotJetski,
-  updatePilotParasailing,
+  getPilotDroneJetskis,
+  getPilotDroneParasailings,
   updateCaptain,
-  type PilotJetski,
-  type PilotParasailing,
+  updatePilotDroneJetski,
+  updatePilotDroneParasailing,
   type Captain,
+  type PilotDroneJetski,
+  type PilotDroneParasailing,
 } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
-type CrewTab = "JETSKI" | "PARASAILING" | "CAPTAIN"
+type CrewTab = "CAPTAIN_JETSKI" | "PILOT_DRONE_JETSKI" | "PILOT_DRONE_PARASAILING"
 
 export default function MasterCrewPage() {
-  const [activeTab, setActiveTab] = useState<CrewTab>("JETSKI")
+  const [activeTab, setActiveTab] = useState<CrewTab>("CAPTAIN_JETSKI")
 
   // Data State
-  const [pilotJetskis, setPilotJetskis] = useState<PilotJetski[]>([])
-  const [pilotParasailings, setPilotParasailings] = useState<PilotParasailing[]>([])
   const [captains, setCaptains] = useState<Captain[]>([])
+  const [pilotDroneJetskis, setPilotDroneJetskis] = useState<PilotDroneJetski[]>([])
+  const [pilotDroneParasailings, setPilotDroneParasailings] = useState<PilotDroneParasailing[]>([])
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -80,11 +78,11 @@ export default function MasterCrewPage() {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([getPilotJetskis(), getPilotParasailings(), getCaptains()])
-      .then(([pjList, ppList, capList]) => {
-        setPilotJetskis(pjList || [])
-        setPilotParasailings(ppList || [])
+    Promise.all([getCaptains(), getPilotDroneJetskis(), getPilotDroneParasailings()])
+      .then(([capList, pdjList, pdpList]) => {
         setCaptains(capList || [])
+        setPilotDroneJetskis(pdjList || [])
+        setPilotDroneParasailings(pdpList || [])
         if (isManual) {
           toast.success("Data master personil/crew berhasil diperbarui.")
         }
@@ -124,35 +122,35 @@ export default function MasterCrewPage() {
     e.preventDefault()
     const nameTrimmed = crewName.trim()
     if (!nameTrimmed) {
-      toast.error("Nama wajib diisi.")
+      toast.error("Nama personil wajib diisi.")
       return
     }
 
     setIsSubmitting(true)
     try {
-      if (activeTab === "JETSKI") {
+      if (activeTab === "CAPTAIN_JETSKI") {
         if (editingId) {
-          await updatePilotJetski(editingId, { name: nameTrimmed })
-          toast.success("Berhasil memperbarui data Pilot Jetski!")
+          await updateCaptain(editingId, { name: nameTrimmed })
+          toast.success("Berhasil memperbarui data Captain Jetski!")
         } else {
-          await createPilotJetski({ name: nameTrimmed })
-          toast.success("Berhasil menambahkan Pilot Jetski baru!")
+          await createCaptain({ name: nameTrimmed })
+          toast.success("Berhasil menambahkan Captain Jetski baru!")
         }
-      } else if (activeTab === "PARASAILING") {
+      } else if (activeTab === "PILOT_DRONE_JETSKI") {
         if (editingId) {
-          await updatePilotParasailing(editingId, { name: nameTrimmed })
-          toast.success("Berhasil memperbarui data Pilot Parasailing!")
+          await updatePilotDroneJetski(editingId, { name: nameTrimmed })
+          toast.success("Berhasil memperbarui data Pilot Drone Jetski!")
         } else {
-          await createPilotParasailing({ name: nameTrimmed })
-          toast.success("Berhasil menambahkan Pilot Parasailing baru!")
+          await createPilotDroneJetski({ name: nameTrimmed })
+          toast.success("Berhasil menambahkan Pilot Drone Jetski baru!")
         }
       } else {
         if (editingId) {
-          await updateCaptain(editingId, { name: nameTrimmed })
-          toast.success("Berhasil memperbarui data Captain Drone!")
+          await updatePilotDroneParasailing(editingId, { name: nameTrimmed })
+          toast.success("Berhasil memperbarui data Pilot Drone Parasailing!")
         } else {
-          await createCaptain({ name: nameTrimmed })
-          toast.success("Berhasil menambahkan Captain Drone baru!")
+          await createPilotDroneParasailing({ name: nameTrimmed })
+          toast.success("Berhasil menambahkan Pilot Drone Parasailing baru!")
         }
       }
 
@@ -171,15 +169,15 @@ export default function MasterCrewPage() {
 
     setIsDeleting(true)
     try {
-      if (activeTab === "JETSKI") {
-        await deletePilotJetski(deletingItem.id)
-        toast.success(`Pilot Jetski "${deletingItem.name}" berhasil dihapus.`)
-      } else if (activeTab === "PARASAILING") {
-        await deletePilotParasailing(deletingItem.id)
-        toast.success(`Pilot Parasailing "${deletingItem.name}" berhasil dihapus.`)
-      } else {
+      if (activeTab === "CAPTAIN_JETSKI") {
         await deleteCaptain(deletingItem.id)
-        toast.success(`Captain Drone "${deletingItem.name}" berhasil dihapus.`)
+        toast.success(`Captain Jetski "${deletingItem.name}" berhasil dihapus.`)
+      } else if (activeTab === "PILOT_DRONE_JETSKI") {
+        await deletePilotDroneJetski(deletingItem.id)
+        toast.success(`Pilot Drone Jetski "${deletingItem.name}" berhasil dihapus.`)
+      } else {
+        await deletePilotDroneParasailing(deletingItem.id)
+        toast.success(`Pilot Drone Parasailing "${deletingItem.name}" berhasil dihapus.`)
       }
 
       setDeleteConfirmOpen(false)
@@ -193,81 +191,11 @@ export default function MasterCrewPage() {
     }
   }
 
-  // Table Columns Generator
-  const jetskiColumns: ColumnDef<PilotJetski>[] = [
+  // 1. Columns Captain Jetski (Tanpa Kolom ID)
+  const captainJetskiColumns: ColumnDef<Captain>[] = [
     {
       key: "name",
-      header: "Nama Pilot Jetski",
-      cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
-    },
-    {
-      key: "action",
-      header: "Aksi",
-      align: "right",
-      cell: (item) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleOpenEdit(item.pilot_jetski_id, item.name)}
-            className="h-8 text-xs gap-1 border-border"
-          >
-            <PencilSimple className="size-3.5 text-muted-foreground" />
-            <span>Edit</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleOpenDelete(item.pilot_jetski_id, item.name)}
-            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-          >
-            <Trash className="size-3.5" />
-            <span>Hapus</span>
-          </Button>
-        </div>
-      ),
-    },
-  ]
-
-  const parasailingColumns: ColumnDef<PilotParasailing>[] = [
-    {
-      key: "name",
-      header: "Nama Pilot Parasailing (Speedboat)",
-      cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
-    },
-    {
-      key: "action",
-      header: "Aksi",
-      align: "right",
-      cell: (item) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleOpenEdit(item.pilot_parasailing_id, item.name)}
-            className="h-8 text-xs gap-1 border-border"
-          >
-            <PencilSimple className="size-3.5 text-muted-foreground" />
-            <span>Edit</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => handleOpenDelete(item.pilot_parasailing_id, item.name)}
-            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-          >
-            <Trash className="size-3.5" />
-            <span>Hapus</span>
-          </Button>
-        </div>
-      ),
-    },
-  ]
-
-  const captainColumns: ColumnDef<Captain>[] = [
-    {
-      key: "name",
-      header: "Nama Captain Drone",
+      header: "Nama Captain Jetski",
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
     },
     {
@@ -299,6 +227,78 @@ export default function MasterCrewPage() {
     },
   ]
 
+  // 2. Columns Pilot Drone Jetski (Tanpa Kolom ID)
+  const pilotDroneJetskiColumns: ColumnDef<PilotDroneJetski>[] = [
+    {
+      key: "name",
+      header: "Nama Pilot Drone (Jetski)",
+      cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "right",
+      cell: (item) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleOpenEdit(item.pilot_drone_jetski_id, item.name)}
+            className="h-8 text-xs gap-1 border-border"
+          >
+            <PencilSimple className="size-3.5 text-muted-foreground" />
+            <span>Edit</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleOpenDelete(item.pilot_drone_jetski_id, item.name)}
+            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+          >
+            <Trash className="size-3.5" />
+            <span>Hapus</span>
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  // 3. Columns Pilot Drone Parasailing (Tanpa Kolom ID)
+  const pilotDroneParasailingColumns: ColumnDef<PilotDroneParasailing>[] = [
+    {
+      key: "name",
+      header: "Nama Pilot Drone (Parasailing)",
+      cell: (item) => <span className="font-semibold text-foreground text-xs">{item.name}</span>,
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "right",
+      cell: (item) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleOpenEdit(item.pilot_drone_parasailing_id, item.name)}
+            className="h-8 text-xs gap-1 border-border"
+          >
+            <PencilSimple className="size-3.5 text-muted-foreground" />
+            <span>Edit</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleOpenDelete(item.pilot_drone_parasailing_id, item.name)}
+            className="h-8 text-xs gap-1 border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+          >
+            <Trash className="size-3.5" />
+            <span>Hapus</span>
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -309,10 +309,10 @@ export default function MasterCrewPage() {
               MASTER DATA PERSONIL
             </p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-              Pilot & Captain Drone
+              Captain & Pilot Drone
             </h1>
             <p className="text-muted-foreground">
-              Kelola master data personil: Pilot Safari Jetski, Pilot Speedboat Parasailing, dan Captain Drone.
+              Kelola master data personil: Captain Safari Jetski, Pilot Drone Jetski, dan Pilot Drone Parasailing.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -337,91 +337,91 @@ export default function MasterCrewPage() {
         </Alert>
       ) : null}
 
-      {/* Metric Cards Summary */}
+      {/* Metric Cards Summary (3 Kategori) */}
       <MetricCardGrid cols={3}>
         <MetricCard
-          title="Pilot Jetski"
-          value={pilotJetskis.length}
-          description="Driver/Pemandu Safari Jetski"
+          title="Captain Jetski"
+          value={captains.length}
+          description="Pemandu Trip Safari Jetski"
           tone="orange"
           icon={<Waves className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Pilot Parasailing"
-          value={pilotParasailings.length}
-          description="Driver Speedboat Parasailing"
-          tone="sky"
-          icon={<Parachute className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Captain Drone"
-          value={captains.length}
-          description="Operator / Kru Dokumentasi Udara"
+          title="Pilot Drone Jetski"
+          value={pilotDroneJetskis.length}
+          description="Dokumentasi Udara Jetski"
           tone="purple"
           icon={<AirplaneTilt className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
+        <MetricCard
+          title="Pilot Drone Parasailing"
+          value={pilotDroneParasailings.length}
+          description="Dokumentasi Udara Parasailing"
+          tone="sky"
+          icon={<Parachute className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
       </MetricCardGrid>
 
-      {/* Tab Navigation */}
+      {/* Tab Navigation (3 Kategori) */}
       <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
         <button
           type="button"
-          onClick={() => setActiveTab("JETSKI")}
+          onClick={() => setActiveTab("CAPTAIN_JETSKI")}
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "JETSKI"
+            activeTab === "CAPTAIN_JETSKI"
               ? "bg-background text-orange-600 dark:text-orange-400 shadow-xs border border-orange-500/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
           <Waves className="size-4 text-orange-500" />
-          <span>Pilot Jetski ({pilotJetskis.length})</span>
+          <span>Captain Jetski ({captains.length})</span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab("PARASAILING")}
+          onClick={() => setActiveTab("PILOT_DRONE_JETSKI")}
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "PARASAILING"
-              ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <Parachute className="size-4 text-sky-500" />
-          <span>Pilot Parasailing ({pilotParasailings.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("CAPTAIN")}
-          className={cn(
-            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "CAPTAIN"
+            activeTab === "PILOT_DRONE_JETSKI"
               ? "bg-background text-purple-600 dark:text-purple-400 shadow-xs border border-purple-500/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
           <AirplaneTilt className="size-4 text-purple-500" />
-          <span>Captain Drone ({captains.length})</span>
+          <span>Pilot Drone Jetski ({pilotDroneJetskis.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("PILOT_DRONE_PARASAILING")}
+          className={cn(
+            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
+            activeTab === "PILOT_DRONE_PARASAILING"
+              ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Parachute className="size-4 text-sky-500" />
+          <span>Pilot Drone Parasailing ({pilotDroneParasailings.length})</span>
         </button>
       </div>
 
       {/* Active Tab Table */}
-      {activeTab === "JETSKI" ? (
+      {activeTab === "CAPTAIN_JETSKI" ? (
         <DataTable
-          title="Daftar Pilot Safari Jetski"
+          title="Daftar Captain Safari Jetski"
           icon={<Waves className="size-5 text-orange-500" />}
-          columns={jetskiColumns}
-          data={pilotJetskis}
+          columns={captainJetskiColumns}
+          data={captains}
           isLoading={isLoading}
-          searchPlaceholder="Cari nama pilot jetski..."
+          searchPlaceholder="Cari nama captain jetski..."
           searchableKey={(item) => item.name}
-          emptyTitle="Belum Ada Pilot Jetski"
-          emptyDescription="Klik tombol 'Tambah Pilot Jetski' untuk mendaftarkan nama pemandu."
+          emptyTitle="Belum Ada Captain Jetski"
+          emptyDescription="Klik tombol 'Tambah Captain Jetski' untuk mendaftarkan nama pemandu."
           actionSlot={
             <PermissionGate permission="MASTER_MANAGE">
               <Button
@@ -429,22 +429,22 @@ export default function MasterCrewPage() {
                 className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
-                <span>Tambah Pilot Jetski</span>
+                <span>Tambah Captain Jetski</span>
               </Button>
             </PermissionGate>
           }
         />
-      ) : activeTab === "PARASAILING" ? (
+      ) : activeTab === "PILOT_DRONE_JETSKI" ? (
         <DataTable
-          title="Daftar Pilot Speedboat Parasailing"
-          icon={<Parachute className="size-5 text-sky-500" />}
-          columns={parasailingColumns}
-          data={pilotParasailings}
+          title="Daftar Pilot Drone Dokumentasi Jetski"
+          icon={<AirplaneTilt className="size-5 text-purple-500" />}
+          columns={pilotDroneJetskiColumns}
+          data={pilotDroneJetskis}
           isLoading={isLoading}
-          searchPlaceholder="Cari nama pilot parasailing..."
+          searchPlaceholder="Cari nama pilot drone jetski..."
           searchableKey={(item) => item.name}
-          emptyTitle="Belum Ada Pilot Parasailing"
-          emptyDescription="Klik tombol 'Tambah Pilot Parasailing' untuk mendaftarkan nama driver boat."
+          emptyTitle="Belum Ada Pilot Drone Jetski"
+          emptyDescription="Klik tombol 'Tambah Pilot Drone Jetski' untuk mendaftarkan pilot drone dokumentasi jetski."
           actionSlot={
             <PermissionGate permission="MASTER_MANAGE">
               <Button
@@ -452,22 +452,22 @@ export default function MasterCrewPage() {
                 className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
-                <span>Tambah Pilot Parasailing</span>
+                <span>Tambah Pilot Drone Jetski</span>
               </Button>
             </PermissionGate>
           }
         />
       ) : (
         <DataTable
-          title="Daftar Captain Dokumentasi Drone"
-          icon={<AirplaneTilt className="size-5 text-purple-500" />}
-          columns={captainColumns}
-          data={captains}
+          title="Daftar Pilot Drone Dokumentasi Parasailing"
+          icon={<Parachute className="size-5 text-sky-500" />}
+          columns={pilotDroneParasailingColumns}
+          data={pilotDroneParasailings}
           isLoading={isLoading}
-          searchPlaceholder="Cari nama captain drone..."
+          searchPlaceholder="Cari nama pilot drone parasailing..."
           searchableKey={(item) => item.name}
-          emptyTitle="Belum Ada Captain Drone"
-          emptyDescription="Klik tombol 'Tambah Captain Drone' untuk mendaftarkan nama captain."
+          emptyTitle="Belum Ada Pilot Drone Parasailing"
+          emptyDescription="Klik tombol 'Tambah Pilot Drone Parasailing' untuk mendaftarkan pilot drone dokumentasi parasailing."
           actionSlot={
             <PermissionGate permission="MASTER_MANAGE">
               <Button
@@ -475,7 +475,7 @@ export default function MasterCrewPage() {
                 className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
               >
                 <Plus className="size-4" weight="bold" />
-                <span>Tambah Captain Drone</span>
+                <span>Tambah Pilot Drone Parasailing</span>
               </Button>
             </PermissionGate>
           }
@@ -490,16 +490,16 @@ export default function MasterCrewPage() {
               <IdentificationBadge className="size-6" weight="bold" />
               <DialogTitle className="text-lg font-bold text-foreground">
                 {editingId
-                  ? activeTab === "JETSKI"
-                    ? "Edit Pilot Jetski"
-                    : activeTab === "PARASAILING"
-                    ? "Edit Pilot Parasailing"
-                    : "Edit Captain Drone"
-                  : activeTab === "JETSKI"
-                  ? "Tambah Pilot Jetski"
-                  : activeTab === "PARASAILING"
-                  ? "Tambah Pilot Parasailing"
-                  : "Tambah Captain Drone"}
+                  ? activeTab === "CAPTAIN_JETSKI"
+                    ? "Edit Captain Jetski"
+                    : activeTab === "PILOT_DRONE_JETSKI"
+                    ? "Edit Pilot Drone Jetski"
+                    : "Edit Pilot Drone Parasailing"
+                  : activeTab === "CAPTAIN_JETSKI"
+                  ? "Tambah Captain Jetski"
+                  : activeTab === "PILOT_DRONE_JETSKI"
+                  ? "Tambah Pilot Drone Jetski"
+                  : "Tambah Pilot Drone Parasailing"}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">

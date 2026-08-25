@@ -34,6 +34,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
   const router = useRouter()
 
   const [method, setMethod] = useState<PaymentMethod | null>(null)
+  const [methodCode, setMethodCode] = useState("")
   const [methodName, setMethodName] = useState("")
   const [isActive, setIsActive] = useState(true)
   const [isLoading, setIsLoading] = useState(true)
@@ -55,6 +56,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
         }
 
         setMethod(current)
+        setMethodCode(current.payment_method_code)
         setMethodName(current.payment_method_name)
         setIsActive(current.is_active !== false)
       } catch (err) {
@@ -73,6 +75,7 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
 
   const isDirty = Boolean(
     method && (
+      methodCode !== method.payment_method_code ||
       methodName !== method.payment_method_name ||
       isActive !== (method.is_active !== false)
     )
@@ -90,6 +93,13 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
     event.preventDefault()
     setError(null)
 
+    if (!methodCode.trim()) {
+      const msg = "Kode metode pembayaran wajib diisi."
+      setError(msg)
+      toast.error(msg)
+      return
+    }
+
     if (!methodName.trim()) {
       const msg = "Nama metode pembayaran wajib diisi."
       setError(msg)
@@ -101,10 +111,11 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
 
     try {
       await updatePaymentMethod(methodId, {
+        payment_method_code: methodCode.trim().toUpperCase(),
         payment_method_name: methodName.trim(),
         is_active: isActive,
       })
-      toast.success(`Metode pembayaran ${method?.payment_method_code || ""} berhasil diperbarui!`)
+      toast.success(`Metode pembayaran ${methodCode.trim().toUpperCase()} berhasil diperbarui!`)
       router.push("/payment-method")
     } catch (requestError) {
       const msg = requestError instanceof ApiError ? requestError.message : "Gagal memperbarui metode pembayaran."
@@ -158,13 +169,17 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
           <form onSubmit={handleSubmit} className="space-y-6">
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="payment_method_code">Kode Metode</FieldLabel>
+                <FieldLabel htmlFor="payment_method_code">
+                  Kode Metode <span className="text-rose-500">*</span>
+                </FieldLabel>
                 <Input
                   id="payment_method_code"
                   name="payment_method_code"
-                  value={method?.payment_method_code || ""}
-                  disabled
-                  className="bg-muted font-mono"
+                  value={methodCode}
+                  onChange={(e) => setMethodCode(e.target.value.toUpperCase())}
+                  placeholder="contoh: CASH, QRIS, TF_BCA"
+                  className="font-mono uppercase"
+                  required
                 />
               </Field>
 

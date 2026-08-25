@@ -5,18 +5,30 @@ import {
   CheckCircle,
   CreditCard,
   PencilSimple,
+  Plus,
   Wallet,
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, FormEvent } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import { PermissionGate } from "@/components/permission-gate"
 import {
   Select,
   SelectContent,
@@ -24,8 +36,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { ApiError, getPaymentMethods, type PaymentMethod } from "@/lib/api-client"
+import { Switch } from "@/components/ui/switch"
+import {
+  ApiError,
+  createPaymentMethod,
+  getPaymentMethods,
+  updatePaymentMethod,
+  type PaymentMethod,
+} from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
@@ -40,6 +60,22 @@ export default function PaymentMethodsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]["value"]>("ALL")
+
+  // Create Modal State
+  const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [newCode, setNewCode] = useState("")
+  const [newName, setNewName] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+
+  // Edit Modal State
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null)
+  const [editCode, setEditCode] = useState("")
+  const [editName, setEditName] = useState("")
+  const [editIsActive, setEditIsActive] = useState(true)
+  const [isEditSubmitting, setIsEditSubmitting] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
 
   function loadData(isManual = false) {
     setIsLoading(true)
@@ -110,14 +146,23 @@ export default function PaymentMethodsPage() {
       header: "Aksi",
       align: "center",
       cell: (m) => (
-        <Button
-          size="sm"
-          variant="outline"
-          render={<Link href={`/payment-method/${m.payment_method_id}/edit`} />}
-          className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <PencilSimple className="size-3.5" /> Edit
-        </Button>
+        <PermissionGate permission="PAYMENT_MANAGE">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setEditingMethod(m)
+              setEditCode(m.payment_method_code)
+              setEditName(m.payment_method_name)
+              setEditIsActive(m.is_active !== false)
+              setEditError(null)
+              setEditModalOpen(true)
+            }}
+            className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground font-semibold"
+          >
+            <PencilSimple className="size-3.5" /> Edit
+          </Button>
+        </PermissionGate>
       ),
     },
   ]
@@ -149,6 +194,21 @@ export default function PaymentMethodsPage() {
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan Data
             </Button>
+            <PermissionGate permission="PAYMENT_MANAGE">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setNewCode("")
+                  setNewName("")
+                  setCreateError(null)
+                  setCreateModalOpen(true)
+                }}
+                className="bg-orange-500 hover:bg-orange-600 text-white gap-1.5 shadow-xs font-semibold"
+              >
+                <Plus className="size-4" />
+                Tambah Metode
+              </Button>
+            </PermissionGate>
           </div>
         </div>
       </div>
@@ -216,6 +276,215 @@ export default function PaymentMethodsPage() {
           </Select>
         }
       />
+
+      {/* MODAL TAMBAH METODE PEMBAYARAN */}
+      <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tambah Metode Pembayaran</DialogTitle>
+            <DialogDescription>
+              Daftarkan kanal atau saluran pembayaran baru untuk kasir & reservasi.
+            </DialogDescription>
+          </DialogHeader>
+
+          {createError ? (
+            <Alert variant="destructive">
+              <WarningCircle className="size-4" weight="fill" />
+              <AlertDescription>{createError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <form
+            onSubmit={async (e: FormEvent<HTMLFormElement>) => {
+              e.preventDefault()
+              setCreateError(null)
+
+              if (!newName.trim()) {
+                const msg = "Nama metode pembayaran wajib diisi."
+                setCreateError(msg)
+                toast.error(msg)
+                return
+              }
+
+              setIsSubmitting(true)
+              try {
+                const created = await createPaymentMethod({
+                  payment_method_code: newCode.trim().toUpperCase() || undefined,
+                  payment_method_name: newName.trim(),
+                })
+                toast.success(`Metode pembayaran ${created.payment_method_name} (${created.payment_method_code}) berhasil ditambahkan!`)
+                setCreateModalOpen(false)
+                loadData()
+              } catch (err) {
+                const msg = err instanceof ApiError ? err.message : "Gagal menambahkan metode pembayaran."
+                setCreateError(msg)
+                toast.error(msg)
+              } finally {
+                setIsSubmitting(false)
+              }
+            }}
+            className="space-y-4 pt-2"
+          >
+            <Field>
+              <FieldLabel htmlFor="new_payment_method_code">
+                Kode Metode (Opsional)
+              </FieldLabel>
+              <Input
+                id="new_payment_method_code"
+                value={newCode}
+                onChange={(e) => setNewCode(e.target.value.toUpperCase())}
+                placeholder="contoh: QRIS_BCA, TF_BRI (Otomatis jika kosong)"
+                className="font-mono uppercase text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Kosongkan jika ingin dibuatkan kode otomatis oleh sistem (misal: PM004).
+              </p>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="new_payment_method_name">
+                Nama Metode / Bank / E-Wallet <span className="text-rose-500">*</span>
+              </FieldLabel>
+              <Input
+                id="new_payment_method_name"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="contoh: Transfer Mandiri, QRIS ShopeePay"
+                className="text-xs"
+                required
+              />
+            </Field>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setCreateModalOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white gap-1.5">
+                {isSubmitting ? <Spinner className="size-4" /> : <Plus className="size-4" />}
+                Simpan Metode
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL EDIT METODE PEMBAYARAN */}
+      <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Metode Pembayaran</DialogTitle>
+            <DialogDescription>
+              Perbarui kode, nama saluran pembayaran, atau status aktif kasir.
+            </DialogDescription>
+          </DialogHeader>
+
+          {editError ? (
+            <Alert variant="destructive">
+              <WarningCircle className="size-4" weight="fill" />
+              <AlertDescription>{editError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <form
+            onSubmit={async (e: FormEvent<HTMLFormElement>) => {
+              e.preventDefault()
+              if (!editingMethod) return
+              setEditError(null)
+
+              if (!editCode.trim()) {
+                const msg = "Kode metode pembayaran wajib diisi."
+                setEditError(msg)
+                toast.error(msg)
+                return
+              }
+
+              if (!editName.trim()) {
+                const msg = "Nama metode pembayaran wajib diisi."
+                setEditError(msg)
+                toast.error(msg)
+                return
+              }
+
+              setIsEditSubmitting(true)
+              try {
+                const updated = await updatePaymentMethod(editingMethod.payment_method_id, {
+                  payment_method_code: editCode.trim().toUpperCase(),
+                  payment_method_name: editName.trim(),
+                  is_active: editIsActive,
+                })
+                toast.success(`Metode pembayaran ${updated.payment_method_code} berhasil diperbarui!`)
+                setEditModalOpen(false)
+                setEditingMethod(null)
+                loadData()
+              } catch (err) {
+                const msg = err instanceof ApiError ? err.message : "Gagal memperbarui metode pembayaran."
+                setEditError(msg)
+                toast.error(msg)
+              } finally {
+                setIsEditSubmitting(false)
+              }
+            }}
+            className="space-y-4 pt-2"
+          >
+            <Field>
+              <FieldLabel htmlFor="edit_payment_method_code">
+                Kode Metode <span className="text-rose-500">*</span>
+              </FieldLabel>
+              <Input
+                id="edit_payment_method_code"
+                value={editCode}
+                onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                placeholder="contoh: CASH, QRIS, TF_BCA"
+                className="font-mono uppercase text-xs"
+                required
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Kode unik identifikasi saluran bayar (tidak boleh bentrok).
+              </p>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="edit_payment_method_name">
+                Nama Channel / Bank <span className="text-rose-500">*</span>
+              </FieldLabel>
+              <Input
+                id="edit_payment_method_name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="contoh: QRIS BCA, Transfer Mandiri"
+                className="text-xs"
+                required
+              />
+            </Field>
+
+            <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3">
+              <div className="space-y-0.5">
+                <FieldLabel htmlFor="edit_is_active" className="text-xs font-semibold text-foreground cursor-pointer">
+                  Status Penerimaan di Kasir
+                </FieldLabel>
+                <p className="text-[11px] text-muted-foreground">
+                  {editIsActive ? "Metode ini aktif dan muncul pada pilihan pembayaran." : "Metode dinonaktifkan dari kasir."}
+                </p>
+              </div>
+              <Switch
+                id="edit_is_active"
+                checked={editIsActive}
+                onCheckedChange={setEditIsActive}
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditModalOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isEditSubmitting} className="bg-orange-500 hover:bg-orange-600 text-white gap-1.5">
+                {isEditSubmitting ? <Spinner className="size-4" /> : <PencilSimple className="size-4" />}
+                Simpan Perubahan
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

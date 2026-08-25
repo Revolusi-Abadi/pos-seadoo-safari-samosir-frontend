@@ -137,45 +137,62 @@ export function BookingDetailModal({
 
           {/* 1.5. Kru Pemandu & Operasional Trip (Komponen Terpisah) */}
           {(() => {
-            const jetskiCrews = (booking.crews || [])
-              .filter((c) => c.crew_role === "PILOT_JETSKI" && c.pilot_jetski?.name)
-              .map((c) => c.pilot_jetski?.name)
-            const fallbackJetskiPilot = booking.pilot_jetski?.name || booking.captain_jetski?.name
-            const finalJetskiPilots = jetskiCrews.length > 0 ? jetskiCrews.join(", ") : fallbackJetskiPilot
+            const allDetails = booking.details || []
+            const hasJetski = allDetails.some((d) => d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id))
 
-            const parasailingCrews = (booking.crews || [])
-              .filter((c) => c.crew_role === "PILOT_PARASAILING" && c.pilot_parasailing?.name)
-              .map((c) => c.pilot_parasailing?.name)
-            const fallbackParasailingPilot = booking.pilot_parasailing?.name || booking.captain_parasailing?.name
-            const finalParasailingPilots = parasailingCrews.length > 0 ? parasailingCrews.join(", ") : fallbackParasailingPilot
+            const captainJetskis = (booking.crews || [])
+              .filter((c) => (c.crew_role === "CAPTAIN" || (c as any).crew_role === "PILOT_JETSKI") && (c.captain?.name || (c as any).pilot_jetski?.name))
+              .map((c) => c.captain?.name || (c as any).pilot_jetski?.name)
+            
+            const fallbackCaptain = hasJetski ? (booking.captain?.name || (booking as any).pilot_jetski?.name) : null
+            const finalCaptainJetski = captainJetskis.length > 0 ? captainJetskis.join(", ") : fallbackCaptain
 
-            if (!finalJetskiPilots && !finalParasailingPilots) return null
+            const pilotDroneJetskis = (booking.crews || [])
+              .filter((c) => c.crew_role === "PILOT_DRONE_JETSKI" && (c.pilot_drone_jetski?.name || c.captain?.name))
+              .map((c) => c.pilot_drone_jetski?.name || c.captain?.name)
+            const finalPDJ = pilotDroneJetskis.length > 0 ? pilotDroneJetskis.join(", ") : null
+
+            const pilotDroneParasailings = (booking.crews || [])
+              .filter((c) => (c.crew_role === "PILOT_DRONE_PARASAILING" || c.crew_role === "PILOT_PARASAILING") && (c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name))
+              .map((c) => c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name)
+            const finalPDP = pilotDroneParasailings.length > 0 ? pilotDroneParasailings.join(", ") : null
+
+            if (!finalCaptainJetski && !finalPDJ && !finalPDP) return null
 
             return (
               <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
                 <span className="font-bold text-foreground flex items-center gap-1.5 text-xs">
                   <NavigationArrow className="size-4 text-orange-500" weight="fill" />
-                  <span>Kru Pemandu Trip (Tingkat Reservasi)</span>
+                  <span>Kru Operasional & Dokumentasi</span>
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                  {finalJetskiPilots ? (
+                  {finalCaptainJetski ? (
                     <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-2.5 space-y-1">
                       <span className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 block">
-                        Pilot Jetski (Pemandu Trip):
+                        Captain Jetski (Pemandu Trip):
                       </span>
                       <p className="text-xs font-bold text-foreground">
-                        {finalJetskiPilots}
+                        {finalCaptainJetski}
                       </p>
                     </div>
                   ) : null}
-
-                  {finalParasailingPilots ? (
-                    <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5 space-y-1">
-                      <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 block">
-                        Pilot Speedboat (Parasailing):
+                  {finalPDJ ? (
+                    <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-2.5 space-y-1">
+                      <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 block">
+                        Pilot Drone Jetski:
                       </span>
                       <p className="text-xs font-bold text-foreground">
-                        {finalParasailingPilots}
+                        {finalPDJ}
+                      </p>
+                    </div>
+                  ) : null}
+                  {finalPDP ? (
+                    <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5 space-y-1">
+                      <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 block">
+                        Pilot Drone Parasailing:
+                      </span>
+                      <p className="text-xs font-bold text-foreground">
+                        {finalPDP}
                       </p>
                     </div>
                   ) : null}
@@ -440,13 +457,21 @@ export function BookingDetailModal({
                                     </p>
                                   ) : null}
 
-                                  {d.captain?.name || d.pilot?.name || booking.captain?.name || booking.pilot?.name ? (
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
-                                      <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
-                                        Captain Drone: <strong className="text-foreground">{d.captain?.name || d.pilot?.name || booking.captain?.name || booking.pilot?.name}</strong>
-                                      </span>
-                                    </div>
-                                  ) : null}
+                                  {(() => {
+                                    const droneCrews = (booking.crews || [])
+                                      .filter((c) => (c.crew_role === "PILOT_DRONE_JETSKI" || c.crew_role === "PILOT_DRONE_PARASAILING" || c.crew_role === "PILOT_PARASAILING") && (c.pilot_drone_jetski?.name || c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name || c.captain?.name))
+                                      .map((c) => c.pilot_drone_jetski?.name || c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name || c.captain?.name)
+                                    const dronePilotName = droneCrews.length > 0 ? droneCrews.join(", ") : d.captain?.name || d.pilot?.name || null
+                                    if (!dronePilotName) return null
+
+                                    return (
+                                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-0.5">
+                                        <span className="text-foreground font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/30">
+                                          Pilot Drone: <strong className="text-foreground">{dronePilotName}</strong>
+                                        </span>
+                                      </div>
+                                    )
+                                  })()}
 
                                   {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
                                     <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 pt-0.5">

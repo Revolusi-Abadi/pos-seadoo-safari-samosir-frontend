@@ -500,7 +500,12 @@ export default function ReservasiPage() {
     const hasDrone = enableDrone && droneBreakdown.items.length > 0
 
     if (!hasJetski && !hasParasailing && !hasDrone) {
-      toast.error("Pilih minimal salah satu paket (Jetski, Parasailing, atau Drone).")
+      toast.error("Pilih minimal salah satu paket wisata (Jetski atau Parasailing).")
+      return
+    }
+
+    if (hasDrone && !hasJetski && !hasParasailing) {
+      toast.error("Paket Dokumentasi Drone tidak dapat dipesan tersendiri. Anda wajib memilih minimal 1 Paket Jetski atau Parasailing.")
       return
     }
 

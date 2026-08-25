@@ -163,17 +163,45 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
 
             <div className="border-t border-dashed border-slate-400 my-2.5" />
 
-            {/* Rincian Pembayaran */}
-            <div className="space-y-1 text-[11px] text-slate-700">
-              <div className="flex justify-between">
-                <span>Metode Bayar</span>
-                <span className="font-bold text-slate-900">{data.paymentMethodName}</span>
-              </div>
-              <div className="flex justify-between font-extrabold text-emerald-700 text-[11.5px]">
-                <span>Bayar Transaksi Ini</span>
-                <span>{formatRupiah(data.paidAmountThisTime)}</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
+            {/* Rincian Pembayaran & Riwayat */}
+            <div className="space-y-1.5 text-[11px] text-slate-700">
+              {data.paymentHistory && data.paymentHistory.length > 0 ? (
+                <div className="space-y-1.5 pb-1">
+                  <span className="font-extrabold text-[10px] text-slate-900 uppercase block tracking-wider">
+                    Riwayat Pembayaran:
+                  </span>
+                  <div className="space-y-1">
+                    {data.paymentHistory.map((ph, idx) => (
+                      <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-1">
+                        <div className="flex justify-between items-center font-bold text-slate-900">
+                          <span className="text-[11px]">{idx + 1}. {ph.paymentType}</span>
+                          <span className="text-emerald-700 text-[11.5px] font-extrabold">{formatRupiah(ph.amount)}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-[10px] text-slate-700">
+                          <span className="font-semibold text-slate-800">{ph.paymentMethodName}</span>
+                          <span className="text-slate-500 font-mono">{ph.paymentNumber || ""}</span>
+                        </div>
+                        <div className="text-[9.5px] text-slate-400">
+                          {formatWibDateTime(ph.paymentDate).replace(" WIB", "")}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex justify-between">
+                    <span>Metode Bayar</span>
+                    <span className="font-bold text-slate-900">{data.paymentMethodName}</span>
+                  </div>
+                  <div className="flex justify-between font-extrabold text-emerald-700 text-[11.5px]">
+                    <span>Bayar Transaksi Ini</span>
+                    <span>{formatRupiah(data.paidAmountThisTime)}</span>
+                  </div>
+                </>
+              )}
+
+              <div className="flex justify-between text-slate-700 font-bold border-t border-slate-300 pt-1">
                 <span>Total Diterima (Akumulasi)</span>
                 <span>{formatRupiah(data.totalPaidSoFar)}</span>
               </div>

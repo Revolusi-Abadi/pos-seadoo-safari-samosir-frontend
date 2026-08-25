@@ -274,33 +274,22 @@ export default function AntreanPage() {
             </Button>
 
             <PermissionGate permission="OPERATION_EXECUTE">
-              {isExpired ? (
+              {payInfo.isEligibleForCheckIn ? (
                 <Button
                   size="sm"
-                  disabled
-                  variant="outline"
-                  className="border-rose-300 dark:border-rose-900 text-rose-500 opacity-60 cursor-not-allowed text-xs h-8"
-                  title="Jadwal sewa telah melewati batas jam selesai"
+                  render={<Link href={`/operasional?booking_id=${b.booking_id}`} />}
+                  className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-xs text-xs h-8"
                 >
-                  Jadwal Berakhir
-                </Button>
-              ) : payInfo.isEligibleForCheckIn ? (
-                <Button
-                  size="sm"
-                  variant="default"
-                  render={<Link href="/operasional" />}
-                  className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-sm text-xs h-8"
-                >
-                  <NavigationArrow className="size-3.5" /> Ke Operasional
+                  <NavigationArrow className="size-3.5" /> Check-In
                 </Button>
               ) : (
                 <Button
                   size="sm"
+                  render={<Link href={`/pembayaran?booking_id=${b.booking_id}`} />}
                   variant="outline"
-                  render={<Link href="/pembayaran" />}
-                  className="border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-1.5 font-medium text-xs h-8"
+                  className="border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-950/30 font-semibold gap-1 text-xs h-8"
                 >
-                  <CreditCard className="size-3.5" /> Pelunasan di Kasir
+                  <CreditCard className="size-3.5" /> Kasir
                 </Button>
               )}
             </PermissionGate>
