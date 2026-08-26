@@ -759,10 +759,17 @@ export default function OperasionalPage({
     setActiveOp(null)
     setActiveJetski(null)
 
-    // Cari seluruh operations IN_USE untuk booking ini
-    const relatedOps = operations.filter(
-      (op) => op.booking_id === booking.booking_id && op.status === "IN_USE"
-    )
+    // Cari operations IN_USE untuk booking ini sesuai konteks halaman (Jetski / Parasailing)
+    const relatedOps = operations.filter((op) => {
+      if (op.booking_id !== booking.booking_id || op.status !== "IN_USE") return false
+      if (type === "JETSKI") {
+        return op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)
+      }
+      if (type === "PARASAILING") {
+        return op.service_type === "PARASAILING"
+      }
+      return true
+    })
 
     const slots: CheckOutUnitState[] = relatedOps.map((op) => {
       const isParasailing = op.service_type === "PARASAILING"
@@ -1228,24 +1235,34 @@ export default function OperasionalPage({
 
         const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
         const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
-        const hasDrone = details.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
+
+        const showJetski = (type === "ALL" || type === "JETSKI") && remainingJetski > 0
+        const showParasailing = (type === "ALL" || type === "PARASAILING") && remainingParasailing > 0
+        const showDroneJetski = (type === "ALL" || type === "JETSKI") && details.some((d) => d.item_type === "DRONE_JETSKI" || (d.item_type === "DRONE" && remainingJetski > 0))
+        const showDroneParasailing = (type === "ALL" || type === "PARASAILING") && details.some((d) => d.item_type === "DRONE_PARASAILING" || (d.item_type === "DRONE" && remainingParasailing > 0))
 
         return (
           <div className="flex items-center gap-1.5 flex-wrap">
-            {remainingJetski > 0 ? (
+            {showJetski ? (
               <Badge variant="jetski" size="sm">
                 <Waves className="size-3 mr-1" />
                 <span>{remainingJetski} Jetski</span>
               </Badge>
             ) : null}
-            {remainingParasailing > 0 ? (
+            {showParasailing ? (
               <Badge variant="parasailing" size="sm">
                 <Parachute className="size-3 mr-1" />
                 <span>{remainingParasailing} Parasailing</span>
               </Badge>
             ) : null}
-            {hasDrone ? (
+            {showDroneJetski ? (
               <Badge variant="drone" size="sm">
+                <AirplaneTilt className="size-3 mr-1" />
+                <span>Drone</span>
+              </Badge>
+            ) : null}
+            {showDroneParasailing ? (
+              <Badge variant="outline" size="sm" className="border-sky-500/40 text-sky-600 bg-sky-500/10">
                 <AirplaneTilt className="size-3 mr-1" />
                 <span>Drone</span>
               </Badge>
@@ -1335,15 +1352,18 @@ export default function OperasionalPage({
         const jetskiOpsCount = bOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
         const parasailingOpsCount = bOps.filter((op) => op.service_type === "PARASAILING").length
 
+        const showJetski = (type === "ALL" || type === "JETSKI") && jetskiOpsCount > 0
+        const showParasailing = (type === "ALL" || type === "PARASAILING") && parasailingOpsCount > 0
+
         return (
           <div className="flex items-center gap-1.5 flex-wrap">
-            {jetskiOpsCount > 0 ? (
+            {showJetski ? (
               <Badge variant="jetski" size="sm">
                 <Waves className="size-3 mr-1" />
                 <span>{jetskiOpsCount} Jetski</span>
               </Badge>
             ) : null}
-            {parasailingOpsCount > 0 ? (
+            {showParasailing ? (
               <Badge variant="parasailing" size="sm">
                 <Parachute className="size-3 mr-1" />
                 <span>{parasailingOpsCount} Parasailing</span>
@@ -1782,22 +1802,28 @@ export default function OperasionalPage({
                       </div>
                     </div>
 
-                    {/* Service Badges (Only show remaining pending units) */}
+                    {/* Service Badges (Only show remaining pending units for active page type) */}
                     <div className="flex flex-wrap gap-1 pt-1">
-                      {remainingJetski > 0 ? (
+                      {(type === "ALL" || type === "JETSKI") && remainingJetski > 0 ? (
                         <Badge variant="jetski" size="sm">
                           <Waves className="size-3 mr-1" />
                           <span>{remainingJetski} Jetski</span>
                         </Badge>
                       ) : null}
-                      {remainingParasailing > 0 ? (
+                      {(type === "ALL" || type === "PARASAILING") && remainingParasailing > 0 ? (
                         <Badge variant="parasailing" size="sm">
                           <Parachute className="size-3 mr-1" />
                           <span>{remainingParasailing} Parasailing</span>
                         </Badge>
                       ) : null}
-                      {hasDrone ? (
+                      {(type === "ALL" || type === "JETSKI") && details.some((d) => d.item_type === "DRONE_JETSKI" || (d.item_type === "DRONE" && remainingJetski > 0)) ? (
                         <Badge variant="drone" size="sm">
+                          <AirplaneTilt className="size-3 mr-1" />
+                          <span>Drone</span>
+                        </Badge>
+                      ) : null}
+                      {(type === "ALL" || type === "PARASAILING") && details.some((d) => d.item_type === "DRONE_PARASAILING" || (d.item_type === "DRONE" && remainingParasailing > 0)) ? (
+                        <Badge variant="outline" size="sm" className="border-sky-500/40 text-sky-600 bg-sky-500/10">
                           <AirplaneTilt className="size-3 mr-1" />
                           <span>Drone</span>
                         </Badge>
@@ -1945,15 +1971,15 @@ export default function OperasionalPage({
                       </div>
                     </div>
 
-                    {/* Active Services Badges */}
+                    {/* Active Services Badges for active page type */}
                     <div className="flex flex-wrap gap-1 pt-1">
-                      {jetskiOpsCount > 0 ? (
+                      {(type === "ALL" || type === "JETSKI") && jetskiOpsCount > 0 ? (
                         <Badge variant="jetski" size="sm">
                           <Waves className="size-3 mr-1" />
                           <span>{jetskiOpsCount} Jetski</span>
                         </Badge>
                       ) : null}
-                      {parasailingOpsCount > 0 ? (
+                      {(type === "ALL" || type === "PARASAILING") && parasailingOpsCount > 0 ? (
                         <Badge variant="parasailing" size="sm">
                           <Parachute className="size-3 mr-1" />
                           <span>{parasailingOpsCount} Parasailing</span>
@@ -2162,19 +2188,24 @@ export default function OperasionalPage({
                 <div className="flex justify-between text-muted-foreground">
                   <span>Jumlah Unit Dipesan:</span>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {checkInUnits.length > 0 ? (
+                    {(type === "ALL" || type === "JETSKI") && checkInUnits.length > 0 ? (
                       <Badge variant="outline" className="border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10 font-bold">
                         {checkInUnits.length} Unit Jetski
                       </Badge>
                     ) : null}
-                    {checkInParasailingUnits.length > 0 ? (
+                    {(type === "ALL" || type === "PARASAILING") && checkInParasailingUnits.length > 0 ? (
                       <Badge variant="outline" className="border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-bold">
                         {checkInParasailingUnits.length} Parasailing
                       </Badge>
                     ) : null}
-                    {checkInDroneSummary.totalJetskiDroneUnits > 0 || checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
+                    {(type === "ALL" || type === "JETSKI") && checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
                       <Badge variant="outline" className="border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10 font-bold">
-                        {checkInDroneSummary.totalJetskiDroneUnits + checkInDroneSummary.totalParasailingDroneUnits} Drone
+                        {checkInDroneSummary.totalJetskiDroneUnits} Drone Jetski
+                      </Badge>
+                    ) : null}
+                    {(type === "ALL" || type === "PARASAILING") && checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
+                      <Badge variant="outline" className="border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-bold">
+                        {checkInDroneSummary.totalParasailingDroneUnits} Drone Parasailing
                       </Badge>
                     ) : null}
                   </div>
@@ -2234,7 +2265,7 @@ export default function OperasionalPage({
             ) : null}
 
             {/* 1. Alokasi Armada Jetski Fisik & Pemandu Trip */}
-            {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInUnits.length > 0 ? (
+            {(type === "ALL" || type === "JETSKI") && (checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInUnits.length > 0 ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
@@ -2336,13 +2367,13 @@ export default function OperasionalPage({
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        <Field>
+                        <Field className="gap-1.5">
                           <FieldLabel htmlFor={`jetski_select_${idx}`}>Unit Jetski Fisik *</FieldLabel>
                           <Select
                             value={u.jetskiId}
                             onValueChange={(val) => val && handleUnitJetskiChange(idx, val)}
                           >
-                            <SelectTrigger id={`jetski_select_${idx}`} className="bg-card text-xs">
+                            <SelectTrigger id={`jetski_select_${idx}`} className="bg-card text-xs h-9">
                               <SelectValue placeholder="Pilih armada jetski" />
                             </SelectTrigger>
                             <SelectContent>
@@ -2367,7 +2398,7 @@ export default function OperasionalPage({
                           </Select>
                         </Field>
 
-                        <div>
+                        <Field className="gap-1.5">
                           <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter Awal (Jam) *</FieldLabel>
                           <Input
                             id={`hour_start_${idx}`}
@@ -2376,11 +2407,11 @@ export default function OperasionalPage({
                             min="0"
                             value={u.hourStart}
                             onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
-                            className="mt-1 font-mono text-xs font-bold bg-background"
+                            className="font-mono text-xs font-bold bg-background h-9"
                             placeholder="Contoh: 124.0"
                             required
                           />
-                        </div>
+                        </Field>
                       </div>
                     </div>
                   )
@@ -2389,7 +2420,7 @@ export default function OperasionalPage({
             ) : null}
 
             {/* 2. Pelepasan Sesi Parasailing */}
-            {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInParasailingUnits.length > 0 ? (
+            {(type === "ALL" || type === "PARASAILING") && (checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInParasailingUnits.length > 0 ? (
               <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
@@ -2405,8 +2436,8 @@ export default function OperasionalPage({
             ) : null}
 
             {/* 3. Kru Pilot Drone (Level Booking) */}
-            {((checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0) ||
-              ((checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0) ? (
+            {((type === "ALL" || type === "JETSKI") && (checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0) ||
+              ((type === "ALL" || type === "PARASAILING") && (checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0) ? (
               <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2419,12 +2450,12 @@ export default function OperasionalPage({
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
+                    {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0 && type !== "PARASAILING" ? (
                       <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
                         {checkInDroneSummary.totalJetskiDroneUnits} Drone Jetski
                       </Badge>
                     ) : null}
-                    {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
+                    {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0 && type !== "JETSKI" ? (
                       <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
                         {checkInDroneSummary.totalParasailingDroneUnits} Drone Parasailing
                       </Badge>
@@ -2433,7 +2464,7 @@ export default function OperasionalPage({
                 </div>
 
                 {/* Pilot Drone Jetski (Jika ada paket drone jetski) */}
-                {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
+                {(type === "ALL" || type === "JETSKI") && (checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
                   <div className="space-y-2 pt-1 border-t border-purple-500/20">
                     <div className="flex items-center justify-between">
                       <FieldLabel className="text-xs font-bold text-purple-600 dark:text-purple-400">
@@ -2503,7 +2534,7 @@ export default function OperasionalPage({
                 ) : null}
 
                 {/* Pilot Drone Parasailing (Jika ada paket drone parasailing) */}
-                {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
+                {(type === "ALL" || type === "PARASAILING") && (checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
                   <div className="space-y-2 pt-1 border-t border-purple-500/20">
                     <div className="flex items-center justify-between">
                       <FieldLabel className="text-xs font-bold text-sky-600 dark:text-sky-400">
