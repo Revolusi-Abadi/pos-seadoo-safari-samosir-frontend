@@ -1053,20 +1053,36 @@ export default function PembayaranPage() {
 
       if (booking.details && booking.details.length > 0) {
         for (const d of booking.details) {
-          let name = "Layanan Jetski"
-          if (d.item_type === "JETSKI") {
-            name = d.jetski_rate?.rate_name || d.rate_name_snapshot || "Paket Jetski"
-          } else if (d.item_type === "PARASAILING") {
-            name = d.parasailing_rate?.rate_name || d.rate_name_snapshot || "Paket Parasailing"
+          let category: "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "DRONE" = "JETSKI"
+          let categoryLabel = "Safari Jetski"
+          let baseName = "Paket Jetski"
+
+          if (d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id)) {
+            category = "JETSKI"
+            categoryLabel = "Safari Jetski"
+            baseName = d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Safari Jetski"
+          } else if (d.item_type === "PARASAILING" || (!d.item_type && d.parasailing_rate_id)) {
+            category = "PARASAILING"
+            categoryLabel = "Parasailing"
+            baseName = d.rate_name_snapshot || d.parasailing_rate?.rate_name || "Paket Parasailing"
           } else if (d.item_type === "DRONE_JETSKI") {
-            name = d.drone_rate?.rate_name || d.rate_name_snapshot || "Dokumentasi Drone Jetski"
+            category = "DRONE_JETSKI"
+            categoryLabel = "Drone Jetski"
+            baseName = d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Jetski"
           } else if (d.item_type === "DRONE_PARASAILING") {
-            name = d.drone_rate?.rate_name || d.rate_name_snapshot || "Dokumentasi Drone Parasailing"
-          } else if (d.item_type === "DRONE") {
-            name = d.drone_rate?.rate_name || d.rate_name_snapshot || "Paket Drone"
+            category = "DRONE_PARASAILING"
+            categoryLabel = "Drone Parasailing"
+            baseName = d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Parasailing"
+          } else if (d.item_type === "DRONE" || (!d.item_type && d.drone_rate_id)) {
+            category = "DRONE"
+            categoryLabel = "Drone"
+            baseName = d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone"
           }
+
           items.push({
-            name,
+            name: `[${categoryLabel.toUpperCase()}] ${baseName}`,
+            category,
+            categoryLabel,
             qty: d.quantity || 1,
             price: d.unit_price || d.unit_price_snapshot || 0,
             total: (d.quantity || 1) * (d.unit_price || d.unit_price_snapshot || 0),
@@ -1233,16 +1249,36 @@ export default function PembayaranPage() {
 
     if (booking.details && booking.details.length > 0) {
       for (const d of booking.details) {
-        let name = "Layanan Jetski"
-        if (d.item_type === "JETSKI") {
-          name = d.jetski_rate?.rate_name || d.rate_name_snapshot || "Paket Jetski"
-        } else if (d.item_type === "PARASAILING") {
-          name = d.parasailing_rate?.rate_name || d.rate_name_snapshot || "Paket Parasailing"
-        } else if (d.item_type === "DRONE") {
-          name = d.drone_rate?.rate_name || d.rate_name_snapshot || "Paket Drone"
+        let category: "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "DRONE" = "JETSKI"
+        let categoryLabel = "Safari Jetski"
+        let baseName = "Paket Jetski"
+
+        if (d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id)) {
+          category = "JETSKI"
+          categoryLabel = "Safari Jetski"
+          baseName = d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Safari Jetski"
+        } else if (d.item_type === "PARASAILING" || (!d.item_type && d.parasailing_rate_id)) {
+          category = "PARASAILING"
+          categoryLabel = "Parasailing"
+          baseName = d.rate_name_snapshot || d.parasailing_rate?.rate_name || "Paket Parasailing"
+        } else if (d.item_type === "DRONE_JETSKI") {
+          category = "DRONE_JETSKI"
+          categoryLabel = "Drone Jetski"
+          baseName = d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Jetski"
+        } else if (d.item_type === "DRONE_PARASAILING") {
+          category = "DRONE_PARASAILING"
+          categoryLabel = "Drone Parasailing"
+          baseName = d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Parasailing"
+        } else if (d.item_type === "DRONE" || (!d.item_type && d.drone_rate_id)) {
+          category = "DRONE"
+          categoryLabel = "Drone"
+          baseName = d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone"
         }
+
         items.push({
-          name,
+          name: `[${categoryLabel.toUpperCase()}] ${baseName}`,
+          category,
+          categoryLabel,
           qty: d.quantity || 1,
           price: d.unit_price || d.unit_price_snapshot || 0,
           total: (d.quantity || 1) * (d.unit_price || d.unit_price_snapshot || 0),

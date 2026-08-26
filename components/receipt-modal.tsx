@@ -138,10 +138,10 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
             <div className="border-t border-dashed border-slate-400 my-2.5" />
 
             {/* Daftar Layanan / Item */}
-            <div className="space-y-2 text-[11px]">
+            <div className="space-y-2.5 text-[11px]">
               {data.items.map((it, idx) => (
                 <div key={idx} className="space-y-0.5">
-                  <p className="font-bold text-slate-950">{it.name}</p>
+                  <p className="font-bold text-slate-950 leading-snug">{it.name}</p>
                   <div className="flex justify-between text-slate-600">
                     <span>
                       {it.qty} x {formatRupiah(it.price)}

@@ -2,6 +2,8 @@ import { formatRupiah, formatWibDateTime } from "@/lib/utils"
 
 export interface ReceiptItem {
   name: string
+  category?: "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "DRONE" | string
+  categoryLabel?: string
   qty: number
   price: number
   total: number
