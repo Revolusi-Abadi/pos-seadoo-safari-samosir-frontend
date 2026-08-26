@@ -73,6 +73,7 @@ import {
   checkInParasailing,
   checkOutJetski,
   checkOutParasailing,
+  updateJetski,
   swapJetski,
   type Booking,
   type Jetski,
@@ -686,46 +687,25 @@ export default function OperasionalPage({
     setCheckInModalOpen(true)
   }
 
-  // Open Check-In Modal from a Fleet Unit
-  function handleOpenCheckInJetski(jetski: Jetski) {
-    setActiveJetski(jetski)
-    setCheckInReleaseTarget("JETSKI")
-    setCheckInUnits([
-      {
-        jetskiId: String(jetski.jetski_id),
-        fuelStart: "100",
-        hourStart: String(jetski.hour_meter || 0),
-        kmStart: "0",
-      },
-    ])
-    setCheckInBookingId("WALK_IN")
-    setCheckInCaptainIds(captains[0] ? [String(captains[0].captain_id)] : [])
-    setCheckInPilotDroneJetskiIds([])
-    setCheckInPilotDroneParasailingIds([])
-    setCheckInParasailingUnits([])
-    setCheckInDroneSummary({ totalJetskiDroneUnits: 0, totalParasailingDroneUnits: 0 })
-    setCheckInModalOpen(true)
-  }
-
-  // Open Direct Walk-In Check-In
-  function handleOpenWalkInCheckIn() {
-    const readyJetski = jetskis.find((j) => j.status === "AVAILABLE") || jetskis[0]
-    setActiveJetski(readyJetski || null)
-    setCheckInUnits([
-      {
-        jetskiId: readyJetski ? String(readyJetski.jetski_id) : "",
-        fuelStart: "100",
-        hourStart: String(readyJetski?.hour_meter || 0),
-        kmStart: "0",
-      },
-    ])
-    setCheckInBookingId("WALK_IN")
-    setCheckInCaptainIds(captains[0] ? [String(captains[0].captain_id)] : [])
-    setCheckInPilotDroneJetskiIds([])
-    setCheckInPilotDroneParasailingIds([])
-    setCheckInParasailingUnits([])
-    setCheckInDroneSummary({ totalJetskiDroneUnits: 0, totalParasailingDroneUnits: 0 })
-    setCheckInModalOpen(true)
+  // Toggle Status Armada Jetski (Available <-> Maintenance)
+  async function handleToggleJetskiStatus(unit: Jetski, targetStatus: "AVAILABLE" | "MAINTENANCE") {
+    try {
+      await updateJetski(unit.jetski_id, {
+        jetski_name: unit.jetski_name,
+        registration_number: unit.registration_number || undefined,
+        status: targetStatus,
+        hour_meter: unit.hour_meter || 0,
+        outlet_id: unit.outlet_id || null,
+      })
+      toast.success(
+        `Status armada ${unit.jetski_code || unit.jetski_name} berhasil diubah menjadi ${
+          targetStatus === "MAINTENANCE" ? "MAINTENANCE (Perawatan / Rusak)" : "AVAILABLE (Siap Berlayar)"
+        }`
+      )
+      loadAllData()
+    } catch (err: any) {
+      toast.error(err.message || "Gagal memperbarui status armada.")
+    }
   }
 
   // Handle unit parameters change in Check-In modal
@@ -1519,15 +1499,7 @@ export default function OperasionalPage({
         return (
           <div className="flex items-center justify-end gap-1.5">
             <PermissionGate permission="OPERATION_EXECUTE">
-              {isAvailable ? (
-                <Button
-                  size="sm"
-                  onClick={() => handleOpenCheckInJetski(unit)}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs h-8"
-                >
-                  <NavigationArrow className="size-3.5" /> Check-In
-                </Button>
-              ) : isInUse ? (
+              {isInUse ? (
                 <div className="flex items-center gap-1.5">
                   <Button
                     size="sm"
@@ -1545,10 +1517,22 @@ export default function OperasionalPage({
                     <Wrench className="size-3.5" /> Ganti Unit
                   </Button>
                 </div>
+              ) : isAvailable ? (
+                <Button
+                  size="sm"
+                  onClick={() => handleToggleJetskiStatus(unit, "MAINTENANCE")}
+                  className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 h-8 shadow-xs cursor-pointer"
+                >
+                  <Wrench className="size-3.5" /> Set Rusak/Maintenance
+                </Button>
               ) : (
-                <Badge variant="outline" className="opacity-60 text-xs">
-                  {unit.status}
-                </Badge>
+                <Button
+                  size="sm"
+                  onClick={() => handleToggleJetskiStatus(unit, "AVAILABLE")}
+                  className="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 h-8 shadow-xs cursor-pointer"
+                >
+                  <CheckCircle className="size-3.5" /> Set Siap Berlayar
+                </Button>
               )}
             </PermissionGate>
           </div>
@@ -1588,15 +1572,6 @@ export default function OperasionalPage({
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan Status
             </Button>
-            <PermissionGate permission="OPERATION_EXECUTE">
-              <Button
-                size="sm"
-                onClick={handleOpenWalkInCheckIn}
-                className="bg-orange-500 text-white hover:bg-orange-600 gap-1.5 font-medium"
-              >
-                <Plus className="size-4" /> Check-In Walk-In
-              </Button>
-            </PermissionGate>
           </div>
         </div>
       </div>
@@ -2113,15 +2088,7 @@ export default function OperasionalPage({
                   {/* Actions */}
                   <PermissionGate permission="OPERATION_EXECUTE">
                     <div className="space-y-1.5 pt-2 border-t border-border/60">
-                      {canCheckin ? (
-                        <Button
-                          size="sm"
-                          onClick={() => handleOpenCheckInJetski(unit)}
-                          className="w-full text-white gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 shadow-xs"
-                        >
-                          <NavigationArrow className="size-3.5" /> Check-In (Start)
-                        </Button>
-                      ) : isInUse ? (
+                      {isInUse ? (
                         <div className="grid grid-cols-2 gap-1.5">
                           <Button
                             size="sm"
@@ -2139,9 +2106,21 @@ export default function OperasionalPage({
                             <Wrench className="size-3.5" /> Ganti Unit
                           </Button>
                         </div>
+                      ) : isAvailable ? (
+                        <Button
+                          size="sm"
+                          onClick={() => handleToggleJetskiStatus(unit, "MAINTENANCE")}
+                          className="w-full text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-xs cursor-pointer"
+                        >
+                          <Wrench className="size-3.5" /> Set Rusak / Maintenance
+                        </Button>
                       ) : (
-                        <Button size="sm" disabled variant="outline" className="w-full opacity-50 text-xs">
-                          {unit.status}
+                        <Button
+                          size="sm"
+                          onClick={() => handleToggleJetskiStatus(unit, "AVAILABLE")}
+                          className="w-full text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-xs cursor-pointer"
+                        >
+                          <CheckCircle className="size-3.5" /> Set Siap Berlayar
                         </Button>
                       )}
                     </div>
