@@ -393,25 +393,27 @@ export default function AntreanPage() {
         searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
         emptyTitle="Tidak Ada Data Antrean"
         emptyDescription="Tidak ditemukan data reservasi yang sesuai dengan kriteria filter saat ini."
-        filterSlot={
-          <div className="w-full sm:w-64">
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => setStatusFilter(val as AntreanFilterType)}
-            >
-              <SelectTrigger id="status_filter" className="w-full">
-                <SelectValue placeholder="Filter Status" />
-              </SelectTrigger>
-              <SelectContent>
-                {filterOptions.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
+        filters={[
+          {
+            key: "status",
+            label: "Status Antrean",
+            value: statusFilter,
+            onChange: (val) => setStatusFilter(val as AntreanFilterType),
+            options: filterOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? bookings.length
+                  : opt.value === "READY"
+                  ? metrics.ready
+                  : opt.value === "UNPAID"
+                  ? metrics.unpaid
+                  : metrics.expired,
+            })),
+          },
+        ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
       />
 
       {/* Modal Detail Booking */}

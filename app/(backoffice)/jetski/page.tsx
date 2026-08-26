@@ -243,25 +243,23 @@ export default function JetskiPage() {
         data={filteredUnits}
         isLoading={isLoading}
         searchPlaceholder="Cari nama model atau no. lambung..."
-        filterSlot={
-          <Select
-            value={statusFilter}
-            onValueChange={(val) => {
-              if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-            }}
-          >
-            <SelectTrigger className="w-full md:w-48" aria-label="Filter status jetski">
-              <SelectValue placeholder="Pilih status" />
-            </SelectTrigger>
-            <SelectContent>
-              {statusFilterOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
+        filters={[
+          {
+            key: "status",
+            label: "Status Armada",
+            value: statusFilter,
+            onChange: (val) => setStatusFilter(val as (typeof statusFilterOptions)[number]["value"]),
+            options: statusFilterOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? units.length
+                  : units.filter((u) => u.status === opt.value).length,
+            })),
+          },
+        ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
         actionSlot={
           <PermissionGate permission="OPERATION_EXECUTE">
             <Button render={<Link href="/jetski/create" />} className="bg-orange-500 text-white hover:bg-orange-600">

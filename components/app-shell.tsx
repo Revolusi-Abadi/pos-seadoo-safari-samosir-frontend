@@ -81,15 +81,20 @@ type MenuGroup = {
 
 const menuGroups: MenuGroup[] = [
   {
-    groupLabel: "Operasional & Transaksi",
+    groupLabel: "Transaksi",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+      { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
+      { href: "/update-paket", label: "Update Paket", icon: Sparkle, permission: "AUTH_VOID" },
+    ],
+  },
+  {
+    groupLabel: "Operasional",
+    items: [
       { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "OPERATION_VIEW" },
       { href: "/operasional-jetski", label: "Ops Safari Jetski", icon: Waves, permission: "OPERATION_VIEW" },
       { href: "/operasional-parasailing", label: "Ops Parasailing", icon: Parachute, permission: "OPERATION_VIEW" },
-      { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
-      { href: "/update-paket", label: "Update Paket", icon: Sparkle, permission: "AUTH_VOID" },
     ],
   },
   {
@@ -126,12 +131,12 @@ const menuGroups: MenuGroup[] = [
 
 const breadcrumbLabels: Record<string, string[]> = {
   "/dashboard": ["Dashboard"],
-  "/reservasi": ["Reservasi & Penjadwalan"],
-  "/antrean": ["Operasional & Transaksi", "Antrean Booking"],
-  "/operasional-jetski": ["Operasional & Transaksi", "Operasional Safari Jetski"],
-  "/operasional-parasailing": ["Operasional & Transaksi", "Operasional Parasailing"],
-  "/pembayaran": ["Pembayaran POS"],
-  "/update-paket": ["Operasional & Transaksi", "Update Paket"],
+  "/reservasi": ["Transaksi", "Reservasi & Penjadwalan"],
+  "/pembayaran": ["Transaksi", "Pembayaran Kasir POS"],
+  "/update-paket": ["Transaksi", "Update Paket"],
+  "/antrean": ["Operasional", "Antrean Booking"],
+  "/operasional-jetski": ["Operasional", "Operasional Safari Jetski"],
+  "/operasional-parasailing": ["Operasional", "Operasional Parasailing"],
   "/jetski": ["Master Data", "Armada Jetski"],
   "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
   "/rates": ["Master Data", "Tarif Wisata"],

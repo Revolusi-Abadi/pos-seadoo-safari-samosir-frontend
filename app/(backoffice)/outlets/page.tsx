@@ -190,25 +190,23 @@ export default function OutletsPage() {
         data={filteredOutlets}
         isLoading={isLoading}
         searchPlaceholder="Cari nama, kode, atau alamat..."
-        filterSlot={
-          <Select
-            value={statusFilter}
-            onValueChange={(val) => {
-              if (val) setStatusFilter(val as (typeof statusOptions)[number]["value"])
-            }}
-          >
-            <SelectTrigger className="w-full md:w-48" aria-label="Filter status outlet">
-              <SelectValue placeholder="Pilih status" />
-            </SelectTrigger>
-            <SelectContent>
-              {statusOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
+        filters={[
+          {
+            key: "status",
+            label: "Status Outlet",
+            value: statusFilter,
+            onChange: (val) => setStatusFilter(val as (typeof statusOptions)[number]["value"]),
+            options: statusOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? outlets.length
+                  : outlets.filter((o) => (opt.value === "ACTIVE" ? o.is_active : !o.is_active)).length,
+            })),
+          },
+        ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
         actionSlot={
           <PermissionGate permission="MASTER_MANAGE">
             <Button render={<Link href="/outlets/create" />}>

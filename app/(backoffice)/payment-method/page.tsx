@@ -256,25 +256,23 @@ export default function PaymentMethodsPage() {
         data={filteredMethods}
         isLoading={isLoading}
         searchPlaceholder="Cari kode atau nama metode pembayaran..."
-        filterSlot={
-          <Select
-            value={statusFilter}
-            onValueChange={(val) => {
-              if (val) setStatusFilter(val as (typeof statusOptions)[number]["value"])
-            }}
-          >
-            <SelectTrigger className="w-full md:w-48" aria-label="Filter status metode bayar">
-              <SelectValue placeholder="Pilih status" />
-            </SelectTrigger>
-            <SelectContent>
-              {statusOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
+        filters={[
+          {
+            key: "status",
+            label: "Status Metode",
+            value: statusFilter,
+            onChange: (val) => setStatusFilter(val as (typeof statusOptions)[number]["value"]),
+            options: statusOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? methods.length
+                  : methods.filter((m) => (opt.value === "ACTIVE" ? m.is_active : !m.is_active)).length,
+            })),
+          },
+        ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
       />
 
       {/* MODAL TAMBAH METODE PEMBAYARAN */}

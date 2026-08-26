@@ -233,25 +233,23 @@ export default function EquipmentPage() {
         data={filteredEquipments}
         isLoading={isLoading}
         searchPlaceholder="Cari kode, nama, atau tipe equipment..."
-        filterSlot={
-          <Select
-            value={statusFilter}
-            onValueChange={(val) => {
-              if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-            }}
-          >
-            <SelectTrigger className="w-full md:w-56" aria-label="Filter status equipment">
-              <SelectValue placeholder="Pilih status" />
-            </SelectTrigger>
-            <SelectContent>
-              {statusFilterOptions.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
+        filters={[
+          {
+            key: "status",
+            label: "Status Equipment",
+            value: statusFilter,
+            onChange: (val) => setStatusFilter(val as (typeof statusFilterOptions)[number]["value"]),
+            options: statusFilterOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? equipments.length
+                  : equipments.filter((eq) => eq.status === opt.value).length,
+            })),
+          },
+        ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
         actionSlot={
           <Button render={<Link href="/equipment/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
             <Plus className="size-4" /> Tambah Equipment

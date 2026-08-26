@@ -2,12 +2,15 @@
 
 import * as React from "react"
 import {
+  ArrowCounterClockwise,
   CalendarBlank,
   CaretDown,
   CaretUp,
   CaretUpDown,
+  Funnel,
   MagnifyingGlass,
   Plus,
+  SquaresFour,
   Table as TableIcon,
   X,
 } from "@phosphor-icons/react"
@@ -17,6 +20,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -41,17 +51,38 @@ export type ColumnDef<T> = {
   headClassName?: string
 }
 
+export type DataTableFilterOption = {
+  label: string
+  value: string
+  badgeCount?: number
+  icon?: React.ReactNode
+}
+
+export type DataTableFilterConfig = {
+  key: string
+  label?: string
+  icon?: React.ReactNode
+  value: string
+  onChange: (value: string) => void
+  options: DataTableFilterOption[]
+  width?: string
+  className?: string
+  ariaLabel?: string
+}
+
 export type DataTableProps<T> = {
   title?: string
-  description?: string
+  description?: React.ReactNode | null
   lastUpdated?: string | Date
-  icon?: React.ReactNode
+  icon?: React.ReactNode | null
   columns: ColumnDef<T>[]
   data: T[]
   isLoading?: boolean
   searchPlaceholder?: string
   searchableKey?: keyof T | ((item: T) => string)
+  filters?: DataTableFilterConfig[]
   filterSlot?: React.ReactNode
+  onResetFilters?: () => void
   actionSlot?: React.ReactNode
   badgeCount?: React.ReactNode
   emptyTitle?: string
@@ -60,6 +91,14 @@ export type DataTableProps<T> = {
   onRowClick?: (item: T) => void
   pageSize?: number
 
+  // Multi-View Support (Table vs Grid Cards)
+  allowViewSwitch?: boolean
+  defaultViewMode?: "table" | "grid"
+  viewMode?: "table" | "grid"
+  onViewModeChange?: (mode: "table" | "grid") => void
+  renderCard?: (item: T, index: number) => React.ReactNode
+  gridClassName?: string
+
   // Built-in Date Range Filter
   showDateFilter?: boolean
   dateFilterLabel?: string
@@ -67,6 +106,71 @@ export type DataTableProps<T> = {
   startDate?: string
   endDate?: string
   onDateRangeChange?: (startDate: string, endDate: string) => void
+}
+
+/**
+ * Komponen Dropdown Filter Terstandarisasi untuk DataTable & Toolbar
+ */
+export function DataTableSelectFilter({
+  label,
+  icon,
+  value,
+  onChange,
+  options,
+  width = "w-44",
+  className,
+  ariaLabel,
+}: {
+  label?: string
+  icon?: React.ReactNode
+  value: string
+  onChange: (val: string) => void
+  options: DataTableFilterOption[]
+  width?: string
+  className?: string
+  ariaLabel?: string
+}) {
+  return (
+    <Select
+      value={value}
+      onValueChange={(val) => {
+        if (val !== undefined && val !== null) {
+          onChange(String(val))
+        }
+      }}
+    >
+      <SelectTrigger
+        className={cn(
+          "h-9 text-xs font-medium bg-card border-border/80 rounded-lg shadow-2xs hover:bg-muted/50 transition-colors gap-1.5",
+          width,
+          className
+        )}
+        aria-label={ariaLabel || label || "Filter data"}
+      >
+        <div className="flex items-center gap-1.5 truncate">
+          {icon ? <span className="shrink-0 text-muted-foreground">{icon}</span> : null}
+          <SelectValue placeholder={label || "Pilih filter"} />
+        </div>
+      </SelectTrigger>
+      <SelectContent className="text-xs">
+        {options.map((opt) => (
+          <SelectItem key={opt.value} value={opt.value} className="text-xs">
+            <div className="flex items-center justify-between w-full gap-2">
+              <div className="flex items-center gap-1.5 truncate">
+                {opt.icon ? <span className="shrink-0 text-muted-foreground">{opt.icon}</span> : null}
+                <span>{opt.label}</span>
+              </div>
+              {opt.badgeCount !== undefined ? (
+                <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono shrink-0">
+                  {opt.badgeCount}
+                </Badge>
+              ) : null}
+            </div>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -79,7 +183,9 @@ export function DataTable<T extends Record<string, any>>({
   isLoading = false,
   searchPlaceholder = "Cari data...",
   searchableKey,
+  filters,
   filterSlot,
+  onResetFilters,
   actionSlot,
   badgeCount,
   emptyTitle = "Belum Ada Data",
@@ -87,6 +193,14 @@ export function DataTable<T extends Record<string, any>>({
   className,
   onRowClick,
   pageSize = 10,
+
+  // Multi-View Props
+  allowViewSwitch,
+  defaultViewMode = "table",
+  viewMode: controlledViewMode,
+  onViewModeChange,
+  renderCard,
+  gridClassName = "grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 pt-1",
 
   showDateFilter = false,
   dateFilterLabel,
@@ -100,6 +214,16 @@ export function DataTable<T extends Record<string, any>>({
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("asc")
   const [currentPage, setCurrentPage] = React.useState(1)
   const [internalLastUpdated, setInternalLastUpdated] = React.useState<string>("")
+  const [uncontrolledViewMode, setUncontrolledViewMode] = React.useState<"table" | "grid">(defaultViewMode)
+
+  const activeViewMode = controlledViewMode !== undefined ? controlledViewMode : uncontrolledViewMode
+
+  function handleToggleViewMode(mode: "table" | "grid") {
+    if (controlledViewMode === undefined) {
+      setUncontrolledViewMode(mode)
+    }
+    onViewModeChange?.(mode)
+  }
 
   // Helper ekstraksi string YYYY-MM-DD berbasis zona waktu WIB (Asia/Jakarta)
   function getWibIsoDateString(d: Date = new Date()): string {
@@ -308,17 +432,17 @@ export function DataTable<T extends Record<string, any>>({
       {title ? (
         <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/80 px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-2.5">
-            {icon || <TableIcon className="size-5 text-orange-500" />}
+            {icon !== null && (icon ? icon : <TableIcon className="size-5 text-orange-500" />)}
             <div>
               <CardTitle className="text-base">{title}</CardTitle>
-              {description ? (
-                <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-              ) : formattedLastUpdated ? (
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Terakhir diperbarui: {formattedLastUpdated}
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground mt-0.5">Memuat data...</p>
+              {description !== null && (
+                description ? (
+                  <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+                ) : formattedLastUpdated ? (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Terakhir diperbarui: {formattedLastUpdated}
+                  </p>
+                ) : null
               )}
             </div>
           </div>
@@ -328,6 +452,43 @@ export function DataTable<T extends Record<string, any>>({
                 {badgeCount}
               </Badge>
             ) : null}
+
+            {/* View Mode Toggle Button */}
+            {(allowViewSwitch || renderCard) ? (
+              <div className="flex items-center rounded-lg border border-border/80 bg-muted/40 p-0.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => handleToggleViewMode("table")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                    activeViewMode === "table"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  title="Tampilan Tabel"
+                  aria-label="Tampilan Tabel"
+                >
+                  <TableIcon className="size-3.5" weight={activeViewMode === "table" ? "bold" : "regular"} />
+                  <span className="hidden sm:inline">Tabel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleViewMode("grid")}
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                    activeViewMode === "grid"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  title="Tampilan Grid Kartu"
+                  aria-label="Tampilan Grid Kartu"
+                >
+                  <SquaresFour className="size-3.5" weight={activeViewMode === "grid" ? "bold" : "regular"} />
+                  <span className="hidden sm:inline">Kartu</span>
+                </button>
+              </div>
+            ) : null}
+
             {actionSlot}
           </CardAction>
         </CardHeader>
@@ -375,127 +536,183 @@ export function DataTable<T extends Record<string, any>>({
                     className="h-8 text-xs py-0"
                   />
                 </div>
-                {(internalStartDate || internalEndDate) ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleResetDates}
-                    className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    title="Reset tanggal ke bulan ini"
-                  >
-                    Reset
-                  </Button>
-                ) : null}
               </div>
             ) : null}
 
+            {/* Standardized Declarative Select Filters */}
+            {filters?.map((f) => (
+              <DataTableSelectFilter
+                key={f.key}
+                label={f.label}
+                icon={f.icon}
+                value={f.value}
+                onChange={f.onChange}
+                options={f.options}
+                width={f.width}
+                className={f.className}
+                ariaLabel={f.ariaLabel}
+              />
+            ))}
+
+            {/* Custom Filter Slot */}
             {filterSlot}
+
+            {/* Global Unified Reset Filter Button */}
+            {(onResetFilters || (showDateFilter && (internalStartDate || internalEndDate))) ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (showDateFilter && (internalStartDate || internalEndDate)) {
+                    handleResetDates()
+                  }
+                  onResetFilters?.()
+                }}
+                className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1 border-dashed"
+                title="Reset seluruh filter & periode"
+              >
+                <ArrowCounterClockwise className="size-3.5 text-muted-foreground" />
+                <span>Reset</span>
+              </Button>
+            ) : null}
           </div>
         </div>
 
-        {/* Standardized Table View */}
-        <Table>
-          <TableHeader className="bg-muted/80 dark:bg-muted/50 border-y border-border/80">
-            <TableRow className="hover:bg-transparent border-b-0">
-              {columns.map((col) => {
-                const isSorted = sortKey === col.key
-                return (
-                  <TableHead
-                    key={col.key}
-                    onClick={() => handleSort(col.key, col.sortable)}
-                    className={cn(
-                      "h-9.5 py-2 font-semibold text-xs text-foreground/80 select-none",
-                      col.sortable && "cursor-pointer hover:text-foreground transition-colors",
-                      col.align === "center" && "text-center",
-                      col.align === "right" && "text-right",
-                      col.headClassName
-                    )}
+        {/* Content Render: Grid Cards vs Table View */}
+        {activeViewMode === "grid" && renderCard ? (
+          <div className="space-y-4">
+            {isLoading ? (
+              <div className={gridClassName}>
+                {Array.from({ length: Math.min(pageSize, 8) }).map((_, idx) => (
+                  <div
+                    key={`grid-skeleton-${idx}`}
+                    className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 shadow-xs"
                   >
-                    <div
+                    <div className="space-y-2.5">
+                      <Skeleton className="h-5 w-24" />
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-16 w-full rounded-lg" />
+                    </div>
+                    <Skeleton className="h-8 w-full rounded-md" />
+                  </div>
+                ))}
+              </div>
+            ) : sortedData.length === 0 ? (
+              <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-2">
+                <TableIcon className="size-8 text-muted-foreground/40" />
+                <p className="font-semibold text-foreground text-sm">{emptyTitle}</p>
+                <p className="text-xs">{emptyDescription}</p>
+              </div>
+            ) : (
+              <div className={gridClassName}>
+                {paginatedData.map((item, index) => renderCard(item, index))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Table>
+            <TableHeader className="bg-muted/80 dark:bg-muted/50 border-y border-border/80">
+              <TableRow className="hover:bg-transparent border-b-0">
+                {columns.map((col) => {
+                  const isSorted = sortKey === col.key
+                  return (
+                    <TableHead
+                      key={col.key}
+                      onClick={() => handleSort(col.key, col.sortable)}
                       className={cn(
-                        "flex items-center gap-1",
-                        col.align === "center" && "justify-center",
-                        col.align === "right" && "justify-end"
+                        "h-9.5 py-2 font-semibold text-xs text-foreground/80 select-none",
+                        col.sortable && "cursor-pointer hover:text-foreground transition-colors",
+                        col.align === "center" && "text-center",
+                        col.align === "right" && "text-right",
+                        col.headClassName
                       )}
                     >
-                      <span>{col.header}</span>
-                      {col.sortable ? (
-                        isSorted ? (
-                          sortDirection === "asc" ? (
-                            <CaretUp className="size-3.5 text-orange-500 font-bold" />
-                          ) : (
-                            <CaretDown className="size-3.5 text-orange-500 font-bold" />
-                          )
-                        ) : (
-                          <CaretUpDown className="size-3 text-muted-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity" />
-                        )
-                      ) : null}
-                    </div>
-                  </TableHead>
-                )
-              })}
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {isLoading ? (
-              Array.from({ length: Math.min(pageSize, 5) }).map((_, idx) => (
-                <TableRow key={`skeleton-${idx}`}>
-                  {columns.map((col, cIdx) => (
-                    <TableCell key={`skeleton-cell-${cIdx}`} className="py-3">
-                      <Skeleton className="h-4 w-full max-w-[120px]" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : sortedData.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-48 text-center py-8"
-                >
-                  <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto text-muted-foreground">
-                    <TableIcon className="size-8 text-muted-foreground/40" />
-                    <p className="font-semibold text-foreground text-sm">{emptyTitle}</p>
-                    <p className="text-xs">{emptyDescription}</p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              paginatedData.map((item, index) => {
-                const itemKey = item.id || item[`${String(columns[0]?.accessorKey || "id")}`] || index
-                return (
-                  <TableRow
-                    key={String(itemKey)}
-                    onClick={() => onRowClick?.(item)}
-                    className={cn(
-                      "transition-colors",
-                      onRowClick && "cursor-pointer hover:bg-muted/40"
-                    )}
-                  >
-                    {columns.map((col) => (
-                      <TableCell
-                        key={col.key}
+                      <div
                         className={cn(
-                          "py-3 text-xs sm:text-sm",
-                          col.align === "center" && "text-center",
-                          col.align === "right" && "text-right",
-                          col.className
+                          "flex items-center gap-1",
+                          col.align === "center" && "justify-center",
+                          col.align === "right" && "justify-end"
                         )}
                       >
-                        {col.cell
-                          ? col.cell(item, index)
-                          : col.accessorKey
-                          ? String(item[col.accessorKey] ?? "-")
-                          : "-"}
+                        <span>{col.header}</span>
+                        {col.sortable ? (
+                          isSorted ? (
+                            sortDirection === "asc" ? (
+                              <CaretUp className="size-3.5 text-orange-500 font-bold" />
+                            ) : (
+                              <CaretDown className="size-3.5 text-orange-500 font-bold" />
+                            )
+                          ) : (
+                            <CaretUpDown className="size-3 text-muted-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          )
+                        ) : null}
+                      </div>
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            </TableHeader>
+
+            <TableBody>
+              {isLoading ? (
+                Array.from({ length: Math.min(pageSize, 5) }).map((_, idx) => (
+                  <TableRow key={`skeleton-${idx}`}>
+                    {columns.map((col, cIdx) => (
+                      <TableCell key={`skeleton-cell-${cIdx}`} className="py-3">
+                        <Skeleton className="h-4 w-full max-w-[120px]" />
                       </TableCell>
                     ))}
                   </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
+                ))
+              ) : sortedData.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-48 text-center py-8"
+                  >
+                    <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto text-muted-foreground">
+                      <TableIcon className="size-8 text-muted-foreground/40" />
+                      <p className="font-semibold text-foreground text-sm">{emptyTitle}</p>
+                      <p className="text-xs">{emptyDescription}</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedData.map((item, index) => {
+                  const itemKey = item.id || item[`${String(columns[0]?.accessorKey || "id")}`] || index
+                  return (
+                    <TableRow
+                      key={String(itemKey)}
+                      onClick={() => onRowClick?.(item)}
+                      className={cn(
+                        "transition-colors",
+                        onRowClick && "cursor-pointer hover:bg-muted/40"
+                      )}
+                    >
+                      {columns.map((col) => (
+                        <TableCell
+                          key={col.key}
+                          className={cn(
+                            "py-2.5 text-xs text-foreground",
+                            col.align === "center" && "text-center",
+                            col.align === "right" && "text-right",
+                            col.className
+                          )}
+                        >
+                          {col.cell
+                            ? col.cell(item, index)
+                            : col.accessorKey
+                            ? String(item[col.accessorKey] ?? "-")
+                            : "-"}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        )}
 
         {/* Footer: Pagination */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 pb-3 border-t border-border/80">

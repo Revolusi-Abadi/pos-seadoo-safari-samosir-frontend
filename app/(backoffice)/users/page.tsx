@@ -227,25 +227,23 @@ export default function UsersPage() {
         data={filteredUsers}
         isLoading={isLoading}
         searchPlaceholder="Cari nama, kode, atau username..."
-        filterSlot={
-          <Select
-            value={roleFilter}
-            onValueChange={(val) => {
-              if (val) setRoleFilter(val as (typeof roleFilterOptions)[number]["value"])
-            }}
-          >
-            <SelectTrigger className="w-full md:w-56" aria-label="Filter role pengguna">
-              <SelectValue placeholder="Pilih role" />
-            </SelectTrigger>
-            <SelectContent>
-              {roleFilterOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
+        filters={[
+          {
+            key: "role",
+            label: "Role Pengguna",
+            value: roleFilter,
+            onChange: (val) => setRoleFilter(val as (typeof roleFilterOptions)[number]["value"]),
+            options: roleFilterOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? users.length
+                  : users.filter((u) => String(u.role_id) === opt.value).length,
+            })),
+          },
+        ]}
+        onResetFilters={roleFilter !== "ALL" ? () => setRoleFilter("ALL") : undefined}
         actionSlot={
           <Button render={<Link href="/users/create" />}>
             <Plus className="size-4" /> Tambah Pengguna

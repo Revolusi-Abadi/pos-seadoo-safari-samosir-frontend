@@ -182,25 +182,23 @@ export default function CustomersPage() {
         data={filteredCustomers}
         isLoading={isLoading}
         searchPlaceholder="Cari nama, kode, no. identitas, atau telepon..."
-        filterSlot={
-          <Select
-            value={statusFilter}
-            onValueChange={(val) => {
-              if (val) setStatusFilter(val as (typeof statusFilterOptions)[number]["value"])
-            }}
-          >
-            <SelectTrigger className="w-full md:w-48" aria-label="Filter status pelanggan">
-              <SelectValue placeholder="Pilih status" />
-            </SelectTrigger>
-            <SelectContent>
-              {statusFilterOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
+        filters={[
+          {
+            key: "status",
+            label: "Status Pelanggan",
+            value: statusFilter,
+            onChange: (val) => setStatusFilter(val as (typeof statusFilterOptions)[number]["value"]),
+            options: statusFilterOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? customers.length
+                  : customers.filter((c) => (opt.value === "ACTIVE" ? c.is_active : !c.is_active)).length,
+            })),
+          },
+        ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
         actionSlot={
           <PermissionGate permission="CUSTOMER_MANAGE">
             <Button render={<Link href="/customers/create" />} className="bg-orange-500 text-white hover:bg-orange-600">
