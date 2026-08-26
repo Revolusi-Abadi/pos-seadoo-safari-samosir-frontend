@@ -698,8 +698,7 @@ export default function OperasionalPage({
         outlet_id: unit.outlet_id || null,
       })
       toast.success(
-        `Status armada ${unit.jetski_code || unit.jetski_name} berhasil diubah menjadi ${
-          targetStatus === "MAINTENANCE" ? "MAINTENANCE (Perawatan / Rusak)" : "AVAILABLE (Siap Berlayar)"
+        `Status armada ${unit.jetski_code || unit.jetski_name} berhasil diubah menjadi ${targetStatus === "MAINTENANCE" ? "MAINTENANCE (Perawatan / Rusak)" : "AVAILABLE (Siap Berlayar)"
         }`
       )
       loadAllData()
@@ -1541,6 +1540,87 @@ export default function OperasionalPage({
     },
   ]
 
+  const pageHeaderInfo = useMemo(() => {
+    if (type === "JETSKI") {
+      if (currentTab === "antrean") {
+        return {
+          category: "OPERASIONAL JETSKI",
+          title: "Antrean Safari Jetski",
+          description: "Pusat antrean check-in tiket dan pelepasan armada Safari Jetski.",
+        }
+      }
+      if (currentTab === "sesi-aktif") {
+        return {
+          category: "OPERASIONAL JETSKI",
+          title: "Sesi Jetski Aktif",
+          description: "Monitoring armada Jetski yang sedang berlayar di Danau Toba dan penyelesaian sewa.",
+        }
+      }
+      if (currentTab === "armada") {
+        return {
+          category: "OPERASIONAL JETSKI",
+          title: "Status Armada Jetski",
+          description: "Kesiapan unit fisik jetski, jam mesin (hour meter), dan status perawatan armada.",
+        }
+      }
+      return {
+        category: "OPERASIONAL JETSKI",
+        title: "Operasional Jetski",
+        description: "Pusat pelepasan armada Jetski, kontrol sesi berlayar aktif, pencatatan hour meter & BBM, dan pergantian unit rusak (Swap Jetski).",
+      }
+    }
+
+    if (type === "PARASAILING") {
+      if (currentTab === "antrean") {
+        return {
+          category: "OPERASIONAL PARASAILING",
+          title: "Antrean Parasailing",
+          description: "Pusat antrean check-in tiket terbang parasailing dan penugasan kru speedboat / drone.",
+        }
+      }
+      if (currentTab === "sesi-aktif") {
+        return {
+          category: "OPERASIONAL PARASAILING",
+          title: "Sesi Parasailing Aktif",
+          description: "Monitoring wahana parasailing yang sedang mengudara di Danau Toba dan konfirmasi pendaratan.",
+        }
+      }
+      return {
+        category: "OPERASIONAL PARASAILING",
+        title: "Operasional Parasailing",
+        description: "Pusat pelepasan wahana Parasailing, penugasan kru speedboat & pilot drone parasailing, serta monitoring sesi aktif.",
+      }
+    }
+
+    // Default ALL / Global
+    if (currentTab === "antrean") {
+      return {
+        category: "CONTROL ROOM & DERMAGA",
+        title: "Antrean Operasional",
+        description: "Pusat antrean pelepasan seluruh unit dan wahana wisata harian.",
+      }
+    }
+    if (currentTab === "sesi-aktif") {
+      return {
+        category: "CONTROL ROOM & DERMAGA",
+        title: "Sesi Berlayar & Terbang Aktif",
+        description: "Monitoring seluruh unit dan wahana yang sedang aktif berjalan di Danau Toba.",
+      }
+    }
+    if (currentTab === "armada") {
+      return {
+        category: "CONTROL ROOM & DERMAGA",
+        title: "Status Kesiapan Armada",
+        description: "Kesiapan unit fisik, status perawatan, dan jam operasional armada.",
+      }
+    }
+    return {
+      category: "CONTROL ROOM & DERMAGA",
+      title: "Operasional Harian",
+      description: "Pusat pelepasan unit (Check-In booking & walk-in), kontrol armada berlayar, dan penyelesaian sewa (Check-Out).",
+    }
+  }, [type, currentTab])
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -1548,17 +1628,13 @@ export default function OperasionalPage({
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
             <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              {type === "JETSKI" ? "DERMAGA & SAFARI JETSKI" : type === "PARASAILING" ? "DANAU & WAHANA PARASAILING" : "CONTROL ROOM & DERMAGA"}
+              {pageHeaderInfo.category}
             </p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-              {type === "JETSKI" ? "Operasional Jetski" : type === "PARASAILING" ? "Operasional Parasailing" : "Operasional Harian"}
+              {pageHeaderInfo.title}
             </h1>
             <p className="text-muted-foreground">
-              {type === "JETSKI"
-                ? "Pusat pelepasan armada Jetski, kontrol sesi berlayar aktif, pencatatan hour meter & BBM, dan pergantian unit rusak (Swap Jetski)."
-                : type === "PARASAILING"
-                  ? "Pusat pelepasan wahana Parasailing, penugasan kru speedboat & pilot drone parasailing, serta monitoring sesi aktif."
-                  : "Pusat pelepasan unit (Check-In booking & walk-in), kontrol armada berlayar, dan penyelesaian sewa (Check-Out)."}
+              {pageHeaderInfo.description}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1739,15 +1815,14 @@ export default function OperasionalPage({
               return (
                 <div
                   key={b.booking_id}
-                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
+                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:shadow-md transition-all"
                 >
                   <div className="space-y-3">
-                    {/* Top Bar: Booking Code & Status */}
+                    {/* Top Bar: Booking Code */}
                     <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
                       <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
                         {bookingCodeDisplay}
                       </span>
-                      <Badge variant="success">SIAP CHECK-IN</Badge>
                     </div>
 
                     {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
@@ -1907,17 +1982,14 @@ export default function OperasionalPage({
               return (
                 <div
                   key={b.booking_id}
-                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-sky-500/30 bg-card p-4 text-card-foreground shadow-xs hover:border-sky-500/60 hover:shadow-md transition-all"
+                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:shadow-md transition-all"
                 >
                   <div className="space-y-3">
-                    {/* Top Bar: Booking Code & Status */}
+                    {/* Top Bar: Booking Code */}
                     <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
-                      <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-sm">
+                      <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
                         {bookingCodeDisplay}
                       </span>
-                      <Badge variant={type === "PARASAILING" ? "parasailing" : "jetski"}>
-                        {type === "PARASAILING" ? "SEDANG TERBANG" : "SEDANG BERLAYAR"}
-                      </Badge>
                     </div>
 
                     {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
@@ -1935,7 +2007,7 @@ export default function OperasionalPage({
 
                       <div className="space-y-0.5 text-muted-foreground text-[11px]">
                         <div className="flex items-center gap-1.5">
-                          <Clock className="size-3.5 text-sky-500 shrink-0" />
+                          <Clock className="size-3.5 text-orange-500 shrink-0" />
                           <span>Sesi Sedang Berjalan</span>
                         </div>
                         {bOps[0]?.start_time ? (
@@ -2049,7 +2121,7 @@ export default function OperasionalPage({
               return (
                 <div
                   key={unit.jetski_id}
-                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
+                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:shadow-md transition-all"
                 >
                   <div className="space-y-3">
                     {/* Top Bar */}
@@ -2058,9 +2130,6 @@ export default function OperasionalPage({
                         <Waves className="size-4 text-orange-500" />
                         <p className="text-base font-bold truncate">{unit.jetski_name}</p>
                       </div>
-                      <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>
-                        {unit.status}
-                      </Badge>
                     </div>
 
                     {/* Content */}

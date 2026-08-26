@@ -1754,7 +1754,7 @@ export default function PembayaranPage() {
           return (
             <div
               key={item.booking_id}
-              className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
+              className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:shadow-md transition-all"
             >
               <div className="space-y-3">
                 {/* Top Bar: Booking ID & Badge Status */}
