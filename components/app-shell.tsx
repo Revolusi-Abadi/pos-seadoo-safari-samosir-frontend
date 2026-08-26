@@ -9,6 +9,7 @@ import {
   Buildings,
   CalendarBlank,
   CalendarCheck,
+  Clock,
   CreditCard,
   CurrencyCircleDollar,
   Drop,
@@ -27,6 +28,7 @@ import {
   Users,
   Wallet,
   Waves,
+  Wrench,
 } from "@phosphor-icons/react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -90,11 +92,24 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
-    groupLabel: "Operasional",
+    groupLabel: "Operasional Safari Jetski",
+    items: [
+      { href: "/operasional-jetski/antrean", label: "Antrean Jetski", icon: CalendarCheck, permission: "OPERATION_VIEW" },
+      { href: "/operasional-jetski/sesi-aktif", label: "Sesi Berlayar", icon: Waves, permission: "OPERATION_VIEW" },
+      { href: "/operasional-jetski/armada", label: "Status Armada", icon: Wrench, permission: "OPERATION_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Operasional Parasailing",
+    items: [
+      { href: "/operasional-parasailing/antrean", label: "Antrean Parasailing", icon: CalendarCheck, permission: "OPERATION_VIEW" },
+      { href: "/operasional-parasailing/sesi-aktif", label: "Sesi Terbang", icon: Parachute, permission: "OPERATION_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Antrean Global",
     items: [
       { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "OPERATION_VIEW" },
-      { href: "/operasional-jetski", label: "Ops Safari Jetski", icon: Waves, permission: "OPERATION_VIEW" },
-      { href: "/operasional-parasailing", label: "Ops Parasailing", icon: Parachute, permission: "OPERATION_VIEW" },
     ],
   },
   {
@@ -134,9 +149,14 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reservasi": ["Transaksi", "Reservasi & Penjadwalan"],
   "/pembayaran": ["Transaksi", "Pembayaran Kasir POS"],
   "/update-paket": ["Transaksi", "Update Paket"],
-  "/antrean": ["Operasional", "Antrean Booking"],
-  "/operasional-jetski": ["Operasional", "Operasional Safari Jetski"],
-  "/operasional-parasailing": ["Operasional", "Operasional Parasailing"],
+  "/antrean": ["Operasional", "Antrean Booking Global"],
+  "/operasional-jetski": ["Operasional", "Safari Jetski"],
+  "/operasional-jetski/antrean": ["Operasional", "Safari Jetski", "Antrean Booking"],
+  "/operasional-jetski/sesi-aktif": ["Operasional", "Safari Jetski", "Sesi Berlayar Aktif"],
+  "/operasional-jetski/armada": ["Operasional", "Safari Jetski", "Status Armada Jetski"],
+  "/operasional-parasailing": ["Operasional", "Parasailing"],
+  "/operasional-parasailing/antrean": ["Operasional", "Parasailing", "Antrean Terbang"],
+  "/operasional-parasailing/sesi-aktif": ["Operasional", "Parasailing", "Sesi Terbang Aktif"],
   "/jetski": ["Master Data", "Armada Jetski"],
   "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
   "/rates": ["Master Data", "Tarif Wisata"],

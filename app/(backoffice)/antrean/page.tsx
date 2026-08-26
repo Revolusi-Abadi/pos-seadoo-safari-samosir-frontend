@@ -21,7 +21,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
-import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
 import {
   Select,
@@ -342,42 +341,6 @@ export default function AntreanPage() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-
-      {/* Metrics Header */}
-      <MetricCardGrid cols={4}>
-        <MetricCard
-          title="Total Antrean"
-          value={metrics.total}
-          description="Reservasi aktif hari ini"
-          tone="orange"
-          icon={<CalendarCheck className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Siap Check-In"
-          value={metrics.ready}
-          description="Lunas atau DP terbayar"
-          tone="emerald"
-          icon={<CheckCircle className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Belum Bayar"
-          value={metrics.unpaid}
-          description="Wajib ke kasir pembayaran"
-          tone="amber"
-          icon={<CreditCard className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Lewat Jadwal"
-          value={metrics.expired}
-          description="Melewati jam selesai sewa"
-          tone="rose"
-          icon={<XCircle className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-      </MetricCardGrid>
 
       {/* Main Table */}
       <DataTable

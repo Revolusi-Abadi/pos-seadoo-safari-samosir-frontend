@@ -1,5 +1,5 @@
 import OperasionalPage from "@/components/shared-operasional"
 
-export default function JetskiOps() {
-  return <OperasionalPage type="JETSKI" />
+export default function OperasionalJetskiPage() {
+  return <OperasionalPage type="JETSKI" activeTab="antrean" />
 }

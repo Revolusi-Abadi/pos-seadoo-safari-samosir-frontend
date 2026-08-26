@@ -21,6 +21,7 @@ import {
 } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import { BookingDetailModal } from "@/components/booking-detail-modal"
@@ -38,7 +39,6 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
 import { type ColumnDef, DataTable } from "@/components/ui/data-table"
 import {
@@ -135,7 +135,25 @@ export function isBookingScheduleExpired(booking: Booking): boolean {
   return !isNaN(endTime) && endTime < Date.now()
 }
 
-export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETSKI" | "PARASAILING" }) {
+export default function OperasionalPage({
+  type = "ALL",
+  activeTab: controlledTab,
+}: {
+  type?: "ALL" | "JETSKI" | "PARASAILING"
+  activeTab?: "antrean" | "sesi-aktif" | "armada"
+}) {
+  const [internalTab, setInternalTab] = useState<"antrean" | "sesi-aktif" | "armada">(controlledTab || "antrean")
+  const currentTab = controlledTab || internalTab
+  const router = useRouter()
+
+  function handleTabChange(nextTab: string) {
+    setInternalTab(nextTab as any)
+    if (type === "JETSKI") {
+      router.push(`/operasional-jetski/${nextTab}`)
+    } else if (type === "PARASAILING") {
+      router.push(`/operasional-parasailing/${nextTab}`)
+    }
+  }
   const [jetskis, setJetskis] = useState<Jetski[]>([])
   // We use any[] here temporarily to act as a union of JetskiOperation & ParasailingOperation mapped with service_type
   const [operations, setOperations] = useState<any[]>([])
@@ -250,8 +268,8 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
           ...(parasailingOps || []).map(o => ({...o, service_type: "PARASAILING"}))
         ] as any[]
         
-        // Filter only IN_USE ops
-        setOperations(combinedOps.filter(o => o.status === "IN_USE"))
+        // Simpan seluruh operasi (IN_USE dan COMPLETED) untuk perhitungan akurat sisa wahana
+        setOperations(combinedOps)
         
         setActiveBookings(bookingList)
         setCaptains(capList || [])
@@ -291,7 +309,7 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
       const bookingOps = operations.filter(
         (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
       )
-      const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || op.jetski_id).length
+      const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
       const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
 
       const details = b.details || []
@@ -308,6 +326,12 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
       // Jika seluruh item telah ter-check-in / selesai, jangan tampilkan di antrean check-in
       if (remainingJetski === 0 && remainingParasailing === 0) return false
 
+      // Isolasi Halaman:
+      // - Di Halaman Safari Jetski: hanya tampil jika kuota Jetski masih tersisa
+      if (type === "JETSKI" && remainingJetski === 0) return false
+      // - Di Halaman Parasailing: hanya tampil jika kuota Parasailing masih tersisa
+      if (type === "PARASAILING" && remainingParasailing === 0) return false
+
       // Hanya booking yang SUDAH LUNAS (PAID) yang siap Check-In
       const payInfo = getBookingPaymentInfo(b)
       if (payInfo.status !== "PAID") return false
@@ -321,7 +345,7 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
       }
       return true
     })
-  }, [activeBookings, operations, bookingSearch])
+  }, [activeBookings, operations, bookingSearch, type])
 
   // Count pending check-in bookings per service
   const checkInJetskiCount = useMemo(() => {
@@ -1188,22 +1212,36 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
       key: "services",
       header: "Paket / Wahana Dipesan",
       cell: (b) => {
-        const hasJetski = b.details?.some((d) => d.item_type === "JETSKI")
-        const hasParasailing = b.details?.some((d) => d.item_type === "PARASAILING")
-        const hasDrone = b.details?.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
+        const bookingOps = operations.filter(
+          (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+        )
+        const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
+        const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+
+        const details = b.details || []
+        const totalJetskiOrdered = details
+          .filter((d) => d.item_type === "JETSKI")
+          .reduce((sum, d) => sum + (d.quantity || 1), 0)
+        const totalParasailingOrdered = details
+          .filter((d) => d.item_type === "PARASAILING")
+          .reduce((sum, d) => sum + (d.quantity || 1), 0)
+
+        const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
+        const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
+        const hasDrone = details.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
 
         return (
           <div className="flex items-center gap-1.5 flex-wrap">
-            {hasJetski ? (
+            {remainingJetski > 0 ? (
               <Badge variant="jetski" size="sm">
                 <Waves className="size-3 mr-1" />
-                <span>{b.details?.filter((d) => d.item_type === "JETSKI").reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Jetski</span>
+                <span>{remainingJetski} Jetski</span>
               </Badge>
             ) : null}
-            {hasParasailing ? (
+            {remainingParasailing > 0 ? (
               <Badge variant="parasailing" size="sm">
                 <Parachute className="size-3 mr-1" />
-                <span>{b.details?.filter((d) => d.item_type === "PARASAILING").reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Parasailing</span>
+                <span>{remainingParasailing} Parasailing</span>
               </Badge>
             ) : null}
             {hasDrone ? (
@@ -1368,6 +1406,137 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
     },
   ]
 
+  const armadaColumns: ColumnDef<Jetski>[] = [
+    {
+      key: "jetski_name",
+      header: "Unit Jetski",
+      cell: (unit) => (
+        <div className="flex items-center gap-2.5">
+          <div className="size-8 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+            <Waves className="size-4" />
+          </div>
+          <div>
+            <p className="font-bold text-foreground text-sm">{unit.jetski_name}</p>
+            <p className="font-mono text-[11px] text-muted-foreground">{unit.jetski_code}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status Armada",
+      cell: (unit) => (
+        <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>
+          {unit.status}
+        </Badge>
+      ),
+    },
+    {
+      key: "customer",
+      header: "Tamu / Penggunaan",
+      cell: (unit) => {
+        const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
+        const isAvailable = unit.status === "AVAILABLE"
+        const isMaintenance = unit.status === "MAINTENANCE" || unit.status === "OUT_OF_SERVICE"
+        const matchBooking = activeBookings.find(
+          (b) =>
+            b.status !== "COMPLETED" &&
+            b.status !== "CANCELLED" &&
+            b.details?.some((d) => d.jetski?.jetski_id === unit.jetski_id)
+        )
+        const customerName =
+          op?.customer?.customer_name ||
+          op?.booking?.customer?.customer_name ||
+          matchBooking?.customer?.customer_name ||
+          (isAvailable
+            ? "Siap Digunakan"
+            : isMaintenance
+            ? "Dalam Perawatan"
+            : "Customer Walk-in")
+
+        return (
+          <span
+            className={cn(
+              "text-xs font-semibold truncate",
+              isAvailable
+                ? "text-emerald-600 dark:text-emerald-400"
+                : isMaintenance
+                ? "text-rose-500"
+                : "text-foreground"
+            )}
+          >
+            {customerName}
+          </span>
+        )
+      },
+    },
+    {
+      key: "hour_meter",
+      header: "Hour Meter & Waktu",
+      cell: (unit) => {
+        const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
+        return (
+          <div className="text-xs space-y-0.5">
+            <p className="font-mono font-medium text-foreground">{unit.hour_meter} Jam</p>
+            {op?.start_time ? (
+              <p className="text-[11px] text-muted-foreground">
+                Mulai: {new Date(op.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+              </p>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
+      key: "action",
+      header: "Aksi Armada",
+      align: "right",
+      cell: (unit) => {
+        const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
+        const isAvailable = unit.status === "AVAILABLE"
+        const isInUse = unit.status === "IN_USE"
+
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <PermissionGate permission="OPERATION_EXECUTE">
+              {isAvailable ? (
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenCheckInJetski(unit)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs h-8"
+                >
+                  <NavigationArrow className="size-3.5" /> Check-In
+                </Button>
+              ) : isInUse ? (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    onClick={() => handleOpenCheckOutJetski(unit)}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold h-8"
+                  >
+                    Check-Out
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => op && handleOpenSwapUnit(op)}
+                    className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 h-8"
+                  >
+                    <Wrench className="size-3.5" /> Ganti Unit
+                  </Button>
+                </div>
+              ) : (
+                <Badge variant="outline" className="opacity-60 text-xs">
+                  {unit.status}
+                </Badge>
+              )}
+            </PermissionGate>
+          </div>
+        )
+      },
+    },
+  ]
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -1419,44 +1588,6 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-
-      {/* Metric Cards Summary */}
-      <MetricCardGrid cols={type === "PARASAILING" ? 3 : 4}>
-        <MetricCard
-          title={type === "PARASAILING" ? "Antrean Siap Terbang" : "Antrean Siap Lepas"}
-          value={summary.readyBookings}
-          description="Booking lunas / DP siap berangkat"
-          tone="amber"
-          icon={<CalendarCheck className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title={type === "PARASAILING" ? "Sedang Terbang" : "Sedang Berlayar"}
-          value={summary.inUse}
-          description={type === "PARASAILING" ? "Sesi parasailing aktif" : "Sesi aktif di perairan"}
-          tone="sky"
-          icon={type === "PARASAILING" ? <Parachute className="size-5 text-indigo-500" weight="duotone" /> : <Waves className="size-5 text-sky-500" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Menunggu Pelunasan"
-          value={summary.unsettledCount}
-          description="Pasca-sewa sisa DP"
-          tone={summary.unsettledCount > 0 ? "rose" : "neutral"}
-          icon={<HandCoins className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        {type !== "PARASAILING" ? (
-          <MetricCard
-            title="Armada Siaga (Ready)"
-            value={summary.available}
-            description="Standby siap disewakan"
-            tone="emerald"
-            icon={<CheckCircle className="size-5" weight="duotone" />}
-            isLoading={isLoading}
-          />
-        ) : null}
-      </MetricCardGrid>
 
       {/* VIEW: Menunggu Pelunasan Pasca-Sewa (Status DP Only) */}
       {unsettledBookings.length > 0 ? (
@@ -1527,491 +1658,474 @@ export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETS
         </Card>
       ) : null}
 
-      {/* CARD OPERASIONAL TERPADU (Tabs: Antrean Booking | Sesi Berlayar Aktif | Status Armada) */}
-      <Card className={sectionCardClass}>
-        <Tabs defaultValue="antrean" className="w-full">
-          <CardHeader className="border-b border-border/80 p-2.5 sm:p-3">
-            <div className="flex items-center overflow-x-auto no-scrollbar max-w-full">
-              <TabsList className="inline-flex w-full sm:w-auto shrink-0 min-w-max">
-                <TabsTrigger value="antrean" className="gap-1.5 px-3 whitespace-nowrap">
-                  <CalendarCheck className="size-4 text-orange-500 shrink-0" />
-                  <span className="sm:hidden">Antrean</span>
-                  <span className="hidden sm:inline">{type === "PARASAILING" ? "Antrean Terbang" : "Antrean Booking"}</span>
-                </TabsTrigger>
-                <TabsTrigger value="sesi-aktif" className="gap-1.5 px-3 whitespace-nowrap">
-                  {type === "PARASAILING" ? <Parachute className="size-4 text-indigo-500 shrink-0" /> : <Waves className="size-4 text-sky-500 shrink-0" />}
-                  <span className="sm:hidden">{type === "PARASAILING" ? "Terbang" : "Berlayar"}</span>
-                  <span className="hidden sm:inline">{type === "PARASAILING" ? "Sesi Terbang Aktif" : "Sesi Berlayar Aktif"}</span>
-                </TabsTrigger>
-                {type !== "PARASAILING" && (
-                  <TabsTrigger value="armada" className="gap-1.5 px-3 whitespace-nowrap">
-                    <Wrench className="size-4 text-emerald-500 shrink-0" />
-                    <span className="sm:hidden">Armada</span>
-                    <span className="hidden sm:inline">Status Armada Jetski</span>
-                  </TabsTrigger>
+      {/* KONTEN OPERASIONAL: Render Langsung Sesuai Halaman / Sub-Route */}
+
+      {/* 1. Antrean Booking */}
+      {currentTab === "antrean" && (
+        <div className="space-y-4">
+          {/* Sub-Filter Switcher Layanan Check-In (Hanya untuk tipe ALL) */}
+          {type === "ALL" ? (
+            <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setCheckInServiceFilter("ALL")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  checkInServiceFilter === "ALL"
+                    ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
-              </TabsList>
+              >
+                <span>Semua ({pendingCheckInBookings.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCheckInServiceFilter("JETSKI")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  checkInServiceFilter === "JETSKI"
+                    ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Waves className="size-3.5 text-sky-500" />
+                <span>Safari Jetski ({checkInJetskiCount})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCheckInServiceFilter("PARASAILING")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  checkInServiceFilter === "PARASAILING"
+                    ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Parachute className="size-3.5 text-indigo-500" />
+                <span>Parasailing ({checkInParasailingCount})</span>
+              </button>
             </div>
-          </CardHeader>
+          ) : null}
 
-          {/* TAB 1: Antrean Booking (Dual Mode DataTable) */}
-          <TabsContent value="antrean">
-            <CardContent className="space-y-4 pt-4">
-              {/* Sub-Filter Switcher Layanan Check-In */}
-              {type === "ALL" ? (
-                <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setCheckInServiceFilter("ALL")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      checkInServiceFilter === "ALL"
-                        ? "bg-background text-foreground shadow-xs border border-border font-bold"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <span>Semua ({pendingCheckInBookings.length})</span>
-                  </button>
+          <DataTable
+            title={type === "PARASAILING" ? "Antrean Wahana Parasailing" : type === "JETSKI" ? "Antrean Safari Jetski" : "Antrean Booking"}
+            icon={null}
+            description={null}
+            columns={antreanColumns}
+            data={displayedCheckInBookings}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama tamu atau nomor booking..."
+            searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
+            allowViewSwitch={true}
+            defaultViewMode="grid"
+            renderCard={(b) => {
+              const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
+              const bookingDateDisplay = formatWibDate(b.start_time || b.booking_date)
+              const bookingOps = operations.filter(
+                (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+              )
+              const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
+              const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
 
-                  <button
-                    type="button"
-                    onClick={() => setCheckInServiceFilter("JETSKI")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      checkInServiceFilter === "JETSKI"
-                        ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Waves className="size-3.5 text-sky-500" />
-                    <span>Safari Jetski ({checkInJetskiCount})</span>
-                  </button>
+              const details = b.details || []
+              const totalJetskiOrdered = details
+                .filter((d) => d.item_type === "JETSKI")
+                .reduce((sum, d) => sum + (d.quantity || 1), 0)
+              const totalParasailingOrdered = details
+                .filter((d) => d.item_type === "PARASAILING")
+                .reduce((sum, d) => sum + (d.quantity || 1), 0)
 
-                  <button
-                    type="button"
-                    onClick={() => setCheckInServiceFilter("PARASAILING")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      checkInServiceFilter === "PARASAILING"
-                        ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Parachute className="size-3.5 text-indigo-500" />
-                    <span>Parasailing ({checkInParasailingCount})</span>
-                  </button>
-                </div>
-              ) : null}
+              const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
+              const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
+              const hasDrone = details.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
 
-              <DataTable
-                title={type === "PARASAILING" ? "Antrean Wahana Parasailing" : "Antrean Safari Jetski"}
-                icon={null}
-                description={null}
-                columns={antreanColumns}
-                data={displayedCheckInBookings}
-                isLoading={isLoading}
-                searchPlaceholder="Cari nama tamu atau nomor booking..."
-                searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
-                allowViewSwitch={true}
-                defaultViewMode="grid"
-                renderCard={(b) => {
-                  const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
-                  const bookingDateDisplay = formatWibDate(b.start_time || b.booking_date)
-                  const hasJetski = b.details?.some((d) => d.item_type === "JETSKI")
-                  const hasParasailing = b.details?.some((d) => d.item_type === "PARASAILING")
-                  const hasDrone = b.details?.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
+              return (
+                <div
+                  key={b.booking_id}
+                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
+                >
+                  <div className="space-y-3">
+                    {/* Top Bar: Booking Code & Status */}
+                    <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
+                      <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
+                        {bookingCodeDisplay}
+                      </span>
+                      <Badge variant="success">SIAP CHECK-IN</Badge>
+                    </div>
 
-                  return (
-                    <div
-                      key={b.booking_id}
-                      className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
-                    >
-                      <div className="space-y-3">
-                        {/* Top Bar: Booking Code & Status */}
-                        <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
-                          <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
-                            {bookingCodeDisplay}
-                          </span>
-                          <Badge variant="success">SIAP CHECK-IN</Badge>
-                        </div>
-
-                        {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
-                        <div className="space-y-2 text-xs">
-                          <div>
-                            <p className="font-bold text-foreground text-sm truncate">
-                              {b.customer?.customer_name || "Tamu Walk-in"}
-                            </p>
-                            {b.customer?.phone_number ? (
-                              <p className="font-mono text-[11px] text-muted-foreground mt-0.5">
-                                {b.customer.phone_number}
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="space-y-0.5 text-muted-foreground text-[11px]">
-                            <div className="flex items-center gap-1.5">
-                              <CalendarCheck className="size-3.5 text-primary shrink-0" />
-                              <span>{bookingDateDisplay}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 font-mono text-muted-foreground/80 pl-5">
-                              <Clock className="size-3 shrink-0" />
-                              <span>
-                                {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Service Badges */}
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {hasJetski ? (
-                            <Badge variant="jetski" size="sm">
-                              <Waves className="size-3 mr-1" />
-                              <span>{b.details?.filter((d) => d.item_type === "JETSKI").reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Jetski</span>
-                            </Badge>
-                          ) : null}
-                          {hasParasailing ? (
-                            <Badge variant="parasailing" size="sm">
-                              <Parachute className="size-3 mr-1" />
-                              <span>{b.details?.filter((d) => d.item_type === "PARASAILING").reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Parasailing</span>
-                            </Badge>
-                          ) : null}
-                          {hasDrone ? (
-                            <Badge variant="drone" size="sm">
-                              <AirplaneTilt className="size-3 mr-1" />
-                              <span>Drone</span>
-                            </Badge>
-                          ) : null}
-                        </div>
+                    {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
+                    <div className="space-y-2 text-xs">
+                      <div>
+                        <p className="font-bold text-foreground text-sm truncate">
+                          {b.customer?.customer_name || "Tamu Walk-in"}
+                        </p>
+                        {b.customer?.phone_number ? (
+                          <p className="font-mono text-[11px] text-muted-foreground mt-0.5">
+                            {b.customer.phone_number}
+                          </p>
+                        ) : null}
                       </div>
 
-                      {/* Action Buttons */}
-                      <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-border/60">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSelectedBookingForDetail(b)
-                            setDetailModalOpen(true)
-                          }}
-                          className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
-                        >
-                          <Eye className="size-3.5" />
-                          <span>Detail</span>
-                        </Button>
-                        <PermissionGate permission="OPERATION_EXECUTE">
-                          <Button
-                            size="sm"
-                            onClick={() => handleOpenCheckInBooking(b)}
-                            className="w-full font-semibold gap-1 text-xs shadow-xs"
-                          >
-                            <NavigationArrow className="size-3.5" />
-                            <span>Check-In</span>
-                          </Button>
-                        </PermissionGate>
+                      <div className="space-y-0.5 text-muted-foreground text-[11px]">
+                        <div className="flex items-center gap-1.5">
+                          <CalendarCheck className="size-3.5 text-primary shrink-0" />
+                          <span>{bookingDateDisplay}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 font-mono text-muted-foreground/80 pl-5">
+                          <Clock className="size-3 shrink-0" />
+                          <span>
+                            {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  )
-                }}
-              />
-            </CardContent>
-          </TabsContent>
 
-          {/* TAB 2: Sesi Berlayar / Sesi Terbang Aktif (Dual Mode DataTable) */}
-          <TabsContent value="sesi-aktif">
-            <CardContent className="pt-4 space-y-4">
-              {/* Sub-Filter Switcher Layanan Sesi Aktif */}
-              {type === "ALL" ? (
-                <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setSailingServiceFilter("ALL")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      sailingServiceFilter === "ALL"
-                        ? "bg-background text-foreground shadow-xs border border-border font-bold"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <span>Semua ({activeSailingBookings.length})</span>
-                  </button>
+                    {/* Service Badges (Only show remaining pending units) */}
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {remainingJetski > 0 ? (
+                        <Badge variant="jetski" size="sm">
+                          <Waves className="size-3 mr-1" />
+                          <span>{remainingJetski} Jetski</span>
+                        </Badge>
+                      ) : null}
+                      {remainingParasailing > 0 ? (
+                        <Badge variant="parasailing" size="sm">
+                          <Parachute className="size-3 mr-1" />
+                          <span>{remainingParasailing} Parasailing</span>
+                        </Badge>
+                      ) : null}
+                      {hasDrone ? (
+                        <Badge variant="drone" size="sm">
+                          <AirplaneTilt className="size-3 mr-1" />
+                          <span>Drone</span>
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setSailingServiceFilter("JETSKI")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      sailingServiceFilter === "JETSKI"
-                        ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Waves className="size-3.5 text-sky-500" />
-                    <span>Safari Jetski ({sailingJetskiCount})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSailingServiceFilter("PARASAILING")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
-                      sailingServiceFilter === "PARASAILING"
-                        ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Parachute className="size-3.5 text-indigo-500" />
-                    <span>Parasailing ({sailingParasailingCount})</span>
-                  </button>
-                </div>
-              ) : null}
-
-              <DataTable
-                title={type === "PARASAILING" ? "Sesi Terbang Parasailing Aktif" : "Sesi Safari Jetski Aktif"}
-                icon={null}
-                description={null}
-                columns={sailingColumns}
-                data={displayedSailingBookings}
-                isLoading={isLoading}
-                searchPlaceholder="Cari nama tamu atau nomor booking..."
-                searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
-                allowViewSwitch={true}
-                defaultViewMode="grid"
-                renderCard={(b) => {
-                  const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
-                  const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
-                  const jetskiOpsCount = bOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
-                  const parasailingOpsCount = bOps.filter((op) => op.service_type === "PARASAILING").length
-
-                  return (
-                    <div
-                      key={b.booking_id}
-                      className="flex flex-col justify-between space-y-3.5 rounded-xl border border-sky-500/30 bg-card p-4 text-card-foreground shadow-xs hover:border-sky-500/60 hover:shadow-md transition-all"
+                  {/* Action Buttons */}
+                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-border/60">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedBookingForDetail(b)
+                        setDetailModalOpen(true)
+                      }}
+                      className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
                     >
-                      <div className="space-y-3">
-                        {/* Top Bar: Booking Code & Status */}
-                        <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
-                          <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-sm">
-                            {bookingCodeDisplay}
-                          </span>
-                          <Badge variant={type === "PARASAILING" ? "parasailing" : "jetski"}>
-                            {type === "PARASAILING" ? "SEDANG TERBANG" : "SEDANG BERLAYAR"}
-                          </Badge>
-                        </div>
+                      <Eye className="size-3.5" />
+                      <span>Detail</span>
+                    </Button>
+                    <PermissionGate permission="OPERATION_EXECUTE">
+                      <Button
+                        size="sm"
+                        onClick={() => handleOpenCheckInBooking(b)}
+                        className="w-full font-semibold gap-1 text-xs shadow-xs"
+                      >
+                        <NavigationArrow className="size-3.5" />
+                        <span>Check-In</span>
+                      </Button>
+                    </PermissionGate>
+                  </div>
+                </div>
+              )
+            }}
+          />
+        </div>
+      )}
 
-                        {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
-                        <div className="space-y-2 text-xs">
-                          <div>
-                            <p className="font-bold text-foreground text-sm truncate">
-                              {b.customer?.customer_name || "Tamu"}
-                            </p>
-                            {b.customer?.phone_number ? (
-                              <p className="font-mono text-[11px] text-muted-foreground mt-0.5">
-                                {b.customer.phone_number}
-                              </p>
-                            ) : null}
-                          </div>
+      {/* 2. Sesi Berlayar / Sesi Terbang Aktif */}
+      {currentTab === "sesi-aktif" && (
+        <div className="space-y-4">
+          {/* Sub-Filter Switcher Layanan Sesi Aktif (Hanya untuk tipe ALL) */}
+          {type === "ALL" ? (
+            <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setSailingServiceFilter("ALL")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  sailingServiceFilter === "ALL"
+                    ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span>Semua ({activeSailingBookings.length})</span>
+              </button>
 
-                          <div className="space-y-0.5 text-muted-foreground text-[11px]">
-                            <div className="flex items-center gap-1.5">
-                              <Clock className="size-3.5 text-sky-500 shrink-0" />
-                              <span>Sesi Sedang Berjalan</span>
-                            </div>
-                            {bOps[0]?.start_time ? (
-                              <div className="flex items-center gap-1.5 font-mono text-muted-foreground/80 pl-5">
-                                <span>Mulai: {formatWibTime(bOps[0].start_time)}</span>
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
+              <button
+                type="button"
+                onClick={() => setSailingServiceFilter("JETSKI")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  sailingServiceFilter === "JETSKI"
+                    ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Waves className="size-3.5 text-sky-500" />
+                <span>Safari Jetski ({sailingJetskiCount})</span>
+              </button>
 
-                        {/* Active Services Badges */}
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {jetskiOpsCount > 0 ? (
-                            <Badge variant="jetski" size="sm">
-                              <Waves className="size-3 mr-1" />
-                              <span>{jetskiOpsCount} Jetski</span>
-                            </Badge>
-                          ) : null}
-                          {parasailingOpsCount > 0 ? (
-                            <Badge variant="parasailing" size="sm">
-                              <Parachute className="size-3 mr-1" />
-                              <span>{parasailingOpsCount} Parasailing</span>
-                            </Badge>
-                          ) : null}
-                        </div>
+              <button
+                type="button"
+                onClick={() => setSailingServiceFilter("PARASAILING")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  sailingServiceFilter === "PARASAILING"
+                    ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Parachute className="size-3.5 text-indigo-500" />
+                <span>Parasailing ({sailingParasailingCount})</span>
+              </button>
+            </div>
+          ) : null}
+
+          <DataTable
+            title={type === "PARASAILING" ? "Sesi Terbang Parasailing Aktif" : type === "JETSKI" ? "Sesi Safari Jetski Aktif" : "Sesi Berlayar Aktif"}
+            icon={null}
+            description={null}
+            columns={sailingColumns}
+            data={displayedSailingBookings}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama tamu atau nomor booking..."
+            searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
+            allowViewSwitch={true}
+            defaultViewMode="grid"
+            renderCard={(b) => {
+              const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
+              const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
+              const jetskiOpsCount = bOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
+              const parasailingOpsCount = bOps.filter((op) => op.service_type === "PARASAILING").length
+
+              return (
+                <div
+                  key={b.booking_id}
+                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-sky-500/30 bg-card p-4 text-card-foreground shadow-xs hover:border-sky-500/60 hover:shadow-md transition-all"
+                >
+                  <div className="space-y-3">
+                    {/* Top Bar: Booking Code & Status */}
+                    <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
+                      <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-sm">
+                        {bookingCodeDisplay}
+                      </span>
+                      <Badge variant={type === "PARASAILING" ? "parasailing" : "jetski"}>
+                        {type === "PARASAILING" ? "SEDANG TERBANG" : "SEDANG BERLAYAR"}
+                      </Badge>
+                    </div>
+
+                    {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
+                    <div className="space-y-2 text-xs">
+                      <div>
+                        <p className="font-bold text-foreground text-sm truncate">
+                          {b.customer?.customer_name || "Tamu"}
+                        </p>
+                        {b.customer?.phone_number ? (
+                          <p className="font-mono text-[11px] text-muted-foreground mt-0.5">
+                            {b.customer.phone_number}
+                          </p>
+                        ) : null}
                       </div>
 
-                      {/* Action Buttons */}
-                      <div className="space-y-1.5 pt-2 border-t border-border/60">
-                        <PermissionGate permission="OPERATION_EXECUTE">
-                          <Button
-                            size="sm"
-                            onClick={() => handleOpenCheckOutBooking(b)}
-                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs shadow-xs"
-                          >
-                            <CheckCircle className="size-3.5" />
-                            <span>Check-Out (Selesai)</span>
-                          </Button>
-                        </PermissionGate>
+                      <div className="space-y-0.5 text-muted-foreground text-[11px]">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="size-3.5 text-sky-500 shrink-0" />
+                          <span>Sesi Sedang Berjalan</span>
+                        </div>
+                        {bOps[0]?.start_time ? (
+                          <div className="flex items-center gap-1.5 font-mono text-muted-foreground/80 pl-5">
+                            <span>Mulai: {formatWibTime(bOps[0].start_time)}</span>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
 
+                    {/* Active Services Badges */}
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {jetskiOpsCount > 0 ? (
+                        <Badge variant="jetski" size="sm">
+                          <Waves className="size-3 mr-1" />
+                          <span>{jetskiOpsCount} Jetski</span>
+                        </Badge>
+                      ) : null}
+                      {parasailingOpsCount > 0 ? (
+                        <Badge variant="parasailing" size="sm">
+                          <Parachute className="size-3 mr-1" />
+                          <span>{parasailingOpsCount} Parasailing</span>
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="space-y-1.5 pt-2 border-t border-border/60">
+                    <PermissionGate permission="OPERATION_EXECUTE">
+                      <Button
+                        size="sm"
+                        onClick={() => handleOpenCheckOutBooking(b)}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs shadow-xs"
+                      >
+                        <CheckCircle className="size-3.5" />
+                        <span>Check-Out (Selesai)</span>
+                      </Button>
+                    </PermissionGate>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedBookingForDetail(b)
+                          setDetailModalOpen(true)
+                        }}
+                        className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                      >
+                        <Eye className="size-3.5" />
+                        <span>Detail</span>
+                      </Button>
+                      <PermissionGate permission="OPERATION_EXECUTE">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleOpenExtend(b)}
+                          className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                        >
+                          <Clock className="size-3.5" />
+                          <span>Extend</span>
+                        </Button>
+                      </PermissionGate>
+                    </div>
+                  </div>
+                </div>
+              )
+            }}
+          />
+        </div>
+      )}
+
+      {/* 3. Status Seluruh Armada Jetski (DataTable Dual Mode) */}
+      {currentTab === "armada" && (
+        <div className="space-y-4">
+          <DataTable
+            title="Status Armada Jetski"
+            icon={null}
+            description={null}
+            columns={armadaColumns}
+            data={sortedJetskis}
+            isLoading={isLoading}
+            searchPlaceholder="Cari kode unit, nama jetski, atau status..."
+            searchableKey={(unit) => `${unit.jetski_name} ${unit.jetski_code} ${unit.status}`}
+            allowViewSwitch={true}
+            defaultViewMode="grid"
+            renderCard={(unit) => {
+              const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
+              const isAvailable = unit.status === "AVAILABLE"
+              const isInUse = unit.status === "IN_USE"
+              const isMaintenance = unit.status === "MAINTENANCE" || unit.status === "OUT_OF_SERVICE"
+              const canCheckin = isAvailable
+
+              const matchBooking = activeBookings.find((b) =>
+                b.status !== "COMPLETED" &&
+                b.status !== "CANCELLED" &&
+                b.details?.some((d) => d.jetski?.jetski_id === unit.jetski_id)
+              )
+
+              const customerName =
+                op?.customer?.customer_name ||
+                op?.booking?.customer?.customer_name ||
+                matchBooking?.customer?.customer_name ||
+                (isAvailable
+                  ? "Siap Digunakan"
+                  : isMaintenance
+                  ? "Dalam Perawatan"
+                  : "Customer Walk-in")
+
+              return (
+                <div
+                  key={unit.jetski_id}
+                  className="flex flex-col justify-between space-y-3.5 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-orange-500/50 hover:shadow-md transition-all"
+                >
+                  <div className="space-y-3">
+                    {/* Top Bar */}
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Waves className="size-4 text-orange-500" />
+                        <p className="text-base font-bold truncate">{unit.jetski_name}</p>
+                      </div>
+                      <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>
+                        {unit.status}
+                      </Badge>
+                    </div>
+
+                    {/* Content */}
+                    <div className="space-y-1.5 text-xs">
+                      <p className="text-xs text-muted-foreground font-mono truncate">{unit.jetski_code}</p>
+                      <p className={cn(
+                        "mt-1 text-sm font-semibold truncate",
+                        isAvailable
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : isMaintenance
+                          ? "text-rose-500"
+                          : "text-foreground"
+                      )}>
+                        {customerName}
+                      </p>
+                      <div className="flex justify-between text-xs text-muted-foreground pt-1 border-t border-border/40">
+                        <span>Hour Meter: <strong className="text-foreground">{unit.hour_meter} Jam</strong></span>
+                        {op?.start_time ? (
+                          <span>Mulai: {new Date(op.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <PermissionGate permission="OPERATION_EXECUTE">
+                    <div className="space-y-1.5 pt-2 border-t border-border/60">
+                      {canCheckin ? (
+                        <Button
+                          size="sm"
+                          onClick={() => handleOpenCheckInJetski(unit)}
+                          className="w-full text-white gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 shadow-xs"
+                        >
+                          <NavigationArrow className="size-3.5" /> Check-In (Start)
+                        </Button>
+                      ) : isInUse ? (
                         <div className="grid grid-cols-2 gap-1.5">
                           <Button
                             size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedBookingForDetail(b)
-                              setDetailModalOpen(true)
-                            }}
-                            className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                            onClick={() => handleOpenCheckOutJetski(unit)}
+                            className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold shadow-xs"
                           >
-                            <Eye className="size-3.5" />
-                            <span>Detail</span>
+                            Check-Out
                           </Button>
-                          <PermissionGate permission="OPERATION_EXECUTE">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => handleOpenExtend(b)}
-                              className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
-                            >
-                              <Clock className="size-3.5" />
-                              <span>Extend</span>
-                            </Button>
-                          </PermissionGate>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => op && handleOpenSwapUnit(op)}
+                            className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-xs"
+                          >
+                            <Wrench className="size-3.5" /> Ganti Unit
+                          </Button>
                         </div>
-                      </div>
+                      ) : (
+                        <Button size="sm" disabled variant="outline" className="w-full opacity-50 text-xs">
+                          {unit.status}
+                        </Button>
+                      )}
                     </div>
-                  )
-                }}
-              />
-            </CardContent>
-          </TabsContent>
-
-          {/* TAB 3: Status Seluruh Armada */}
-          <TabsContent value="armada">
-            <CardContent className="space-y-4 pt-4">
-              <div className="flex items-center justify-between text-xs text-muted-foreground border-b border-border/60 pb-2.5">
-                <span>
-                  {summary.total} unit terdaftar · {summary.inUse} sedang berlayar · {summary.available} siap disewa · {summary.maintenance} maintenance/rusak
-                </span>
-                <Badge className="bg-muted text-foreground">
-                  {lastUpdated ? `Diperbarui ${lastUpdated}` : "Sinkronisasi Live"}
-                </Badge>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 pt-1">
-                {isLoading && sortedJetskis.length === 0 ? (
-                  <div className="col-span-full py-12 text-center text-sm text-muted-foreground">
-                    Memuat data armada jetski...
-                  </div>
-                ) : sortedJetskis.length === 0 ? (
-                  <div className="col-span-full py-12 text-center text-sm text-muted-foreground">
-                    Belum ada armada jetski terdaftar di database.
-                  </div>
-                ) : (
-                  sortedJetskis.map((unit) => {
-                    const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
-                    const isAvailable = unit.status === "AVAILABLE"
-                    const isInUse = unit.status === "IN_USE"
-                    const isMaintenance = unit.status === "MAINTENANCE" || unit.status === "OUT_OF_SERVICE"
-                    const canCheckin = isAvailable
-
-                    const matchBooking = activeBookings.find((b) =>
-                      b.status !== "COMPLETED" &&
-                      b.status !== "CANCELLED" &&
-                      b.details?.some((d) => d.jetski?.jetski_id === unit.jetski_id)
-                    )
-
-                    const customerName =
-                      op?.customer?.customer_name ||
-                      op?.booking?.customer?.customer_name ||
-                      matchBooking?.customer?.customer_name ||
-                      (isAvailable
-                        ? "Siap Digunakan"
-                        : isMaintenance
-                        ? "Dalam Perawatan"
-                        : "Customer Walk-in")
-
-                    return (
-                      <div
-                        key={unit.jetski_id}
-                        className="space-y-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:border-border/80 transition-all"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <Waves className="size-5 text-orange-500" />
-                            <p className="text-xl font-bold">{unit.jetski_name}</p>
-                          </div>
-                          <Badge className={cn("border-none", getStatusBadgeClass(unit.status))}>
-                            {unit.status}
-                          </Badge>
-                        </div>
-
-                        <div>
-                          <p className="text-xs text-muted-foreground font-mono truncate">{unit.jetski_code}</p>
-                          <p className={cn(
-                            "mt-1 text-sm font-semibold truncate",
-                            isAvailable
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : isMaintenance
-                              ? "text-rose-500"
-                              : "text-foreground"
-                          )}>
-                            {customerName}
-                          </p>
-                          <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-                            <span>Hour Meter: {unit.hour_meter} Jam</span>
-                            {op?.start_time ? (
-                              <span>Mulai: {new Date(op.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</span>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        <PermissionGate permission="OPERATION_EXECUTE">
-                          <div className="space-y-1.5 pt-1">
-                            {canCheckin ? (
-                              <Button
-                                size="sm"
-                                onClick={() => handleOpenCheckInJetski(unit)}
-                                className="w-full text-white gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700"
-                              >
-                                <NavigationArrow className="size-3.5" /> Check-In (Start)
-                              </Button>
-                            ) : isInUse ? (
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <Button
-                                  size="sm"
-                                  onClick={() => handleOpenCheckOutJetski(unit)}
-                                  className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold"
-                                >
-                                  Check-Out
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() => op && handleOpenSwapUnit(op)}
-                                  className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1"
-                                >
-                                  <Wrench className="size-3.5" /> Ganti Unit
-                                </Button>
-                              </div>
-                            ) : (
-                              <Button size="sm" disabled variant="outline" className="w-full opacity-50 text-xs">
-                                {unit.status}
-                              </Button>
-                            )}
-                          </div>
-                        </PermissionGate>
-                      </div>
-                    )
-                  })
-                )}
-              </div>
-            </CardContent>
-          </TabsContent>
-        </Tabs>
-      </Card>
+                  </PermissionGate>
+                </div>
+              )
+            }}
+          />
+        </div>
+      )}
 
       {/* Check-In Dialog (Multi-Unit & Walk-in) */}
       <Dialog open={checkInModalOpen} onOpenChange={setCheckInModalOpen}>

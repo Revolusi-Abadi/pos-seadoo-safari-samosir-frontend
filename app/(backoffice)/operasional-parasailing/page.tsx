@@ -1,5 +1,5 @@
 import OperasionalPage from "@/components/shared-operasional"
 
-export default function ParasailingOps() {
-  return <OperasionalPage type="PARASAILING" />
+export default function OperasionalParasailingPage() {
+  return <OperasionalPage type="PARASAILING" activeTab="antrean" />
 }
