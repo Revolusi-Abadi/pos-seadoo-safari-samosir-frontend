@@ -467,7 +467,7 @@ export default function PembayaranPage() {
             isFlexible = true
           }
         }
-      } catch {}
+      } catch { }
     }
     setEditStartTime(initialTime)
     setEditIsFlexibleSchedule(isFlexible)
@@ -588,7 +588,7 @@ export default function PembayaranPage() {
   // Drone Jetski Handlers
   function addEditDroneJetskiRow() {
     if (editJetskiRows.length === 0) {
-      toast.error("Tambahkan minimal satu paket Safari Jetski terlebih dahulu sebelum menambah sesi drone jetski.")
+      toast.error("Tambahkan minimal satu paket Jetski terlebih dahulu sebelum menambah sesi drone jetski.")
       return
     }
     const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
@@ -751,7 +751,7 @@ export default function PembayaranPage() {
         endIso = endDate.toISOString()
         endTimeStr = `${String(endDate.getHours()).padStart(2, "0")}:${String(endDate.getMinutes()).padStart(2, "0")}`
       }
-    } catch {}
+    } catch { }
 
     const alreadyPaid = bookingForEdit
       ? computeBookingPaymentBreakdown(bookingForEdit).paidAmount
@@ -1054,13 +1054,13 @@ export default function PembayaranPage() {
       if (booking.details && booking.details.length > 0) {
         for (const d of booking.details) {
           let category: "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "DRONE" = "JETSKI"
-          let categoryLabel = "Safari Jetski"
+          let categoryLabel = "Jetski"
           let baseName = "Paket Jetski"
 
           if (d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id)) {
             category = "JETSKI"
-            categoryLabel = "Safari Jetski"
-            baseName = d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Safari Jetski"
+            categoryLabel = "Jetski"
+            baseName = d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Jetski"
           } else if (d.item_type === "PARASAILING" || (!d.item_type && d.parasailing_rate_id)) {
             category = "PARASAILING"
             categoryLabel = "Parasailing"
@@ -1090,7 +1090,7 @@ export default function PembayaranPage() {
         }
       } else {
         items.push({
-          name: "Layanan Safari Jetski",
+          name: "Layanan Jetski",
           qty: 1,
           price: booking.grand_total,
           total: booking.grand_total,
@@ -1168,7 +1168,7 @@ export default function PembayaranPage() {
         }
 
         toast.success(`Berhasil memproses Split Pembayaran (${splitItems.length} metode) senilai ${formatRupiah(totalSplitAmount)} (Lunas)!`)
-        
+
         // Siapkan struk pembayaran
         const methodNames = splitItems
           .map((sp) => paymentMethods.find((pm) => String(pm.payment_method_id) === sp.payment_method_id)?.payment_method_name || "Split")
@@ -1250,13 +1250,13 @@ export default function PembayaranPage() {
     if (booking.details && booking.details.length > 0) {
       for (const d of booking.details) {
         let category: "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "DRONE" = "JETSKI"
-        let categoryLabel = "Safari Jetski"
+        let categoryLabel = "Jetski"
         let baseName = "Paket Jetski"
 
         if (d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id)) {
           category = "JETSKI"
-          categoryLabel = "Safari Jetski"
-          baseName = d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Safari Jetski"
+          categoryLabel = "Jetski"
+          baseName = d.rate_name_snapshot || d.jetski_rate?.rate_name || "Paket Jetski"
         } else if (d.item_type === "PARASAILING" || (!d.item_type && d.parasailing_rate_id)) {
           category = "PARASAILING"
           categoryLabel = "Parasailing"
@@ -1286,7 +1286,7 @@ export default function PembayaranPage() {
       }
     } else {
       items.push({
-        name: "Layanan Safari Jetski",
+        name: "Layanan Jetski",
         qty: 1,
         price: booking.grand_total,
         total: booking.grand_total,
@@ -1315,7 +1315,7 @@ export default function PembayaranPage() {
           // Cari apakah payment-payment terakhir adalah split batch yang sama
           const lastPayment = validPayments[validPayments.length - 1]
           const lastIsSplit = lastPayment.notes && lastPayment.notes.includes("[Split")
-          
+
           if (lastIsSplit) {
             // Cari index awal dari rentetan [Split ...] di akhir pembayaran
             let idx = validPayments.length - 1
@@ -2381,7 +2381,7 @@ export default function PembayaranPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Waves className="size-4 text-orange-500" />
-                    <span>Paket Safari Jetski</span>
+                    <span>Paket Jetski</span>
                   </span>
                   <Button
                     type="button"
@@ -2558,7 +2558,7 @@ export default function PembayaranPage() {
                   ) : (
                     <p className="text-center text-[11px] text-muted-foreground py-1">
                       {editJetskiRows.length === 0
-                        ? "Pilih minimal satu paket Safari Jetski terlebih dahulu untuk menambahkan dokumentasi drone."
+                        ? "Pilih minimal satu paket Jetski terlebih dahulu untuk menambahkan dokumentasi drone."
                         : "Belum ada sesi drone jetski yang ditambahkan."}
                     </p>
                   )}

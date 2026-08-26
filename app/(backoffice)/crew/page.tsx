@@ -312,7 +312,7 @@ export default function MasterCrewPage() {
               Captain & Pilot Drone
             </h1>
             <p className="text-muted-foreground">
-              Kelola master data personil: Captain Safari Jetski, Pilot Drone Jetski, dan Pilot Drone Parasailing.
+              Kelola master data personil: Captain Jetski, Pilot Drone Jetski, dan Pilot Drone Parasailing.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -342,7 +342,7 @@ export default function MasterCrewPage() {
         <MetricCard
           title="Captain Jetski"
           value={captains.length}
-          description="Pemandu Trip Safari Jetski"
+          description="Pemandu Trip Jetski"
           tone="orange"
           icon={<Waves className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -413,7 +413,7 @@ export default function MasterCrewPage() {
       {/* Active Tab Table */}
       {activeTab === "CAPTAIN_JETSKI" ? (
         <DataTable
-          title="Daftar Captain Safari Jetski"
+          title="Daftar Captain Jetski"
           icon={<Waves className="size-5 text-primary" />}
           columns={captainJetskiColumns}
           data={captains}
@@ -493,13 +493,13 @@ export default function MasterCrewPage() {
                   ? activeTab === "CAPTAIN_JETSKI"
                     ? "Edit Captain Jetski"
                     : activeTab === "PILOT_DRONE_JETSKI"
-                    ? "Edit Pilot Drone Jetski"
-                    : "Edit Pilot Drone Parasailing"
+                      ? "Edit Pilot Drone Jetski"
+                      : "Edit Pilot Drone Parasailing"
                   : activeTab === "CAPTAIN_JETSKI"
-                  ? "Tambah Captain Jetski"
-                  : activeTab === "PILOT_DRONE_JETSKI"
-                  ? "Tambah Pilot Drone Jetski"
-                  : "Tambah Pilot Drone Parasailing"}
+                    ? "Tambah Captain Jetski"
+                    : activeTab === "PILOT_DRONE_JETSKI"
+                      ? "Tambah Pilot Drone Jetski"
+                      : "Tambah Pilot Drone Parasailing"}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">

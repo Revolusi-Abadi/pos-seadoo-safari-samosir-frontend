@@ -287,7 +287,7 @@ export default function ReservasiPage() {
   // Handlers Drone Jetski
   function addDroneJetskiRow() {
     if (jetskiRows.length === 0) {
-      toast.error("Tambahkan minimal satu paket Safari Jetski terlebih dahulu sebelum menambah sesi drone jetski.")
+      toast.error("Tambahkan minimal satu paket Jetski terlebih dahulu sebelum menambah sesi drone jetski.")
       return
     }
     const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
@@ -863,8 +863,8 @@ export default function ReservasiPage() {
         paymentOption === "FULL"
           ? `Reservasi & Pembayaran Lunas (${formatRupiah(grandTotal)}) Berhasil!`
           : paymentOption === "DP"
-          ? `Reservasi & DP (${formatRupiah(parsedDpAmount)}) Berhasil! Sisa tagihan: ${formatRupiah(remainingBill)}`
-          : `Reservasi Berhasil Dibuat! (Belum Bayar)`
+            ? `Reservasi & DP (${formatRupiah(parsedDpAmount)}) Berhasil! Sisa tagihan: ${formatRupiah(remainingBill)}`
+            : `Reservasi Berhasil Dibuat! (Belum Bayar)`
       )
 
       // Arahkan langsung ke halaman Pembayaran
@@ -900,7 +900,7 @@ export default function ReservasiPage() {
 
       <PermissionGate permission="BOOKING_MANAGE">
         <form onSubmit={handleCreateBooking} className="max-w-4xl mx-auto space-y-5 pb-12">
-          
+
           {/* 1. DATA PELANGGAN */}
           <Card className={cn(sectionCardClass, "border-border shadow-xs")}>
             <CardHeader className="pb-3 border-b border-border/50">
@@ -1085,7 +1085,7 @@ export default function ReservasiPage() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 font-bold text-foreground">
                     <Waves className="size-5 text-orange-500 shrink-0" weight="bold" />
-                    <span className="text-sm">Paket Safari Jetski</span>
+                    <span className="text-sm">Paket Jetski</span>
                   </div>
                   {jetskiBreakdown.totalQty > 0 ? (
                     <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
@@ -1221,13 +1221,13 @@ export default function ReservasiPage() {
                 </div>
               )}
 
-              {/* Sub-Panel Add-on: Dokumentasi Drone Safari Jetski */}
+              {/* Sub-Panel Add-on: Dokumentasi Drone Jetski */}
               <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 sm:p-3.5 space-y-3 mt-2">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-orange-500/20 pb-2.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 font-bold text-foreground">
                       <AirplaneTilt className="size-4 text-orange-500 shrink-0" weight="bold" />
-                      <span className="text-xs sm:text-sm">Dokumentasi Drone Safari Jetski (Add-on)</span>
+                      <span className="text-xs sm:text-sm">Dokumentasi Drone Jetski (Add-on)</span>
                     </div>
                     {droneJetskiBreakdown.totalQty > 0 ? (
                       <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
@@ -1361,7 +1361,7 @@ export default function ReservasiPage() {
                 ) : (
                   <p className="text-center text-[11px] text-muted-foreground py-1">
                     {jetskiRows.length === 0
-                      ? "Pilih minimal satu paket Safari Jetski terlebih dahulu untuk menambahkan dokumentasi drone."
+                      ? "Pilih minimal satu paket Jetski terlebih dahulu untuk menambahkan dokumentasi drone."
                       : "Belum ada dokumentasi drone untuk trip jetski ini. Klik + Tambah Sesi Drone jika tamu menginginkan dokumentasi foto/video udara."}
                   </p>
                 )}
@@ -1690,7 +1690,7 @@ export default function ReservasiPage() {
               <Receipt className="size-4" />
               <span>Ringkasan Rincian Tagihan</span>
             </p>
-            
+
             <div className="space-y-1.5 text-xs">
               {jetskiBreakdown.items.map((it, idx) => (
                 <div key={it.row.id} className="flex justify-between text-muted-foreground">
@@ -2037,8 +2037,8 @@ export default function ReservasiPage() {
                 {paymentOption === "FULL"
                   ? `Simpan Reservasi & Bayar Lunas (${formatRupiah(grandTotal)})`
                   : paymentOption === "DP"
-                  ? `Simpan Reservasi & Catat DP (${formatRupiah(parsedDpAmount)})`
-                  : `Simpan Reservasi (Bayar Nanti)`}
+                    ? `Simpan Reservasi & Catat DP (${formatRupiah(parsedDpAmount)})`
+                    : `Simpan Reservasi (Bayar Nanti)`}
               </span>
             </Button>
           </div>

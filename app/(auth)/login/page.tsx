@@ -102,7 +102,7 @@ export default function LoginPage() {
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
         <Image
           src="/images/login-bg.jpg"
-          alt="Seadoo Safari Jetski Lake Toba Background"
+          alt="Seadoo Jetski Lake Toba Background"
           fill
           priority
           sizes="100vw"

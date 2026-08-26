@@ -389,7 +389,7 @@ export default function MasterRatesPage() {
               Tarif Layanan & Wisata
             </h1>
             <p className="text-muted-foreground">
-              Kelola master tarif tiket wisata: Paket Safari Jetski, Speedboat Parasailing, dan Dokumentasi Drone.
+              Kelola master tarif tiket wisata: Paket Jetski, Speedboat Parasailing, dan Dokumentasi Drone.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -417,7 +417,7 @@ export default function MasterRatesPage() {
       {/* Metric Cards Summary */}
       <MetricCardGrid cols={3}>
         <MetricCard
-          title="Paket Safari Jetski"
+          title="Paket Jetski"
           value={jetskiRates.length}
           description="Pilihan tarif armada jetski"
           tone="sky"
@@ -490,7 +490,7 @@ export default function MasterRatesPage() {
       {/* Active Tab Table */}
       {activeTab === "JETSKI" ? (
         <DataTable
-          title="Daftar Tarif Paket Safari Jetski"
+          title="Daftar Tarif Paket Jetski"
           icon={<Waves className="size-5 text-sky-500" />}
           columns={jetskiColumns}
           data={jetskiRates}
@@ -564,13 +564,13 @@ export default function MasterRatesPage() {
                   ? activeTab === "JETSKI"
                     ? "Edit Tarif Jetski"
                     : activeTab === "PARASAILING"
-                    ? "Edit Tarif Parasailing"
-                    : "Edit Tarif Drone"
+                      ? "Edit Tarif Parasailing"
+                      : "Edit Tarif Drone"
                   : activeTab === "JETSKI"
-                  ? "Tambah Tarif Jetski"
-                  : activeTab === "PARASAILING"
-                  ? "Tambah Tarif Parasailing"
-                  : "Tambah Tarif Drone"}
+                    ? "Tambah Tarif Jetski"
+                    : activeTab === "PARASAILING"
+                      ? "Tambah Tarif Parasailing"
+                      : "Tambah Tarif Drone"}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">
@@ -591,8 +591,8 @@ export default function MasterRatesPage() {
                     activeTab === "JETSKI"
                       ? "contoh: Photo Trip (PT)"
                       : activeTab === "PARASAILING"
-                      ? "contoh: Single Parasailing"
-                      : "contoh: Video & Foto Udara (Full Trip)"
+                        ? "contoh: Single Parasailing"
+                        : "contoh: Video & Foto Udara (Full Trip)"
                   }
                   className="mt-1 text-xs"
                   required
