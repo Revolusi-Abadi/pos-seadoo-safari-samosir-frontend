@@ -464,6 +464,7 @@ export type CreateParasailingRateInput = {
 }
 export type DroneRate = {
   drone_rate_id: number
+  service_type?: "JETSKI" | "PARASAILING"
   rate_name: string
   price: number
   captain_commission?: number
@@ -475,6 +476,7 @@ export type DroneRate = {
 }
 
 export type CreateDroneRateInput = {
+  service_type?: "JETSKI" | "PARASAILING"
   rate_name: string
   price: number
   captain_commission?: number
@@ -514,8 +516,9 @@ export function deleteParasailingRate(id: number) {
   return apiDelete<void>(`/backoffice/rates/parasailing/${id}`)
 }
 
-export function getDroneRates() {
-  return apiGet<DroneRate[]>("/backoffice/rates/drone")
+export function getDroneRates(serviceType?: "JETSKI" | "PARASAILING") {
+  const query = serviceType ? `?service_type=${serviceType}` : ""
+  return apiGet<DroneRate[]>(`/backoffice/rates/drone${query}`)
 }
 
 export function createDroneRate(input: CreateDroneRateInput) {

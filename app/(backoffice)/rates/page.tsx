@@ -3,13 +3,11 @@
 import {
   AirplaneTilt,
   ArrowClockwise,
-  Clock,
   CurrencyCircleDollar,
   HandCoins,
   Parachute,
   PencilSimple,
   Plus,
-  Tag,
   Waves,
 } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
@@ -50,7 +48,7 @@ import {
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah } from "@/lib/utils"
 
-type RateTab = "JETSKI" | "PARASAILING" | "DRONE"
+type RateTab = "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING"
 
 export default function MasterRatesPage() {
   const [activeTab, setActiveTab] = useState<RateTab>("JETSKI")
@@ -67,7 +65,6 @@ export default function MasterRatesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [rateName, setRateName] = useState<string>("")
-  const [durationMinutes, setDurationMinutes] = useState<string>("")
   const [price, setPrice] = useState<string>("")
   const [pilotCommission, setPilotCommission] = useState<string>("")
   const [remark, setRemark] = useState<string>("")
@@ -98,14 +95,31 @@ export default function MasterRatesPage() {
     loadAllData()
   }, [])
 
+  // Filter Drone Rates
+  const droneJetskiRates = useMemo(
+    () => droneRates.filter((r) => !r.service_type || r.service_type === "JETSKI"),
+    [droneRates]
+  )
+
+  const droneParasailingRates = useMemo(
+    () => droneRates.filter((r) => r.service_type === "PARASAILING"),
+    [droneRates]
+  )
+
   // Modal Open Handlers
   function handleOpenCreate() {
     setEditingId(null)
-    setRateName("")
-    setDurationMinutes("")
-    setPrice("")
-    setPilotCommission("")
-    setRemark("")
+    if (activeTab === "DRONE_PARASAILING") {
+      setRateName("Cinematic (CM)")
+      setPrice("200000")
+      setPilotCommission("50000")
+      setRemark("Dokumentasi Drone Parasailing Cinematic (CM)")
+    } else {
+      setRateName("")
+      setPrice("")
+      setPilotCommission("")
+      setRemark("")
+    }
     setIsModalOpen(true)
   }
 
@@ -130,88 +144,91 @@ export default function MasterRatesPage() {
   function handleOpenEditDrone(rate: DroneRate) {
     setEditingId(rate.drone_rate_id)
     setRateName(rate.rate_name)
-    setDurationMinutes("")
     setPrice(String(rate.price))
-    setPilotCommission(String(rate.pilot_commission))
+    setPilotCommission(String(rate.captain_commission ?? rate.pilot_commission ?? 0))
     setRemark(rate.remark || "")
     setIsModalOpen(true)
   }
 
-  // Save Handlers
+  // Submit Handler
   async function handleSaveRate(e: React.FormEvent) {
     e.preventDefault()
-    const numPrice = Number(price)
-    const numDuration = Number(durationMinutes)
-    const numCommission = Number(pilotCommission)
-
     if (!rateName.trim()) {
-      toast.error("Nama tarif wajib diisi.")
+      toast.error("Nama paket tarif wajib diisi.")
       return
     }
 
-    if (isNaN(numPrice) || numPrice < 0) {
-      toast.error("Harga harus berupa angka valid (minimal Rp 0).")
-      return
-    }
-
-
-
-    if (activeTab === "DRONE" && (isNaN(numCommission) || numCommission < 0)) {
-      toast.error("Komisi pilot harus berupa angka valid (minimal Rp 0).")
+    const numPrice = Number(price)
+    if (!numPrice || numPrice <= 0) {
+      toast.error("Nominal harga harus lebih dari Rp 0.")
       return
     }
 
     setIsSubmitting(true)
     try {
       if (activeTab === "JETSKI") {
+        const payload = {
+          rate_name: rateName.trim(),
+          price: numPrice,
+          remark: remark.trim() || undefined,
+        }
+
         if (editingId) {
-          await updateJetskiRate(editingId, {
-            rate_name: rateName.trim(),
-            price: numPrice,
-            remark: remark.trim() || undefined,
-          })
-          toast.success(`Tarif Jetski "${rateName}" berhasil diperbarui.`)
+          await updateJetskiRate(editingId, payload)
+          toast.success("Tarif Jetski berhasil diperbarui.")
         } else {
-          await createJetskiRate({
-            rate_name: rateName.trim(),
-            price: numPrice,
-            remark: remark.trim() || undefined,
-          })
-          toast.success(`Tarif Jetski "${rateName}" berhasil ditambahkan.`)
+          await createJetskiRate(payload)
+          toast.success("Tarif Jetski baru berhasil ditambahkan.")
         }
       } else if (activeTab === "PARASAILING") {
-        if (editingId) {
-          await updateParasailingRate(editingId, {
-            rate_name: rateName.trim(),
-            price: numPrice,
-            remark: remark.trim() || undefined,
-          })
-          toast.success(`Tarif Parasailing "${rateName}" berhasil diperbarui.`)
-        } else {
-          await createParasailingRate({
-            rate_name: rateName.trim(),
-            price: numPrice,
-            remark: remark.trim() || undefined,
-          })
-          toast.success(`Tarif Parasailing "${rateName}" berhasil ditambahkan.`)
+        const payload = {
+          rate_name: rateName.trim(),
+          price: numPrice,
+          remark: remark.trim() || undefined,
         }
-      } else {
+
         if (editingId) {
-          await updateDroneRate(editingId, {
-            rate_name: rateName.trim(),
-            price: numPrice,
-            pilot_commission: numCommission,
-            remark: remark.trim() || undefined,
-          })
-          toast.success(`Tarif Drone "${rateName}" berhasil diperbarui.`)
+          await updateParasailingRate(editingId, payload)
+          toast.success("Tarif Parasailing berhasil diperbarui.")
         } else {
-          await createDroneRate({
-            rate_name: rateName.trim(),
-            price: numPrice,
-            pilot_commission: numCommission,
-            remark: remark.trim() || undefined,
-          })
-          toast.success(`Tarif Drone "${rateName}" berhasil ditambahkan.`)
+          await createParasailingRate(payload)
+          toast.success("Tarif Parasailing baru berhasil ditambahkan.")
+        }
+      } else if (activeTab === "DRONE_JETSKI") {
+        const numCommission = Number(pilotCommission || 0)
+        const payload = {
+          service_type: "JETSKI" as const,
+          rate_name: rateName.trim(),
+          price: numPrice,
+          captain_commission: numCommission,
+          pilot_commission: numCommission,
+          remark: remark.trim() || undefined,
+        }
+
+        if (editingId) {
+          await updateDroneRate(editingId, payload)
+          toast.success("Tarif Drone Jetski berhasil diperbarui.")
+        } else {
+          await createDroneRate(payload)
+          toast.success("Tarif Drone Jetski baru berhasil ditambahkan.")
+        }
+      } else if (activeTab === "DRONE_PARASAILING") {
+        const numCommission = Number(pilotCommission || 0)
+        const payload = {
+          service_type: "PARASAILING" as const,
+          rate_name: rateName.trim(),
+          price: numPrice,
+          captain_commission: numCommission,
+          pilot_commission: numCommission,
+          remark: remark.trim() || undefined,
+        }
+
+        if (editingId) {
+          await updateDroneRate(editingId, payload)
+          toast.success("Tarif Drone Parasailing berhasil diperbarui.")
+        } else {
+          await createDroneRate(payload)
+          toast.success("Tarif Drone Parasailing baru berhasil ditambahkan.")
         }
       }
 
@@ -229,11 +246,10 @@ export default function MasterRatesPage() {
   const jetskiColumns: ColumnDef<JetskiRate>[] = [
     {
       key: "rate_name",
-      header: "Nama Paket Tarif",
+      header: "Nama Paket Jetski",
       sortable: true,
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.rate_name}</span>,
     },
-
     {
       key: "price",
       header: "Harga Tiket",
@@ -280,7 +296,6 @@ export default function MasterRatesPage() {
       sortable: true,
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.rate_name}</span>,
     },
-
     {
       key: "price",
       header: "Harga Tiket",
@@ -329,7 +344,7 @@ export default function MasterRatesPage() {
     },
     {
       key: "price",
-      header: "Harga Sewa",
+      header: "Harga Tiket",
       align: "right",
       sortable: true,
       cell: (item) => (
@@ -339,15 +354,18 @@ export default function MasterRatesPage() {
       ),
     },
     {
-      key: "pilot_commission",
-      header: "Komisi Captain",
+      key: "captain_commission",
+      header: "Komisi Pilot",
       align: "right",
       sortable: true,
-      cell: (item) => (
-        <span className="font-mono text-xs font-semibold text-purple-600 dark:text-purple-400">
-          {formatRupiah(item.captain_commission ?? item.pilot_commission ?? 0)}
-        </span>
-      ),
+      cell: (item) => {
+        const comm = item.captain_commission ?? item.pilot_commission ?? 0
+        return (
+          <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            {comm > 0 ? formatRupiah(comm) : "-"}
+          </span>
+        )
+      },
     },
     {
       key: "remark",
@@ -389,7 +407,7 @@ export default function MasterRatesPage() {
               Tarif Layanan & Wisata
             </h1>
             <p className="text-muted-foreground">
-              Kelola master tarif tiket wisata: Paket Jetski, Speedboat Parasailing, dan Dokumentasi Drone.
+              Kelola master tarif tiket wisata: Paket Jetski, Speedboat Parasailing, Drone Jetski, dan Drone Parasailing.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -415,35 +433,43 @@ export default function MasterRatesPage() {
       ) : null}
 
       {/* Metric Cards Summary */}
-      <MetricCardGrid cols={3}>
+      <MetricCardGrid cols={4}>
         <MetricCard
           title="Paket Jetski"
           value={jetskiRates.length}
-          description="Pilihan tarif armada jetski"
-          tone="sky"
+          description="Pilihan durasi safari jetski"
+          tone="orange"
           icon={<Waves className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
           title="Paket Parasailing"
           value={parasailingRates.length}
-          description="Pilihan tarif parasailing boat"
+          description="Wahana terbang speedboat"
           tone="indigo"
           icon={<Parachute className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Paket Drone"
-          value={droneRates.length}
-          description="Pilihan tarif foto & video udara"
-          tone="emerald"
+          title="Drone Jetski"
+          value={droneJetskiRates.length}
+          description="Paket dokumentasi jetski"
+          tone="purple"
           icon={<AirplaneTilt className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Drone Parasailing"
+          value={droneParasailingRates.length}
+          description="Dokumentasi Cinematic (CM)"
+          tone="sky"
+          icon={<HandCoins className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
       </MetricCardGrid>
 
       {/* Tab Navigation */}
-      <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
+      <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold flex-wrap">
         <button
           type="button"
           onClick={() => setActiveTab("JETSKI")}
@@ -474,16 +500,30 @@ export default function MasterRatesPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("DRONE")}
+          onClick={() => setActiveTab("DRONE_JETSKI")}
           className={cn(
             "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "DRONE"
+            activeTab === "DRONE_JETSKI"
+              ? "bg-background text-purple-600 dark:text-purple-400 shadow-xs border border-purple-500/30 font-bold"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <AirplaneTilt className="size-4 text-purple-500" />
+          <span>Tarif Drone Jetski ({droneJetskiRates.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("DRONE_PARASAILING")}
+          className={cn(
+            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
+            activeTab === "DRONE_PARASAILING"
               ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-xs border border-emerald-500/30 font-bold"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
           <AirplaneTilt className="size-4 text-emerald-500" />
-          <span>Tarif Drone ({droneRates.length})</span>
+          <span>Tarif Drone Parasailing ({droneParasailingRates.length})</span>
         </button>
       </div>
 
@@ -530,51 +570,77 @@ export default function MasterRatesPage() {
             </PermissionGate>
           }
         />
-      ) : (
+      ) : activeTab === "DRONE_JETSKI" ? (
         <DataTable
-          title="Daftar Tarif Dokumentasi Drone"
-          icon={<AirplaneTilt className="size-5 text-emerald-500" />}
+          title="Daftar Tarif Dokumentasi Drone Safari Jetski"
+          icon={<AirplaneTilt className="size-5 text-purple-500" />}
           columns={droneColumns}
-          data={droneRates}
+          data={droneJetskiRates}
           isLoading={isLoading}
-          searchPlaceholder="Cari nama paket drone..."
+          searchPlaceholder="Cari nama paket drone jetski..."
           searchableKey={(item) => item.rate_name}
           actionSlot={
             <PermissionGate permission="MASTER_MANAGE">
               <Button
                 onClick={handleOpenCreate}
-                className="font-semibold gap-1.5"
+                className="font-semibold gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
               >
                 <Plus className="size-4" weight="bold" />
-                <span>Tambah Tarif Drone</span>
+                <span>Tambah Tarif Drone Jetski</span>
               </Button>
             </PermissionGate>
           }
         />
+      ) : (
+        <DataTable
+          title="Daftar Tarif Dokumentasi Drone Parasailing"
+          icon={<AirplaneTilt className="size-5 text-emerald-500" />}
+          columns={droneColumns}
+          data={droneParasailingRates}
+          isLoading={isLoading}
+          searchPlaceholder="Cari nama paket drone parasailing..."
+          searchableKey={(item) => item.rate_name}
+          actionSlot={
+            droneParasailingRates.length === 0 ? (
+              <PermissionGate permission="MASTER_MANAGE">
+                <Button
+                  onClick={handleOpenCreate}
+                  className="font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <Plus className="size-4" weight="bold" />
+                  <span>Tambah Tarif Drone Parasailing</span>
+                </Button>
+              </PermissionGate>
+            ) : undefined
+          }
+        />
       )}
 
-      {/* Modal Form Tambah / Edit */}
+      {/* Create / Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <div className="flex items-center gap-2 text-primary">
-              <Tag className="size-6" weight="bold" />
-              <DialogTitle className="text-lg font-bold text-foreground">
+            <div className="flex items-center gap-2">
+              <DialogTitle className="text-base font-bold text-foreground">
                 {editingId
                   ? activeTab === "JETSKI"
                     ? "Edit Tarif Jetski"
                     : activeTab === "PARASAILING"
                       ? "Edit Tarif Parasailing"
-                      : "Edit Tarif Drone"
+                      : activeTab === "DRONE_JETSKI"
+                        ? "Edit Tarif Drone Jetski"
+                        : "Edit Tarif Drone Parasailing"
                   : activeTab === "JETSKI"
                     ? "Tambah Tarif Jetski"
                     : activeTab === "PARASAILING"
                       ? "Tambah Tarif Parasailing"
-                      : "Tambah Tarif Drone"}
+                      : activeTab === "DRONE_JETSKI"
+                        ? "Tambah Tarif Drone Jetski"
+                        : "Tambah Tarif Drone Parasailing"}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">
-              Konfigurasi harga satuan, durasi penggunaan, dan komisi layanan wisata.
+              Konfigurasi harga satuan, komisi pilot, dan keterangan layanan wisata.
             </DialogDescription>
           </DialogHeader>
 
@@ -592,7 +658,9 @@ export default function MasterRatesPage() {
                       ? "contoh: Photo Trip (PT)"
                       : activeTab === "PARASAILING"
                         ? "contoh: Single Parasailing"
-                        : "contoh: Video & Foto Udara (Full Trip)"
+                        : activeTab === "DRONE_JETSKI"
+                          ? "contoh: File Only (FO) / Cinematic (CM)"
+                          : "contoh: Cinematic (CM)"
                   }
                   className="mt-1 text-xs"
                   required
@@ -600,30 +668,28 @@ export default function MasterRatesPage() {
                 />
               </Field>
 
-
-
               <Field>
                 <FieldLabel className="text-xs font-semibold text-foreground">
                   Harga Tiket (Rp) *
                 </FieldLabel>
                 <RupiahInput
                   value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="contoh: 900000"
+                  onValueChange={(val) => setPrice(String(val))}
+                  placeholder="contoh: 200.000"
                   className="mt-1 font-mono text-xs"
                   required
                 />
               </Field>
 
-              {activeTab === "DRONE" ? (
+              {activeTab === "DRONE_JETSKI" || activeTab === "DRONE_PARASAILING" ? (
                 <Field>
                   <FieldLabel className="text-xs font-semibold text-foreground">
                     Komisi Pilot (Rp) *
                   </FieldLabel>
                   <RupiahInput
                     value={pilotCommission}
-                    onChange={(e) => setPilotCommission(e.target.value)}
-                    placeholder="contoh: 50000"
+                    onValueChange={(val) => setPilotCommission(String(val))}
+                    placeholder="contoh: 50.000"
                     className="mt-1 font-mono text-xs"
                     required
                   />

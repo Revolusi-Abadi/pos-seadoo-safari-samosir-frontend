@@ -248,6 +248,16 @@ export default function PembayaranPage() {
   const [parasailingRates, setParasailingRates] = useState<ParasailingRate[]>([])
   const [droneRates, setDroneRates] = useState<DroneRate[]>([])
 
+  const droneJetskiRates = useMemo(
+    () => droneRates.filter((r) => !r.service_type || r.service_type === "JETSKI"),
+    [droneRates]
+  )
+
+  const droneParasailingRates = useMemo(
+    () => droneRates.filter((r) => r.service_type === "PARASAILING"),
+    [droneRates]
+  )
+
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -591,7 +601,11 @@ export default function PembayaranPage() {
       toast.error("Tambahkan minimal satu paket Jetski terlebih dahulu sebelum menambah sesi drone jetski.")
       return
     }
-    const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
+    const defaultRateId = droneJetskiRates[0]
+      ? String(droneJetskiRates[0].drone_rate_id)
+      : droneRates[0]
+      ? String(droneRates[0].drone_rate_id)
+      : ""
     setEditDroneJetskiRows((prev) => [
       ...prev,
       { id: String(Date.now()), drone_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
@@ -612,7 +626,11 @@ export default function PembayaranPage() {
       toast.error("Tambahkan minimal satu paket Parasailing terlebih dahulu sebelum menambah sesi drone parasailing.")
       return
     }
-    const defaultRateId = droneRates[0] ? String(droneRates[0].drone_rate_id) : ""
+    const defaultRateId = droneParasailingRates[0]
+      ? String(droneParasailingRates[0].drone_rate_id)
+      : droneRates[0]
+      ? String(droneRates[0].drone_rate_id)
+      : ""
     setEditDroneParasailingRows((prev) => [
       ...prev,
       { id: String(Date.now()), drone_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
@@ -2512,7 +2530,7 @@ export default function PembayaranPage() {
                                   <SelectValue placeholder="Pilih Tarif Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {droneRates.map((dr) => (
+                                  {droneJetskiRates.map((dr) => (
                                     <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
                                       {dr.rate_name} — {formatRupiah(dr.price)}
                                     </SelectItem>
@@ -2701,7 +2719,7 @@ export default function PembayaranPage() {
                                   <SelectValue placeholder="Pilih Tarif Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {droneRates.map((dr) => (
+                                  {droneParasailingRates.map((dr) => (
                                     <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
                                       {dr.rate_name} — {formatRupiah(dr.price)}
                                     </SelectItem>

@@ -99,6 +99,8 @@ export const routePermissions: Record<string, Permission> = {
   "/rates/jetski": "MASTER_MANAGE",
   "/rates/parasailing": "MASTER_MANAGE",
   "/rates/drone": "MASTER_MANAGE",
+  "/rates/drone-jetski": "MASTER_MANAGE",
+  "/rates/drone-parasailing": "MASTER_MANAGE",
   "/inventory/fuel": "FUEL_VIEW",
   "/reports/reservasi": "REPORT_VIEW",
   "/reports/pendapatan": "REPORT_VIEW",
