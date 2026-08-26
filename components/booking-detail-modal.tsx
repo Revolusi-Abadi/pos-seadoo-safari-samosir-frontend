@@ -131,8 +131,8 @@ export function BookingDetailModal({
                 </span>
               </div>
               <div>
-                <span className="text-[11px] block">Total Durasi:</span>
-                <span className="font-semibold text-foreground">{booking.duration_minutes} Menit</span>
+                <span className="text-[11px] block">Status:</span>
+                <span className="font-semibold text-foreground">{booking.status}</span>
               </div>
             </div>
           </div>
@@ -143,20 +143,20 @@ export function BookingDetailModal({
             const hasJetski = allDetails.some((d) => d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id))
 
             const captainJetskis = (booking.crews || [])
-              .filter((c) => (c.crew_role === "CAPTAIN" || (c as any).crew_role === "PILOT_JETSKI") && (c.captain?.name || (c as any).pilot_jetski?.name))
-              .map((c) => c.captain?.name || (c as any).pilot_jetski?.name)
+              .filter((c) => ((c as any).crew_role === "CAPTAIN" || (c as any).crew_role === "PILOT_JETSKI") && ((c as any).captain?.name || (c as any).pilot_jetski?.name))
+              .map((c) => (c as any).captain?.name || (c as any).pilot_jetski?.name)
             
-            const fallbackCaptain = hasJetski ? (booking.captain?.name || (booking as any).pilot_jetski?.name) : null
+            const fallbackCaptain = hasJetski ? ((booking as any).captain?.name || (booking as any).pilot_jetski?.name) : null
             const finalCaptainJetski = captainJetskis.length > 0 ? captainJetskis.join(", ") : fallbackCaptain
 
             const pilotDroneJetskis = (booking.crews || [])
-              .filter((c) => c.crew_role === "PILOT_DRONE_JETSKI" && (c.pilot_drone_jetski?.name || c.captain?.name))
-              .map((c) => c.pilot_drone_jetski?.name || c.captain?.name)
+              .filter((c) => (c as any).crew_role === "PILOT_DRONE_JETSKI" && ((c as any).pilot_drone_jetski?.name || (c as any).captain?.name))
+              .map((c) => (c as any).pilot_drone_jetski?.name || (c as any).captain?.name)
             const finalPDJ = pilotDroneJetskis.length > 0 ? pilotDroneJetskis.join(", ") : null
 
             const pilotDroneParasailings = (booking.crews || [])
-              .filter((c) => (c.crew_role === "PILOT_DRONE_PARASAILING" || c.crew_role === "PILOT_PARASAILING") && (c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name))
-              .map((c) => c.pilot_drone_parasailing?.name || c.pilot_parasailing?.name)
+              .filter((c) => ((c as any).crew_role === "PILOT_DRONE_PARASAILING" || (c as any).crew_role === "PILOT_PARASAILING") && ((c as any).pilot_drone_parasailing?.name || (c as any).pilot_parasailing?.name))
+              .map((c) => (c as any).pilot_drone_parasailing?.name || (c as any).pilot_parasailing?.name)
             const finalPDP = pilotDroneParasailings.length > 0 ? pilotDroneParasailings.join(", ") : null
 
             if (!finalCaptainJetski && !finalPDJ && !finalPDP) return null
@@ -219,9 +219,9 @@ export function BookingDetailModal({
               const droneParasailingDetails = allDetails.filter((d) => d.item_type === "DRONE_PARASAILING")
               const legacyDroneDetails = allDetails.filter((d) => d.item_type === "DRONE")
 
-              const hasParasailing = parasailingDetails.length > 0 || !!booking.parasailing_rate_id
-              const hasDroneJetski = droneJetskiDetails.length > 0 || !!booking.drone_jetski_rate_id || (legacyDroneDetails.length > 0 && jetskiDetails.length > 0)
-              const hasDroneParasailing = droneParasailingDetails.length > 0 || !!booking.drone_parasailing_rate_id
+              const hasParasailing = parasailingDetails.length > 0
+              const hasDroneJetski = droneJetskiDetails.length > 0 || (legacyDroneDetails.length > 0 && jetskiDetails.length > 0)
+              const hasDroneParasailing = droneParasailingDetails.length > 0
 
               return (
                 <>
@@ -260,8 +260,7 @@ export function BookingDetailModal({
                                 </div>
 
                                 <p className="text-[11px] text-muted-foreground">
-                                  {d.duration_minutes} Mnt
-                                  {!hidePricing ? ` · ${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
+                                  {!hidePricing ? `${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
                                 </p>
 
                                 {(d.jetski?.jetski_code || d.jetski_code_snapshot || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
@@ -324,17 +323,12 @@ export function BookingDetailModal({
                           </span>
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          Total Unit:{" "}
-                          {parasailingDetails.length > 0
-                            ? parasailingDetails.reduce((s, d) => s + (d.quantity || 1), 0)
-                            : booking.parasailing_quantity || 1}{" "}
-                          Unit
+                          Total Unit: {parasailingDetails.reduce((s, d) => s + (d.quantity || 1), 0)} Unit
                         </span>
                       </div>
 
                       <div className="space-y-1.5">
-                        {parasailingDetails.length > 0 ? (
-                          parasailingDetails.map((d, idx) => {
+                        {parasailingDetails.map((d, idx) => {
                             const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
                             const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
                             const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
@@ -355,8 +349,7 @@ export function BookingDetailModal({
                                   </div>
 
                                   <p className="text-[11px] text-muted-foreground">
-                                    {d.duration_minutes ? `${d.duration_minutes} Mnt` : ""}
-                                    {!hidePricing ? `${d.duration_minutes ? " · " : ""}${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
+                                    {!hidePricing ? `${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
                                   </p>
 
                                   {!hidePricing && ((d.discount_percent && d.discount_percent > 0) || (d.discount_amount && d.discount_amount > 0)) ? (
@@ -385,31 +378,7 @@ export function BookingDetailModal({
                                 ) : null}
                               </div>
                             )
-                          })
-                        ) : (
-                          <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            <div className="space-y-1 flex-1 min-w-0">
-                              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="text-indigo-600 dark:text-indigo-400 font-bold">#1</span>
-                                <span>{booking.parasailing_rate?.rate_name || "Paket Parasailing"}</span>
-                                <Badge variant="parasailing" size="sm" className="font-mono">
-                                  {booking.parasailing_quantity || 1} Unit
-                                </Badge>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground">
-                                {booking.parasailing_rate?.duration_minutes ? `${booking.parasailing_rate.duration_minutes} Mnt` : ""}
-                                {!hidePricing ? `${booking.parasailing_rate?.duration_minutes ? " · " : ""}${formatRupiah(booking.parasailing_rate?.price || 0)}/unit` : ""}
-                              </p>
-                            </div>
-                            {!hidePricing ? (
-                              <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
-                                <span className="font-mono font-bold text-foreground text-sm">
-                                  {formatRupiah((booking.parasailing_rate?.price || 0) * (booking.parasailing_quantity || 1))}
-                                </span>
-                              </div>
-                            ) : null}
-                          </div>
-                        )}
+                          })}
                       </div>
                     </div>
                   ) : null}
@@ -426,11 +395,7 @@ export function BookingDetailModal({
                           </span>
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          Total Sesi:{" "}
-                          {droneJetskiDetails.length > 0
-                            ? droneJetskiDetails.reduce((s, d) => s + (d.quantity || 1), 0)
-                            : booking.drone_jetski_quantity || booking.drone_quantity || 1}{" "}
-                          Sesi
+                          Total Sesi: {droneJetskiDetails.reduce((s, d) => s + (d.quantity || 1), 0)} Sesi
                         </span>
                       </div>
 
@@ -504,17 +469,12 @@ export function BookingDetailModal({
                           </span>
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          Total Sesi:{" "}
-                          {droneParasailingDetails.length > 0
-                            ? droneParasailingDetails.reduce((s, d) => s + (d.quantity || 1), 0)
-                            : booking.drone_parasailing_quantity || 1}{" "}
-                          Sesi
+                          Total Sesi: {droneParasailingDetails.reduce((s, d) => s + (d.quantity || 1), 0)} Sesi
                         </span>
                       </div>
 
                       <div className="space-y-1.5">
-                        {droneParasailingDetails.length > 0 ? (
-                          droneParasailingDetails.map((d, idx) => {
+                        {droneParasailingDetails.map((d, idx) => {
                             const linePrice = (d.unit_price_snapshot || d.unit_price || 0) * (d.quantity || 1)
                             const pctVal = (linePrice * Math.min(100, Math.max(0, d.discount_percent || 0))) / 100
                             const disc = Math.min(linePrice, pctVal + Math.max(0, d.discount_amount || 0))
@@ -566,33 +526,7 @@ export function BookingDetailModal({
                                 ) : null}
                               </div>
                             )
-                          })
-                        ) : (
-                          // Fallback single legacy
-                          <div className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            <div className="space-y-1 flex-1 min-w-0">
-                              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">#1</span>
-                                <span>{booking.drone_parasailing_rate?.rate_name || "Dokumentasi Drone Parasailing"}</span>
-                                <Badge variant="drone" size="sm" className="font-mono">
-                                  {booking.drone_parasailing_quantity || 1} Sesi
-                                </Badge>
-                              </div>
-                              {!hidePricing ? (
-                                <p className="text-[11px] text-muted-foreground">
-                                  {formatRupiah(booking.drone_parasailing_price || 0)}/sesi
-                                </p>
-                              ) : null}
-                            </div>
-                            {!hidePricing ? (
-                              <div className="text-left sm:text-right border-t sm:border-t-0 border-border/60 pt-1.5 sm:pt-0 shrink-0">
-                                <span className="font-mono font-bold text-foreground text-sm">
-                                  {formatRupiah(booking.drone_parasailing_price || 0)}
-                                </span>
-                              </div>
-                            ) : null}
-                          </div>
-                        )}
+                          })}
                       </div>
                     </div>
                   ) : null}

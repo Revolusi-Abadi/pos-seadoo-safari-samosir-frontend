@@ -33,16 +33,16 @@ import {
 import {
   ApiError,
   getBookings,
-  getOperations,
+  getJetskiOperations,
+  getParasailingOperations,
   type Booking,
-  type RentalOperation,
 } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 import {
   getBookingPaymentInfo,
   isBookingScheduleExpired,
-} from "@/app/(backoffice)/operasional/page"
+} from "@/components/shared-operasional"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 
 type AntreanFilterType = "ALL" | "READY" | "UNPAID" | "EXPIRED"
@@ -56,7 +56,7 @@ const filterOptions = [
 
 export default function AntreanPage() {
   const [bookings, setBookings] = useState<Booking[]>([])
-  const [operations, setOperations] = useState<RentalOperation[]>([])
+  const [operations, setOperations] = useState<any[]>([])
   const [statusFilter, setStatusFilter] = useState<AntreanFilterType>("ALL")
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -72,11 +72,16 @@ export default function AntreanPage() {
 
     Promise.all([
       getBookings(),
-      getOperations(),
+      getJetskiOperations(),
+      getParasailingOperations(),
     ])
-      .then(([bookingList, opList]) => {
+      .then(([bookingList, jetskiOps, parasailingOps]) => {
         setBookings(bookingList)
-        setOperations(opList)
+        const combinedOps = [
+          ...(jetskiOps || []).map(o => ({...o, service_type: "JETSKI"})),
+          ...(parasailingOps || []).map(o => ({...o, service_type: "PARASAILING"}))
+        ] as any[]
+        setOperations(combinedOps)
         setLastUpdated(
           new Date().toLocaleTimeString("id-ID", {
             hour: "2-digit",
@@ -202,7 +207,7 @@ export default function AntreanPage() {
             </div>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="text-xs text-muted-foreground font-semibold">
-                {b.duration_minutes} Menit
+                
               </span>
               {isExpired ? (
                 <Badge variant="danger" className="text-[10px] py-0 px-1.5">

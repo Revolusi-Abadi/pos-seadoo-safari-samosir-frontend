@@ -96,7 +96,6 @@ export type BookingPaymentRow = {
   booking_date?: string | null
   start_time: string
   end_time: string
-  duration_minutes: number
   customer_name: string
   phone_number?: string | null
   grand_total: number
@@ -318,7 +317,6 @@ export default function PembayaranPage() {
         booking_date: b.booking_date,
         start_time: b.start_time,
         end_time: b.end_time,
-        duration_minutes: b.duration_minutes,
         customer_name: b.customer?.customer_name || "Pelanggan",
         phone_number: b.customer?.phone_number,
         grand_total: grandTotal,
@@ -505,16 +503,6 @@ export default function PembayaranPage() {
         discount_percent: d.discount_percent && d.discount_percent > 0 ? String(d.discount_percent) : "",
       }))
       setEditParasailingRows(rows)
-    } else if (booking.parasailing_rate_id) {
-      setEditParasailingRows([
-        {
-          id: "1",
-          parasailing_rate_id: String(booking.parasailing_rate_id),
-          quantity: booking.parasailing_quantity && booking.parasailing_quantity > 0 ? booking.parasailing_quantity : 1,
-          discount_amount: "",
-          discount_percent: "",
-        },
-      ])
     } else {
       setEditParasailingRows([])
     }
@@ -529,16 +517,6 @@ export default function PembayaranPage() {
         discount_percent: d.discount_percent && d.discount_percent > 0 ? String(d.discount_percent) : "",
       }))
       setEditDroneJetskiRows(rows)
-    } else if (booking.drone_jetski_rate_id) {
-      setEditDroneJetskiRows([
-        {
-          id: "1",
-          drone_rate_id: String(booking.drone_jetski_rate_id),
-          quantity: booking.drone_jetski_quantity && booking.drone_jetski_quantity > 0 ? booking.drone_jetski_quantity : 1,
-          discount_amount: "",
-          discount_percent: "",
-        },
-      ])
     } else if (legacyDroneDetails.length > 0 && jDetails.length > 0) {
       // Fallback legacy drone assigned to jetski
       const rows: EditDroneRow[] = legacyDroneDetails.map((d, i) => ({
@@ -563,16 +541,6 @@ export default function PembayaranPage() {
         discount_percent: d.discount_percent && d.discount_percent > 0 ? String(d.discount_percent) : "",
       }))
       setEditDroneParasailingRows(rows)
-    } else if (booking.drone_parasailing_rate_id) {
-      setEditDroneParasailingRows([
-        {
-          id: "1",
-          drone_rate_id: String(booking.drone_parasailing_rate_id),
-          quantity: booking.drone_parasailing_quantity && booking.drone_parasailing_quantity > 0 ? booking.drone_parasailing_quantity : 1,
-          discount_amount: "",
-          discount_percent: "",
-        },
-      ])
     } else {
       setEditDroneParasailingRows([])
     }
@@ -669,7 +637,7 @@ export default function PembayaranPage() {
     const jItems = editJetskiRows.map((row) => {
       const rate = jetskiRates.find((r) => String(r.jetski_rate_id) === row.jetski_rate_id) ?? jetskiRates[0]
       const price = rate?.price || 0
-      const duration = rate?.duration_minutes || 30
+      const duration = 30 // hardcoded for fallback
       if (duration > maxJetskiDuration) maxJetskiDuration = duration
 
       const qty = Math.max(1, Number(row.quantity) || 1)
@@ -695,7 +663,7 @@ export default function PembayaranPage() {
     const pItems = editParasailingRows.map((row) => {
       const rate = parasailingRates.find((r) => String(r.parasailing_rate_id) === row.parasailing_rate_id) ?? parasailingRates[0]
       const price = rate?.price || 0
-      const duration = rate?.duration_minutes || 15
+      const duration = 15 // hardcoded for fallback
       if (duration > maxParasailingDuration) maxParasailingDuration = duration
 
       const qty = Math.max(1, Number(row.quantity) || 1)
@@ -912,7 +880,6 @@ export default function PembayaranPage() {
             quantity: item.qty,
             unit_price: item.price,
             price: item.price,
-            duration_minutes: item.duration,
             discount_percent: Number(item.row.discount_percent) || 0,
             discount_amount: Number(item.row.discount_amount) || 0,
           })
@@ -927,7 +894,6 @@ export default function PembayaranPage() {
             quantity: item.qty,
             unit_price: item.price,
             price: item.price,
-            duration_minutes: item.duration,
             discount_percent: Number(item.row.discount_percent) || 0,
             discount_amount: Number(item.row.discount_amount) || 0,
           })
@@ -942,7 +908,6 @@ export default function PembayaranPage() {
             quantity: item.qty,
             unit_price: item.price,
             price: item.price,
-            duration_minutes: 0,
             discount_percent: Number(item.row.discount_percent) || 0,
             discount_amount: Number(item.row.discount_amount) || 0,
           })
@@ -957,7 +922,6 @@ export default function PembayaranPage() {
             quantity: item.qty,
             unit_price: item.price,
             price: item.price,
-            duration_minutes: 0,
             discount_percent: Number(item.row.discount_percent) || 0,
             discount_amount: Number(item.row.discount_amount) || 0,
           })
@@ -975,13 +939,6 @@ export default function PembayaranPage() {
         booking_date: editBookingDate || bookingForEdit.booking_date,
         start_time: editPreviewCalculation.startIso,
         end_time: editPreviewCalculation.endIso,
-        duration_minutes: editPreviewCalculation.durationMinutes,
-        parasailing_rate_id: primaryParasailing ? primaryParasailing.parasailing_rate_id : undefined,
-        parasailing_quantity: primaryParasailing ? parasailingTotalQty : undefined,
-        drone_jetski_rate_id: primaryDroneJetski ? primaryDroneJetski.drone_rate_id : undefined,
-        drone_jetski_quantity: primaryDroneJetski ? droneJetskiTotalQty : undefined,
-        drone_parasailing_rate_id: primaryDroneParasailing ? primaryDroneParasailing.drone_rate_id : undefined,
-        drone_parasailing_quantity: primaryDroneParasailing ? droneParasailingTotalQty : undefined,
         additional_fee: Math.max(0, Number(editAdditionalFee) || 0) > 0 ? Number(editAdditionalFee) : undefined,
         additional_fee_note: editAdditionalFeeNote.trim() || undefined,
         discount_amount: editPreviewCalculation.totalDiscount > 0 ? editPreviewCalculation.totalDiscount : undefined,
@@ -1480,9 +1437,7 @@ export default function PembayaranPage() {
                 : "-"}
             </span>
           </div>
-          <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">
-            {item.duration_minutes} Menit
-          </p>
+
         </div>
       ),
     },
@@ -2592,7 +2547,7 @@ export default function PembayaranPage() {
                               <SelectContent>
                                 {jetskiRates.map((r) => (
                                   <SelectItem key={r.jetski_rate_id} value={String(r.jetski_rate_id)}>
-                                    {r.rate_name} ({r.duration_minutes} mnt - {formatRupiah(r.price)})
+                                    {r.rate_name} ({formatRupiah(r.price)})
                                   </SelectItem>
                                 ))}
                               </SelectContent>

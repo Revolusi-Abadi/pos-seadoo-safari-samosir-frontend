@@ -75,6 +75,8 @@ export const routePermissions: Record<string, Permission> = {
   "/dashboard": "REPORT_VIEW",
   "/reservasi": "BOOKING_VIEW",
   "/operasional": "OPERATION_VIEW",
+  "/operasional-jetski": "OPERATION_VIEW",
+  "/operasional-parasailing": "OPERATION_VIEW",
   "/antrean": "OPERATION_VIEW",
   "/update-paket": "AUTH_VOID",
   "/jetski": "OPERATION_VIEW",

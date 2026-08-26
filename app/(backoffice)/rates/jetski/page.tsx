@@ -87,7 +87,6 @@ export default function JetskiRatePage() {
   function handleOpenEditModal(rate: JetskiRate) {
     setEditingRate(rate)
     setRateName(rate.rate_name)
-    setDurationMinutes(String(rate.duration_minutes))
     setPrice(String(rate.price))
     setRemark(rate.remark || "")
     setIsModalOpen(true)
@@ -102,10 +101,7 @@ export default function JetskiRatePage() {
       toast.error("Nama paket tarif wajib diisi.")
       return
     }
-    if (!numDuration || numDuration <= 0) {
-      toast.error("Durasi harus lebih dari 0 menit.")
-      return
-    }
+
     if (!numPrice || numPrice <= 0) {
       toast.error("Harga tarif harus lebih dari Rp 0.")
       return
@@ -115,7 +111,6 @@ export default function JetskiRatePage() {
     try {
       const payload = {
         rate_name: rateName.trim(),
-        duration_minutes: numDuration,
         price: numPrice,
         remark: remark.trim() || undefined,
       }
@@ -155,18 +150,7 @@ export default function JetskiRatePage() {
       sortable: true,
       className: "font-semibold text-foreground",
     },
-    {
-      key: "duration_minutes",
-      header: "Durasi",
-      accessorKey: "duration_minutes",
-      sortable: true,
-      cell: (item) => (
-        <span className="inline-flex items-center gap-1 font-medium text-foreground">
-          <Clock className="size-3.5 text-muted-foreground" />
-          {formatDurationDisplay(item.duration_minutes)}
-        </span>
-      ),
-    },
+
     {
       key: "price",
       header: "Harga",
@@ -311,20 +295,7 @@ export default function JetskiRatePage() {
                 />
               </Field>
 
-              <Field>
-                <FieldLabel htmlFor="duration_minutes" className="required">
-                  Durasi Sewa (Menit)
-                </FieldLabel>
-                <Input
-                  id="duration_minutes"
-                  type="number"
-                  placeholder="Contoh: 30 (untuk 30 menit) atau 60 (untuk 1 jam)"
-                  value={durationMinutes}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDurationMinutes(e.target.value)}
-                  className="font-mono text-base"
-                  required
-                />
-              </Field>
+
 
               <Field>
                 <FieldLabel htmlFor="price" className="required">

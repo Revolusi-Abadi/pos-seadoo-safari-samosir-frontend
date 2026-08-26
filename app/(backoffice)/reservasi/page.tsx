@@ -357,7 +357,7 @@ export default function ReservasiPage() {
     const items = jetskiRows.map((row) => {
       const rate = jetskiRates.find((r) => String(r.jetski_rate_id) === row.jetski_rate_id) ?? jetskiRates[0]
       const price = rate?.price || 0
-      const duration = rate?.duration_minutes || 30
+      const duration = 30 // fallback
       if (duration > maxDuration) maxDuration = duration
 
       const qty = Math.max(1, Number(row.quantity) || 1)
@@ -402,7 +402,7 @@ export default function ReservasiPage() {
     const items = parasailingRows.map((row) => {
       const rate = parasailingRates.find((r) => String(r.parasailing_rate_id) === row.parasailing_rate_id) ?? parasailingRates[0]
       const price = rate?.price || 0
-      const duration = rate?.duration_minutes || 15
+      const duration = 15 // fallback
       if (duration > maxDuration) maxDuration = duration
 
       const qty = Math.max(1, Number(row.quantity) || 1)
@@ -765,7 +765,6 @@ export default function ReservasiPage() {
               quantity: item.qty,
               unit_price: item.price,
               price: item.price,
-              duration_minutes: item.duration,
               discount_percent: Number(item.row.discount_percent) || 0,
               discount_amount: Number(item.row.discount_amount) || 0,
             })
@@ -782,7 +781,6 @@ export default function ReservasiPage() {
               quantity: item.qty,
               unit_price: item.price,
               price: item.price,
-              duration_minutes: item.duration,
               discount_percent: Number(item.row.discount_percent) || 0,
               discount_amount: Number(item.row.discount_amount) || 0,
             })
@@ -799,7 +797,6 @@ export default function ReservasiPage() {
               quantity: item.qty,
               unit_price: item.price,
               price: item.price,
-              duration_minutes: 0,
               discount_percent: Number(item.row.discount_percent) || 0,
               discount_amount: Number(item.row.discount_amount) || 0,
             })
@@ -816,7 +813,6 @@ export default function ReservasiPage() {
               quantity: item.qty,
               unit_price: item.price,
               price: item.price,
-              duration_minutes: 0,
               discount_percent: Number(item.row.discount_percent) || 0,
               discount_amount: Number(item.row.discount_amount) || 0,
             })
@@ -824,22 +820,11 @@ export default function ReservasiPage() {
         }
       }
 
-      const primaryParasailing = parasailingBreakdown.items[0]?.rate
-      const primaryDroneJetski = droneJetskiBreakdown.items[0]?.rate
-      const primaryDroneParasailing = droneParasailingBreakdown.items[0]?.rate
-
       const newBooking = await createBooking({
         customer_id: finalCustomerId,
         booking_date: selectedDate,
         start_time: calculatedTimes.startIso,
         end_time: calculatedTimes.endIso,
-        duration_minutes: durationMinutes,
-        parasailing_rate_id: primaryParasailing ? primaryParasailing.parasailing_rate_id : undefined,
-        parasailing_quantity: primaryParasailing ? parasailingBreakdown.totalQty : undefined,
-        drone_jetski_rate_id: primaryDroneJetski ? primaryDroneJetski.drone_rate_id : undefined,
-        drone_jetski_quantity: primaryDroneJetski ? droneJetskiBreakdown.totalQty : undefined,
-        drone_parasailing_rate_id: primaryDroneParasailing ? primaryDroneParasailing.drone_rate_id : undefined,
-        drone_parasailing_quantity: primaryDroneParasailing ? droneParasailingBreakdown.totalQty : undefined,
         additional_fee: parsedAdditionalFee > 0 ? parsedAdditionalFee : undefined,
         additional_fee_note: additionalFeeNote.trim() || undefined,
         discount_amount: totalItemDiscounts > 0 ? totalItemDiscounts : undefined,
@@ -1145,7 +1130,7 @@ export default function ReservasiPage() {
                             <span>Jetski #{idx + 1}</span>
                             {selectedRate ? (
                               <span className="text-muted-foreground text-[11px] font-normal">
-                                ({selectedRate.duration_minutes} Mnt · {formatRupiah(selectedRate.price)}/unit)
+                                ({formatRupiah(selectedRate.price)}/unit)
                               </span>
                             ) : null}
                           </span>
@@ -1178,7 +1163,7 @@ export default function ReservasiPage() {
                               <SelectContent>
                                 {jetskiRates.map((rate) => (
                                   <SelectItem key={rate.jetski_rate_id} value={String(rate.jetski_rate_id)}>
-                                    {rate.rate_name} ({rate.duration_minutes} Mnt) — {formatRupiah(rate.price)}
+                                    {rate.rate_name} — {formatRupiah(rate.price)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1434,7 +1419,7 @@ export default function ReservasiPage() {
                             <span>Parasailing #{idx + 1}</span>
                             {selectedRate ? (
                               <span className="text-muted-foreground text-[11px] font-normal">
-                                ({selectedRate.duration_minutes} Mnt · {formatRupiah(selectedRate.price)}/tiket)
+                                ({formatRupiah(selectedRate.price)}/tiket)
                               </span>
                             ) : null}
                           </span>
@@ -1466,7 +1451,7 @@ export default function ReservasiPage() {
                               <SelectContent>
                                 {parasailingRates.map((pr) => (
                                   <SelectItem key={pr.parasailing_rate_id} value={String(pr.parasailing_rate_id)}>
-                                    {pr.rate_name} ({pr.duration_minutes} Mnt) — {formatRupiah(pr.price)}
+                                    {pr.rate_name} — {formatRupiah(pr.price)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>

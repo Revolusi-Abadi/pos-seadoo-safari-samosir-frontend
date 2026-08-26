@@ -60,15 +60,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   ApiError,
   extendBooking,
-  finishRental,
   getBookings,
   getJetskis,
-  getOperations,
+  getJetskiOperations,
+  getParasailingOperations,
   getPaymentMethods,
   getCaptains,
   getPilotDroneJetskis,
   getPilotDroneParasailings,
-  startRental,
+  checkInJetski,
+  checkInParasailing,
+  checkOutJetski,
+  checkOutParasailing,
   swapJetski,
   type Booking,
   type Jetski,
@@ -76,7 +79,8 @@ import {
   type Captain,
   type PilotDroneJetski,
   type PilotDroneParasailing,
-  type RentalOperation,
+  type JetskiOperation,
+  type ParasailingOperation,
 } from "@/lib/api-client"
 import {
   getStatusBadgeClass,
@@ -130,9 +134,10 @@ export function isBookingScheduleExpired(booking: Booking): boolean {
   return !isNaN(endTime) && endTime < Date.now()
 }
 
-export default function OperasionalPage() {
+export default function OperasionalPage({ type = "ALL" }: { type?: "ALL" | "JETSKI" | "PARASAILING" }) {
   const [jetskis, setJetskis] = useState<Jetski[]>([])
-  const [operations, setOperations] = useState<RentalOperation[]>([])
+  // We use any[] here temporarily to act as a union of JetskiOperation & ParasailingOperation mapped with service_type
+  const [operations, setOperations] = useState<any[]>([])
   const [activeBookings, setActiveBookings] = useState<Booking[]>([])
   const [captains, setCaptains] = useState<Captain[]>([])
   const [pilotDroneJetskis, setPilotDroneJetskis] = useState<PilotDroneJetski[]>([])
@@ -149,7 +154,7 @@ export default function OperasionalPage() {
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [activeJetski, setActiveJetski] = useState<Jetski | null>(null)
-  const [activeOp, setActiveOp] = useState<RentalOperation | null>(null)
+  const [activeOp, setActiveOp] = useState<any | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Check-In Multi-Unit Form States
@@ -181,14 +186,16 @@ export default function OperasionalPage() {
     totalParasailingDroneUnits: 0,
   })
   const [checkInBookingId, setCheckInBookingId] = useState<string>("")
+  const [checkInReleaseTarget, setCheckInReleaseTarget] = useState<"ALL" | "JETSKI" | "PARASAILING">("ALL")
   const [checkInCaptainIds, setCheckInCaptainIds] = useState<string[]>([])
   const [checkInPilotDroneJetskiIds, setCheckInPilotDroneJetskiIds] = useState<string[]>([])
   const [checkInPilotDroneParasailingIds, setCheckInPilotDroneParasailingIds] = useState<string[]>([])
 
   // Check-Out Booking Form States (Multi-Unit Check-Out per Booking)
   type CheckOutUnitState = {
-    rentalOperationId: number
-    jetskiId: number
+    operationId: number
+    jetskiId?: number
+    serviceType?: string
     jetskiCode: string
     jetskiName: string
     hourStart: number
@@ -205,7 +212,7 @@ export default function OperasionalPage() {
 
   // Swap Unit (Ganti Unit Rusak di Tengah Sesi) Form States
   const [swapModalOpen, setSwapModalOpen] = useState(false)
-  const [swapTargetOp, setSwapTargetOp] = useState<RentalOperation | null>(null)
+  const [swapTargetOp, setSwapTargetOp] = useState<any | null>(null)
   const [swapOldHourEnd, setSwapOldHourEnd] = useState<string>("")
   const [swapOldFuelEnd, setSwapOldFuelEnd] = useState<string>("")
   const [swapOldKmEnd, setSwapOldKmEnd] = useState<string>("")
@@ -227,15 +234,24 @@ export default function OperasionalPage() {
 
     Promise.all([
       getJetskis(),
-      getOperations({ status: "IN_USE" }),
+      getJetskiOperations(),
+      getParasailingOperations(),
       getBookings(),
       getCaptains(),
       getPilotDroneJetskis(),
       getPilotDroneParasailings(),
     ])
-      .then(([jetskiList, opList, bookingList, capList, pdjList, pdpList]) => {
+      .then(([jetskiList, jetskiOps, parasailingOps, bookingList, capList, pdjList, pdpList]) => {
         setJetskis(jetskiList)
-        setOperations(opList)
+        
+        const combinedOps = [
+          ...(jetskiOps || []).map(o => ({...o, service_type: "JETSKI"})),
+          ...(parasailingOps || []).map(o => ({...o, service_type: "PARASAILING"}))
+        ] as any[]
+        
+        // Filter only IN_USE ops
+        setOperations(combinedOps.filter(o => o.status === "IN_USE"))
+        
         setActiveBookings(bookingList)
         setCaptains(capList || [])
         setPilotDroneJetskis(pdjList || [])
@@ -262,15 +278,34 @@ export default function OperasionalPage() {
     loadAllData()
   }, [])
 
+  const [checkInServiceFilter, setCheckInServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING">(type)
+  const [sailingServiceFilter, setSailingServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING">(type)
+
   // Filter pending bookings that are ready for Check-In (status PAYMENT / LUNAS / DP siap berangkat)
   const pendingCheckInBookings = useMemo(() => {
     return activeBookings.filter((b) => {
-      // Hanya tampilkan status PAYMENT atau CONFIRMED yang sudah memenuhi syarat bayar (Lunas/DP)
-      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT" || b.status === "CHECKED_IN") return false
+      // Hanya tampilkan status selain COMPLETED / CANCELLED / DRAFT
+      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT") return false
 
-      // Check if this booking is currently in use
-      const alreadyInUse = operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
-      if (alreadyInUse) return false
+      const bookingOps = operations.filter(
+        (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+      )
+      const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || op.jetski_id).length
+      const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+
+      const details = b.details || []
+      const totalJetskiOrdered = details
+        .filter((d) => d.item_type === "JETSKI")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
+      const totalParasailingOrdered = details
+        .filter((d) => d.item_type === "PARASAILING")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
+
+      const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
+      const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
+
+      // Jika seluruh item telah ter-check-in / selesai, jangan tampilkan di antrean check-in
+      if (remainingJetski === 0 && remainingParasailing === 0) return false
 
       // Hanya booking yang SUDAH LUNAS (PAID) yang siap Check-In
       const payInfo = getBookingPaymentInfo(b)
@@ -287,9 +322,66 @@ export default function OperasionalPage() {
     })
   }, [activeBookings, operations, bookingSearch])
 
+  // Count pending check-in bookings per service
+  const checkInJetskiCount = useMemo(() => {
+    return pendingCheckInBookings.filter((b) => {
+      const bookingOps = operations.filter(
+        (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+      )
+      const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || op.jetski_id).length
+      const details = b.details || []
+      const totalJetskiOrdered = details
+        .filter((d) => d.item_type === "JETSKI")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
+      return totalJetskiOrdered > existingJetskiOps
+    }).length
+  }, [pendingCheckInBookings, operations])
+
+  const checkInParasailingCount = useMemo(() => {
+    return pendingCheckInBookings.filter((b) => {
+      const bookingOps = operations.filter(
+        (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+      )
+      const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+      const details = b.details || []
+      const totalParasailingOrdered = details
+        .filter((d) => d.item_type === "PARASAILING")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
+      return totalParasailingOrdered > existingParasailingOps
+    }).length
+  }, [pendingCheckInBookings, operations])
+
+  // Filtered check-in bookings based on chosen sub-filter
+  const displayedCheckInBookings = useMemo(() => {
+    if (checkInServiceFilter === "ALL") return pendingCheckInBookings
+    if (checkInServiceFilter === "JETSKI") {
+      return pendingCheckInBookings.filter((b) => {
+        const bookingOps = operations.filter(
+          (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+        )
+        const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || op.jetski_id).length
+        const details = b.details || []
+        const totalJetskiOrdered = details
+          .filter((d) => d.item_type === "JETSKI")
+          .reduce((sum, d) => sum + (d.quantity || 1), 0)
+        return totalJetskiOrdered > existingJetskiOps
+      })
+    }
+    return pendingCheckInBookings.filter((b) => {
+      const bookingOps = operations.filter(
+        (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+      )
+      const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+      const details = b.details || []
+      const totalParasailingOrdered = details
+        .filter((d) => d.item_type === "PARASAILING")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
+      return totalParasailingOrdered > existingParasailingOps
+    })
+  }, [pendingCheckInBookings, checkInServiceFilter, operations])
+
   // Filter active sailing bookings (Sesi yang saat ini sedang berlayar di Danau Toba)
   const activeSailingBookings = useMemo(() => {
-    // Kumpulkan booking_id yang memiliki operasi IN_USE
     const activeBookingIds = new Set(
       operations.filter((op) => op.status === "IN_USE" && op.booking_id).map((op) => op.booking_id)
     )
@@ -298,6 +390,33 @@ export default function OperasionalPage() {
       (b) => activeBookingIds.has(b.booking_id) || b.status === "CHECKED_IN"
     )
   }, [activeBookings, operations])
+
+  const sailingJetskiCount = useMemo(() => {
+    return activeSailingBookings.filter((b) =>
+      operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && op.service_type === "JETSKI")
+    ).length
+  }, [activeSailingBookings, operations])
+
+  const sailingParasailingCount = useMemo(() => {
+    return activeSailingBookings.filter((b) =>
+      operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && op.service_type === "PARASAILING")
+    ).length
+  }, [activeSailingBookings, operations])
+
+  const displayedSailingBookings = useMemo(() => {
+    if (sailingServiceFilter === "ALL") return activeSailingBookings
+    if (sailingServiceFilter === "JETSKI") {
+      return activeSailingBookings.filter((b) =>
+        operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && (op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)))
+      )
+    }
+    if (sailingServiceFilter === "PARASAILING") {
+      return activeSailingBookings.filter((b) =>
+        operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && op.service_type === "PARASAILING")
+      )
+    }
+    return activeSailingBookings
+  }, [activeSailingBookings, sailingServiceFilter, operations])
 
   // Count ready bookings that are PAID or have DP
   const readyPaidBookingsCount = useMemo(() => {
@@ -366,52 +485,79 @@ export default function OperasionalPage() {
       return
     }
     const details = booking.details || []
-    const jetskiDetails = details.filter((d) => d.item_type === "JETSKI" || (!d.item_type && d.jetski_rate_id))
-    const parasailingDetails = details.filter((d) => d.item_type === "PARASAILING" || (!d.item_type && d.parasailing_rate_id))
+    const bookingOps = operations.filter(
+      (op) => op.booking_id === booking.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+    )
+    const existingJetskiOpsCount = bookingOps.filter((op) => op.service_type === "JETSKI" || op.jetski_id).length
+    const existingParasailingOpsCount = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+
+    const alreadyCheckedInDetailIds = new Set(
+      bookingOps.filter((op) => op.booking_detail_id).map((op) => op.booking_detail_id)
+    )
+
+    const totalJetskiOrdered = details
+      .filter((d) => d.item_type === "JETSKI")
+      .reduce((sum, d) => sum + (d.quantity || 1), 0)
+    const totalParasailingOrdered = details
+      .filter((d) => d.item_type === "PARASAILING")
+      .reduce((sum, d) => sum + (d.quantity || 1), 0)
+
+    const remainingJetskiCount = Math.max(0, totalJetskiOrdered - existingJetskiOpsCount)
+    const remainingParasailingCount = Math.max(0, totalParasailingOrdered - existingParasailingOpsCount)
+
+    const jetskiDetails = remainingJetskiCount > 0
+      ? details.filter(
+          (d) => d.item_type === "JETSKI" && !alreadyCheckedInDetailIds.has(d.booking_detail_id)
+        )
+      : []
+    const parasailingDetails = remainingParasailingCount > 0
+      ? details.filter(
+          (d) => d.item_type === "PARASAILING" && !alreadyCheckedInDetailIds.has(d.booking_detail_id)
+        )
+      : []
     const droneJetskiDetails = details.filter((d) => d.item_type === "DRONE_JETSKI")
     const droneParasailingDetails = details.filter((d) => d.item_type === "DRONE_PARASAILING")
-    const legacyDroneDetails = details.filter((d) => d.item_type === "DRONE" || (!d.item_type && d.drone_rate_id))
+    const legacyDroneDetails = details.filter((d) => d.item_type === "DRONE")
 
-    // 1. Alokasi Jetski Fisik (Expand sesuai quantity per detail JETSKI)
+    // 1. Alokasi Jetski Fisik (Expand sesuai quantity per detail JETSKI yang belum check-in)
     const availableUnits = jetskis.filter((j) => j.status === "AVAILABLE")
     const jetskiSlots: CheckInUnitState[] = []
     let jetskiAllocIndex = 0
 
-    if (jetskiDetails.length > 0) {
+    if (remainingJetskiCount > 0 && jetskiDetails.length > 0) {
       jetskiDetails.forEach((d) => {
         const count = d.quantity || 1
         for (let q = 0; q < count; q++) {
-          const assignedJetski = availableUnits[jetskiAllocIndex] || jetskis[jetskiAllocIndex] || null
-          jetskiSlots.push({
-            bookingDetailId: d.booking_detail_id,
-            jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
-            fuelStart: "100",
-            hourStart: String(assignedJetski?.hour_meter || 0),
-            kmStart: "0",
-            rateName: d.rate_name_snapshot || d.jetski_rate?.rate_name,
-          })
-          jetskiAllocIndex++
+          if (jetskiSlots.length < remainingJetskiCount) {
+            const assignedJetski = availableUnits[jetskiAllocIndex] || jetskis[jetskiAllocIndex] || null
+            jetskiSlots.push({
+              bookingDetailId: d.booking_detail_id,
+              jetskiId: assignedJetski ? String(assignedJetski.jetski_id) : "",
+              fuelStart: "100",
+              hourStart: String(assignedJetski?.hour_meter || 0),
+              kmStart: "0",
+              rateName: d.rate_name_snapshot || d.jetski_rate?.rate_name,
+            })
+            jetskiAllocIndex++
+          }
         }
       })
     }
 
-    // 2. Alokasi Parasailing (Slot untuk info jumlah parasailing)
+    // 2. Alokasi Parasailing (Slot untuk info jumlah parasailing yang belum check-in)
     const parasailingSlots: CheckInParasailingUnitState[] = []
-    if (parasailingDetails.length > 0) {
-      parasailingDetails.forEach((d) => {
-        const count = d.quantity || 1
-        for (let q = 0; q < count; q++) {
-          parasailingSlots.push({
-            bookingDetailId: d.booking_detail_id,
-            rateName: d.rate_name_snapshot || d.parasailing_rate?.rate_name,
-          })
-        }
-      })
-    } else if (booking.parasailing_rate_id) {
-      const count = booking.parasailing_quantity || 1
-      for (let i = 0; i < count; i++) {
-        parasailingSlots.push({
-          rateName: booking.parasailing_rate?.rate_name,
+    if (remainingParasailingCount > 0) {
+      if (parasailingDetails.length > 0) {
+        parasailingDetails.forEach((d) => {
+          const count = d.quantity || 1
+          for (let q = 0; q < count; q++) {
+            if (parasailingSlots.length < remainingParasailingCount) {
+              parasailingSlots.push({
+                bookingDetailId: d.booking_detail_id,
+                rateName: d.rate_name_snapshot || d.parasailing_rate?.rate_name,
+              })
+            }
+          }
         })
       }
     }
@@ -423,8 +569,6 @@ export default function OperasionalPage() {
     let totalDroneJetskiOrdered = 0
     if (droneJetskiDetails.length > 0) {
       totalDroneJetskiOrdered = droneJetskiDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
-    } else if (booking.drone_jetski_rate_id) {
-      totalDroneJetskiOrdered = booking.drone_jetski_quantity || 1
     } else if (legacyDroneDetails.length > 0 && jetskiDetails.length > 0) {
       totalDroneJetskiOrdered = legacyDroneDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
     }
@@ -432,8 +576,6 @@ export default function OperasionalPage() {
     let totalDroneParasailingOrdered = 0
     if (droneParasailingDetails.length > 0) {
       totalDroneParasailingOrdered = droneParasailingDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
-    } else if (booking.drone_parasailing_rate_id) {
-      totalDroneParasailingOrdered = booking.drone_parasailing_quantity || 1
     }
 
     const hasJetski = jetskiSlots.length > 0
@@ -453,13 +595,11 @@ export default function OperasionalPage() {
     // Set Captain Jetski level booking (jika ada unit jetski)
     if (hasJetski) {
       const existingCaptainCrews = (booking.crews || [])
-        .filter((c) => (c.crew_role === "CAPTAIN" || (c as any).crew_role === "PILOT_JETSKI") && (c.captain_id || (c as any).pilot_jetski_id))
-        .map((c) => String(c.captain_id || (c as any).pilot_jetski_id))
+        .filter((c) => c.crew_role === "PILOT_JETSKI" && c.pilot_jetski)
+        .map((c) => String(c.pilot_jetski?.captain_id))
 
       if (existingCaptainCrews.length > 0) {
         setCheckInCaptainIds(existingCaptainCrews)
-      } else if (booking.captain_id) {
-        setCheckInCaptainIds([String(booking.captain_id)])
       } else if ((booking as any).pilot_jetski_id) {
         setCheckInCaptainIds([String((booking as any).pilot_jetski_id)])
       } else if (captains.length > 0) {
@@ -474,13 +614,11 @@ export default function OperasionalPage() {
     // Set Pilot Drone Jetski level booking
     if (isNeedDroneJetski) {
       const existingPDJCrews = (booking.crews || [])
-        .filter((c) => c.crew_role === "PILOT_DRONE_JETSKI" && (c.pilot_drone_jetski_id || c.captain_id))
-        .map((c) => String(c.pilot_drone_jetski_id || c.captain_id))
+        .filter((c) => c.crew_role === "PILOT_DRONE_JETSKI" && c.pilot_drone_jetski)
+        .map((c) => String(c.pilot_drone_jetski?.pilot_drone_jetski_id))
 
       if (existingPDJCrews.length > 0) {
         setCheckInPilotDroneJetskiIds(existingPDJCrews)
-      } else if (booking.captain_id) {
-        setCheckInPilotDroneJetskiIds([String(booking.captain_id)])
       } else if (pilotDroneJetskis.length > 0) {
         setCheckInPilotDroneJetskiIds([String(pilotDroneJetskis[0].pilot_drone_jetski_id)])
       } else {
@@ -507,6 +645,18 @@ export default function OperasionalPage() {
       setCheckInPilotDroneParasailingIds([])
     }
 
+    if (type === "JETSKI") {
+      setCheckInReleaseTarget("JETSKI")
+    } else if (type === "PARASAILING") {
+      setCheckInReleaseTarget("PARASAILING")
+    } else if (jetskiSlots.length > 0 && parasailingSlots.length === 0) {
+      setCheckInReleaseTarget("JETSKI")
+    } else if (jetskiSlots.length === 0 && parasailingSlots.length > 0) {
+      setCheckInReleaseTarget("PARASAILING")
+    } else {
+      setCheckInReleaseTarget("JETSKI")
+    }
+
     setActiveJetski(availableUnits[0] || jetskis[0] || null)
     setCheckInModalOpen(true)
   }
@@ -514,6 +664,7 @@ export default function OperasionalPage() {
   // Open Check-In Modal from a Fleet Unit
   function handleOpenCheckInJetski(jetski: Jetski) {
     setActiveJetski(jetski)
+    setCheckInReleaseTarget("JETSKI")
     setCheckInUnits([
       {
         jetskiId: String(jetski.jetski_id),
@@ -589,14 +740,16 @@ export default function OperasionalPage() {
     )
 
     const slots: CheckOutUnitState[] = relatedOps.map((op) => {
-      const jetski = op.jetski || jetskis.find((j) => j.jetski_id === op.jetski_id)
+      const isParasailing = op.service_type === "PARASAILING"
+      const jetski = op.jetski || (op.jetski_id ? jetskis.find((j) => j.jetski_id === op.jetski_id) : null)
       const baseHour = jetski?.hour_meter || op.hour_meter_start || 0
 
       return {
-        rentalOperationId: op.rental_operation_id,
-        jetskiId: op.jetski_id,
-        jetskiCode: jetski?.jetski_code || `JSK-${op.jetski_id}`,
-        jetskiName: jetski?.jetski_name || `Jetski #${op.jetski_id}`,
+        operationId: op.jetski_operation_id || op.parasailing_operation_id || op.rental_operation_id,
+        jetskiId: op.jetski_id ?? undefined,
+        serviceType: op.service_type || (op.jetski_id ? "JETSKI" : "PARASAILING"),
+        jetskiCode: isParasailing ? "PARASAILING" : (jetski?.jetski_code || `JSK-${op.jetski_id || ""}`),
+        jetskiName: isParasailing ? "Wahana Parasailing" : (jetski?.jetski_name || `Jetski #${op.jetski_id || ""}`),
         hourStart: op.hour_meter_start,
         hourEnd: String((baseHour + 0.5).toFixed(1)),
         fuelStart: op.fuel_level_start,
@@ -637,7 +790,7 @@ export default function OperasionalPage() {
     const baseHour = jetski.hour_meter || op.hour_meter_start || 0
     setCheckOutBookingUnits([
       {
-        rentalOperationId: op.rental_operation_id,
+        operationId: op.jetski_operation_id || op.parasailing_operation_id || op.rental_operation_id,
         jetskiId: jetski.jetski_id,
         jetskiCode: jetski.jetski_code,
         jetskiName: jetski.jetski_name,
@@ -686,37 +839,43 @@ export default function OperasionalPage() {
   async function handleSubmitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    // 1. Validasi pemilihan unit armada fisik jetski
-    for (let i = 0; i < checkInUnits.length; i++) {
-      if (!checkInUnits[i].jetskiId) {
-        toast.error(`Pilih armada jetski untuk Unit #${i + 1}.`)
+    const shouldCheckInJetski = checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL"
+    const shouldCheckInParasailing = checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL"
+
+    // 1. Validasi Jetski jika targetnya Jetski
+    if (shouldCheckInJetski && checkInUnits.length > 0) {
+      for (let i = 0; i < checkInUnits.length; i++) {
+        if (!checkInUnits[i].jetskiId) {
+          toast.error(`Pilih armada jetski untuk Unit #${i + 1}.`)
+          return
+        }
+      }
+
+      if (checkInCaptainIds.length === 0) {
+        toast.error("Wajib memilih minimal 1 Captain Jetski untuk memandu trip Safari Jetski.")
+        return
+      }
+
+      if (checkInDroneSummary.totalJetskiDroneUnits > 0 && checkInPilotDroneJetskiIds.length === 0) {
+        toast.error("Wajib memilih minimal 1 Pilot Drone Jetski untuk dokumentasi Safari Jetski.")
+        return
+      }
+
+      // Validasi duplikasi pemilihan unit jetski
+      const chosenIds = checkInUnits.map((u) => u.jetskiId)
+      const uniqueIds = new Set(chosenIds)
+      if (uniqueIds.size !== chosenIds.length) {
+        toast.error("Unit jetski fisik yang dipilih tidak boleh sama/duplikat antar armada.")
         return
       }
     }
 
-    // 2. Validasi Captain Jetski (Wajib minimal 1 orang jika ada minimal 1 unit jetski)
-    if (checkInUnits.length > 0 && checkInCaptainIds.length === 0) {
-      toast.error("Wajib memilih minimal 1 Captain Jetski untuk memandu trip Safari Jetski.")
-      return
-    }
-
-    // 3. Validasi Pilot Drone (Minimal 1 orang jika ada paket drone)
-    if (checkInDroneSummary.totalJetskiDroneUnits > 0 && checkInPilotDroneJetskiIds.length === 0) {
-      toast.error("Wajib memilih minimal 1 Pilot Drone Jetski untuk dokumentasi Safari Jetski.")
-      return
-    }
-
-    if (checkInDroneSummary.totalParasailingDroneUnits > 0 && checkInPilotDroneParasailingIds.length === 0) {
-      toast.error("Wajib memilih minimal 1 Pilot Drone Parasailing untuk dokumentasi Parasailing.")
-      return
-    }
-
-    // Validasi duplikasi pemilihan unit jetski
-    const chosenIds = checkInUnits.map((u) => u.jetskiId)
-    const uniqueIds = new Set(chosenIds)
-    if (uniqueIds.size !== chosenIds.length) {
-      toast.error("Unit jetski fisik yang dipilih tidak boleh sama/duplikat antar armada.")
-      return
+    // 2. Validasi Parasailing jika targetnya Parasailing
+    if (shouldCheckInParasailing && checkInParasailingUnits.length > 0) {
+      if (checkInDroneSummary.totalParasailingDroneUnits > 0 && checkInPilotDroneParasailingIds.length === 0) {
+        toast.error("Wajib memilih minimal 1 Pilot Drone Parasailing untuk dokumentasi Parasailing.")
+        return
+      }
     }
 
     const isBooking = checkInBookingId && checkInBookingId !== "WALK_IN"
@@ -736,45 +895,62 @@ export default function OperasionalPage() {
       const parsedPDJIDs = checkInPilotDroneJetskiIds.map(Number).filter((n) => !isNaN(n) && n > 0)
       const parsedPDPIDs = checkInPilotDroneParasailingIds.map(Number).filter((n) => !isNaN(n) && n > 0)
 
-      const unitsPayload = checkInUnits.map((u) => ({
-        booking_detail_id: u.bookingDetailId,
-        jetski_id: Number(u.jetskiId),
-        pilot_jetski_id: parsedCaptainIDs[0],
-        captain_id: parsedCaptainIDs[0],
-        fuel_level_start: Number(u.fuelStart) || 100,
-        kilometer_start: Number(u.kmStart) || 0,
-        hour_meter_start: Number(u.hourStart) || 0,
-      }))
+      const unitsPayload = shouldCheckInJetski && checkInUnits.length > 0
+        ? checkInUnits.map((u) => ({
+            booking_detail_id: u.bookingDetailId,
+            jetski_id: Number(u.jetskiId),
+            pilot_jetski_id: parsedCaptainIDs[0],
+            fuel_level_start: Number(u.fuelStart) || 100,
+            kilometer_start: Number(u.kmStart) || 0,
+            hour_meter_start: Number(u.hourStart) || 0,
+          }))
+        : []
 
-      const parasailingUnitsPayload = checkInParasailingUnits.map((p) => ({
-        booking_detail_id: p.bookingDetailId,
-      }))
+      const parasailingUnitsPayload = shouldCheckInParasailing && checkInParasailingUnits.length > 0
+        ? checkInParasailingUnits.map((p) => ({
+            booking_detail_id: p.bookingDetailId,
+            pilot_parasailing_id: parsedPDPIDs.length > 0 ? parsedPDPIDs[0] : undefined,
+          }))
+        : []
 
-      await startRental({
-        booking_id: isBooking ? Number(checkInBookingId) : undefined,
-        pilot_jetski_ids: parsedCaptainIDs,
-        captain_ids: parsedCaptainIDs,
-        pilot_jetski_id: parsedCaptainIDs[0],
-        captain_id: parsedCaptainIDs[0],
-        pilot_drone_jetski_ids: parsedPDJIDs,
-        pilot_drone_parasailing_ids: parsedPDPIDs,
-        pilot_drone_jetski_id: parsedPDJIDs[0],
-        pilot_drone_parasailing_id: parsedPDPIDs[0],
-        start_time: new Date().toISOString(),
-        units: unitsPayload,
-        parasailing_units: parasailingUnitsPayload.length > 0 ? parasailingUnitsPayload : undefined,
-      })
+      if (shouldCheckInJetski && unitsPayload.length > 0) {
+        await checkInJetski({
+          booking_id: Number(checkInBookingId),
+          start_time: new Date().toISOString(),
+          pilot_jetski_ids: parsedCaptainIDs,
+          pilot_jetski_id: parsedCaptainIDs[0],
+          pilot_drone_jetski_ids: parsedPDJIDs,
+          pilot_drone_jetski_id: parsedPDJIDs[0],
+          units: unitsPayload,
+        })
+      }
 
-      toast.success(`Check-In berhasil! Sebanyak ${checkInUnits.length} unit armada kini berstatus IN USE.`)
+      if (shouldCheckInParasailing && parasailingUnitsPayload.length > 0) {
+        await checkInParasailing({
+          booking_id: Number(checkInBookingId),
+          start_time: new Date().toISOString(),
+          pilot_parasailing_ids: parsedPDPIDs,
+          pilot_parasailing_id: parsedPDPIDs[0],
+          pilot_drone_parasailing_ids: parsedPDPIDs,
+          pilot_drone_parasailing_id: parsedPDPIDs[0],
+          units: parasailingUnitsPayload,
+        })
+      }
+
+      const totalReleased = unitsPayload.length + parasailingUnitsPayload.length
+      toast.success(`Check-In berhasil! Sebanyak ${totalReleased} item layanan kini berstatus IN USE.`)
       setCheckInModalOpen(false)
       loadAllData()
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Gagal memulai check-in rental."
-      toast.error(msg)
+    } catch (err: any) {
+      toast.error(err.message || "Gagal melakukan Check-In rental")
     } finally {
       setIsSubmitting(false)
     }
   }
+
+
+
+
 
   // Submit Check-Out (Booking-Centric & Multi-Unit Supported)
   async function handleSubmitCheckOut(event: FormEvent<HTMLFormElement>) {
@@ -787,31 +963,49 @@ export default function OperasionalPage() {
     // Validasi parameter tiap unit jika ada armada jetski fisik
     for (let i = 0; i < checkOutBookingUnits.length; i++) {
       const u = checkOutBookingUnits[i]
-      const hEnd = Number(u.hourEnd) || 0
-      if (hEnd < u.hourStart) {
-        toast.error(`Unit ${u.jetskiCode}: Hour Meter Akhir (${hEnd}) tidak boleh lebih kecil dari Hour Meter Awal (${u.hourStart}).`)
-        return
+      if (u.serviceType === "JETSKI" || u.jetskiId) {
+        const hEnd = Number(u.hourEnd) || 0
+        if (hEnd < u.hourStart) {
+          toast.error(`Unit ${u.jetskiCode}: Hour Meter Akhir (${hEnd}) tidak boleh lebih kecil dari Hour Meter Awal (${u.hourStart}).`)
+          return
+        }
       }
     }
 
     setIsSubmitting(true)
     try {
-      const unitsPayload = checkOutBookingUnits.map((u) => ({
-        rental_operation_id: u.rentalOperationId,
-        jetski_id: u.jetskiId,
-        hour_meter_end: Number(u.hourEnd) || 0,
-        fuel_level_end: Number(u.fuelEnd) || u.fuelStart || 75,
-        kilometer_end: Number(u.kmEnd) || u.kmStart || 0,
-        fuel_added: Number(u.fuelAdded) || 0,
-        maintenance_note: u.maintenanceNote || undefined,
-      }))
+      const jetskiUnits = checkOutBookingUnits.filter(u => u.serviceType === "JETSKI" || u.jetskiId)
+      const parasailingUnits = checkOutBookingUnits.filter(u => u.serviceType === "PARASAILING" && !u.jetskiId)
 
       if (selectedBookingForCheckOut) {
-        await finishRental({
-          booking_id: selectedBookingForCheckOut.booking_id,
-          end_time: new Date().toISOString(),
-          units: unitsPayload,
-        })
+        if (jetskiUnits.length > 0) {
+          const jetskiPayload = jetskiUnits.map((u) => ({
+            jetski_operation_id: u.operationId!,
+            hour_meter_end: Number(u.hourEnd) || 0,
+            fuel_level_end: Number(u.fuelEnd) || u.fuelStart || 75,
+            kilometer_end: Number(u.kmEnd) || u.kmStart || 0,
+            fuel_added: Number(u.fuelAdded) || 0,
+            maintenance_note: u.maintenanceNote || undefined,
+          }))
+
+          await checkOutJetski({
+            booking_id: selectedBookingForCheckOut.booking_id,
+            end_time: new Date().toISOString(),
+            units: jetskiPayload,
+          })
+        }
+
+        if (parasailingUnits.length > 0) {
+          // asumsikan multiple check out parasailing juga dipanggil secara individu kalau API tidak terima array
+          // Tapi berdasarkan api-client: export type ParasailingCheckOutReq = { booking_id, end_time, parasailing_operation_id }
+          for (const u of parasailingUnits) {
+            await checkOutParasailing({
+              booking_id: selectedBookingForCheckOut.booking_id,
+              end_time: new Date().toISOString(),
+              parasailing_operation_id: u.operationId,
+            })
+          }
+        }
 
         const payInfo = getBookingPaymentInfo(selectedBookingForCheckOut)
         if (payInfo.balanceAmount > 0) {
@@ -823,18 +1017,28 @@ export default function OperasionalPage() {
           toast.success(`Check-Out Berhasil! Sesi booking ${selectedBookingForCheckOut.booking_number} telah selesai.`)
         }
       } else {
-        // Single Walk-in Check-Out
+        // Single Walk-in Check-Out (Fallback kalau bukan booking based)
         const u = checkOutBookingUnits[0]
-        await finishRental({
-          rental_operation_id: u.rentalOperationId,
-          end_time: new Date().toISOString(),
-          hour_meter_end: Number(u.hourEnd) || 0,
-          fuel_level_end: Number(u.fuelEnd) || 0,
-          kilometer_end: Number(u.kmEnd) || 0,
-          fuel_added: Number(u.fuelAdded) || 0,
-          maintenance_note: u.maintenanceNote || undefined,
-        })
-        toast.success(`Check-Out unit ${u.jetskiCode} berhasil selesai.`)
+        if (u.serviceType === "JETSKI" || u.jetskiId) {
+          await checkOutJetski({
+            end_time: new Date().toISOString(),
+            units: [{
+              jetski_operation_id: u.operationId!,
+              hour_meter_end: Number(u.hourEnd) || 0,
+              fuel_level_end: Number(u.fuelEnd) || 0,
+              kilometer_end: Number(u.kmEnd) || 0,
+              fuel_added: Number(u.fuelAdded) || 0,
+              maintenance_note: u.maintenanceNote || undefined,
+            }]
+          })
+          toast.success(`Check-Out unit ${u.jetskiCode} berhasil selesai.`)
+        } else {
+          await checkOutParasailing({
+            end_time: new Date().toISOString(),
+            parasailing_operation_id: u.operationId,
+          })
+          toast.success(`Check-Out parasailing berhasil selesai.`)
+        }
       }
 
       setCheckOutModalOpen(false)
@@ -848,7 +1052,7 @@ export default function OperasionalPage() {
   }
 
   // Open Swap Modal (Ganti Unit Rusak / Bermasalah)
-  function handleOpenSwapUnit(op: RentalOperation) {
+  function handleOpenSwapUnit(op: any) {
     setSwapTargetOp(op)
     const oldJetski = op.jetski || jetskis.find((j) => j.jetski_id === op.jetski_id)
     const baseHour = oldJetski?.hour_meter || op.hour_meter_start || 0
@@ -901,7 +1105,7 @@ export default function OperasionalPage() {
     setIsSubmitting(true)
     try {
       await swapJetski({
-        rental_operation_id: swapTargetOp.rental_operation_id,
+        jetski_operation_id: swapTargetOp.jetski_operation_id || swapTargetOp.rental_operation_id,
         old_hour_meter_end: oldHEnd,
         old_fuel_level_end: Number(swapOldFuelEnd) || 0,
         old_kilometer_end: Number(swapOldKmEnd) || 0,
@@ -963,11 +1167,17 @@ export default function OperasionalPage() {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
             <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              CONTROL ROOM & DERMAGA
+              {type === "JETSKI" ? "DERMAGA & SAFARI JETSKI" : type === "PARASAILING" ? "DANAU & WAHANA PARASAILING" : "CONTROL ROOM & DERMAGA"}
             </p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Operasional Harian</h1>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+              {type === "JETSKI" ? "Operasional Safari Jetski" : type === "PARASAILING" ? "Operasional Parasailing" : "Operasional Harian"}
+            </h1>
             <p className="text-muted-foreground">
-              Pusat pelepasan unit (Check-In booking & walk-in), kontrol armada berlayar, dan penyelesaian sewa (Check-Out).
+              {type === "JETSKI"
+                ? "Pusat pelepasan armada Safari Jetski, kontrol sesi berlayar aktif, pencatatan hour meter & BBM, dan pergantian unit rusak (Swap Jetski)."
+                : type === "PARASAILING"
+                ? "Pusat pelepasan wahana Parasailing, penugasan kru speedboat & pilot drone parasailing, serta monitoring sesi terbang aktif."
+                : "Pusat pelepasan unit (Check-In booking & walk-in), kontrol armada berlayar, dan penyelesaian sewa (Check-Out)."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1003,9 +1213,9 @@ export default function OperasionalPage() {
       ) : null}
 
       {/* Metric Cards Summary */}
-      <MetricCardGrid cols={4}>
+      <MetricCardGrid cols={type === "PARASAILING" ? 3 : 4}>
         <MetricCard
-          title="Antrean Siap Lepas"
+          title={type === "PARASAILING" ? "Antrean Siap Terbang" : "Antrean Siap Lepas"}
           value={summary.readyBookings}
           description="Booking lunas / DP siap berangkat"
           tone="amber"
@@ -1013,11 +1223,11 @@ export default function OperasionalPage() {
           isLoading={isLoading}
         />
         <MetricCard
-          title="Sedang Berlayar"
+          title={type === "PARASAILING" ? "Sedang Terbang" : "Sedang Berlayar"}
           value={summary.inUse}
-          description="Sesi aktif di perairan"
+          description={type === "PARASAILING" ? "Sesi parasailing aktif" : "Sesi aktif di perairan"}
           tone="sky"
-          icon={<Waves className="size-5" weight="duotone" />}
+          icon={type === "PARASAILING" ? <Parachute className="size-5 text-indigo-500" weight="duotone" /> : <Waves className="size-5 text-sky-500" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
@@ -1028,14 +1238,16 @@ export default function OperasionalPage() {
           icon={<HandCoins className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
-        <MetricCard
-          title="Armada Siaga (Ready)"
-          value={summary.available}
-          description="Standby siap disewakan"
-          tone="emerald"
-          icon={<CheckCircle className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
+        {type !== "PARASAILING" ? (
+          <MetricCard
+            title="Armada Siaga (Ready)"
+            value={summary.available}
+            description="Standby siap disewakan"
+            tone="emerald"
+            icon={<CheckCircle className="size-5" weight="duotone" />}
+            isLoading={isLoading}
+          />
+        ) : null}
       </MetricCardGrid>
 
       {/* VIEW: Menunggu Pelunasan Pasca-Sewa (Status DP Only) */}
@@ -1116,18 +1328,20 @@ export default function OperasionalPage() {
                 <TabsTrigger value="antrean" className="gap-1.5 px-3 whitespace-nowrap">
                   <CalendarCheck className="size-4 text-orange-500 shrink-0" />
                   <span className="sm:hidden">Antrean</span>
-                  <span className="hidden sm:inline">Antrean Booking</span>
+                  <span className="hidden sm:inline">{type === "PARASAILING" ? "Antrean Terbang" : "Antrean Booking"}</span>
                 </TabsTrigger>
                 <TabsTrigger value="sesi-aktif" className="gap-1.5 px-3 whitespace-nowrap">
-                  <Waves className="size-4 text-sky-500 shrink-0" />
-                  <span className="sm:hidden">Berlayar</span>
-                  <span className="hidden sm:inline">Sesi Berlayar Aktif</span>
+                  {type === "PARASAILING" ? <Parachute className="size-4 text-indigo-500 shrink-0" /> : <Waves className="size-4 text-sky-500 shrink-0" />}
+                  <span className="sm:hidden">{type === "PARASAILING" ? "Terbang" : "Berlayar"}</span>
+                  <span className="hidden sm:inline">{type === "PARASAILING" ? "Sesi Terbang Aktif" : "Sesi Berlayar Aktif"}</span>
                 </TabsTrigger>
-                <TabsTrigger value="armada" className="gap-1.5 px-3 whitespace-nowrap">
-                  <Wrench className="size-4 text-emerald-500 shrink-0" />
-                  <span className="sm:hidden">Armada</span>
-                  <span className="hidden sm:inline">Status Armada Jetski</span>
-                </TabsTrigger>
+                {type !== "PARASAILING" && (
+                  <TabsTrigger value="armada" className="gap-1.5 px-3 whitespace-nowrap">
+                    <Wrench className="size-4 text-emerald-500 shrink-0" />
+                    <span className="sm:hidden">Armada</span>
+                    <span className="hidden sm:inline">Status Armada Jetski</span>
+                  </TabsTrigger>
+                )}
               </TabsList>
             </div>
           </CardHeader>
@@ -1151,14 +1365,64 @@ export default function OperasionalPage() {
                 </Badge>
               </div>
 
+              {/* Sub-Filter Switcher Layanan Check-In */}
+              {type === "ALL" ? (
+                <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setCheckInServiceFilter("ALL")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      checkInServiceFilter === "ALL"
+                        ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span>Semua ({pendingCheckInBookings.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCheckInServiceFilter("JETSKI")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      checkInServiceFilter === "JETSKI"
+                        ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Waves className="size-3.5 text-sky-500" />
+                    <span>Safari Jetski ({checkInJetskiCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCheckInServiceFilter("PARASAILING")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      checkInServiceFilter === "PARASAILING"
+                        ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Parachute className="size-3.5 text-indigo-500" />
+                    <span>Parasailing ({checkInParasailingCount})</span>
+                  </button>
+                </div>
+              ) : null}
+
               {isLoading ? (
                 <p className="text-sm text-muted-foreground py-4">Memuat antrean reservasi...</p>
-              ) : pendingCheckInBookings.length === 0 ? (
+              ) : displayedCheckInBookings.length === 0 ? (
                 <div className="py-8 text-center border border-dashed rounded-xl border-border bg-muted/20">
                   <CalendarCheck className="size-8 text-muted-foreground mx-auto mb-2 opacity-50" />
                   <p className="text-sm font-medium text-foreground">Tidak Ada Antrean Booking Menunggu</p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                    Semua tamu reservasi telah lepas landas (Check-In) atau belum ada booking terjadwal baru untuk saat ini.
+                    {checkInServiceFilter === "JETSKI"
+                      ? "Tidak ada antrean paket Safari Jetski yang menunggu check-in saat ini."
+                      : checkInServiceFilter === "PARASAILING"
+                      ? "Tidak ada antrean wahana Parasailing yang menunggu check-in saat ini."
+                      : "Semua tamu reservasi telah lepas landas (Check-In) atau belum ada booking terjadwal baru untuk saat ini."}
                   </p>
                 </div>
               ) : (
@@ -1167,20 +1431,22 @@ export default function OperasionalPage() {
                     <TableRow>
                       <TableHead>No. Booking</TableHead>
                       <TableHead>Nama Tamu</TableHead>
-                      <TableHead>Tanggal</TableHead>
+                      <TableHead>Paket / Wahana Dipesan</TableHead>
                       <TableHead>Jadwal & Durasi</TableHead>
-                      <TableHead>Alokasi Armada</TableHead>
                       <TableHead className="text-right">Aksi Pelepasan</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pendingCheckInBookings.map((b) => {
+                    {displayedCheckInBookings.map((b) => {
                       const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
                       const bookingDateDisplay = formatWibDate(b.start_time || b.booking_date)
+                      const hasJetski = b.details?.some((d) => d.item_type === "JETSKI")
+                      const hasParasailing = b.details?.some((d) => d.item_type === "PARASAILING")
+                      const hasDrone = b.details?.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
 
                       return (
                         <TableRow key={b.booking_id}>
-                          <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono text-xs">
+                          <TableCell className="font-semibold text-primary font-mono text-xs">
                             {bookingCodeDisplay}
                           </TableCell>
                           <TableCell>
@@ -1192,8 +1458,27 @@ export default function OperasionalPage() {
                               <p className="text-[11px] text-muted-foreground font-mono ml-5">{b.customer.phone_number}</p>
                             ) : null}
                           </TableCell>
-                          <TableCell className="text-xs font-medium text-foreground whitespace-nowrap">
-                            {bookingDateDisplay}
+                          <TableCell>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {hasJetski ? (
+                                <Badge variant="jetski" size="sm">
+                                  <Waves className="size-3 mr-1" />
+                                  <span>{b.details?.filter((d) => d.item_type === "JETSKI").reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Jetski</span>
+                                </Badge>
+                              ) : null}
+                              {hasParasailing ? (
+                                <Badge variant="parasailing" size="sm">
+                                  <Parachute className="size-3 mr-1" />
+                                  <span>{b.details?.filter((d) => d.item_type === "PARASAILING").reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Parasailing</span>
+                                </Badge>
+                              ) : null}
+                              {hasDrone ? (
+                                <Badge variant="drone" size="sm">
+                                  <AirplaneTilt className="size-3 mr-1" />
+                                  <span>Drone</span>
+                                </Badge>
+                              ) : null}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1 text-xs">
@@ -1203,13 +1488,8 @@ export default function OperasionalPage() {
                               </span>
                             </div>
                             <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
-                              {b.duration_minutes} Menit
+                              {bookingDateDisplay}
                             </p>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="font-semibold text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
-                              {b.details?.reduce((sum, d) => sum + (d.quantity || 1), 0) || 1} Unit Jetski
-                            </Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
@@ -1230,7 +1510,7 @@ export default function OperasionalPage() {
                                 <Button
                                   size="sm"
                                   onClick={() => handleOpenCheckInBooking(b)}
-                                  className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 shadow-xs text-xs h-8"
+                                  className="font-semibold gap-1.5 shadow-xs text-xs h-8"
                                 >
                                   <NavigationArrow className="size-3.5" /> Check-In
                                 </Button>
@@ -1249,12 +1529,62 @@ export default function OperasionalPage() {
           {/* TAB 2: Sesi Berlayar Aktif */}
           <TabsContent value="sesi-aktif">
             <CardContent className="pt-4 space-y-4">
-              {activeSailingBookings.length === 0 ? (
+              {/* Sub-Filter Switcher Layanan Sesi Aktif */}
+              {type === "ALL" ? (
+                <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setSailingServiceFilter("ALL")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      sailingServiceFilter === "ALL"
+                        ? "bg-background text-foreground shadow-xs border border-border font-bold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span>Semua ({activeSailingBookings.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSailingServiceFilter("JETSKI")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      sailingServiceFilter === "JETSKI"
+                        ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Waves className="size-3.5 text-sky-500" />
+                    <span>Safari Jetski ({sailingJetskiCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSailingServiceFilter("PARASAILING")}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                      sailingServiceFilter === "PARASAILING"
+                        ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Parachute className="size-3.5 text-indigo-500" />
+                    <span>Parasailing ({sailingParasailingCount})</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {displayedSailingBookings.length === 0 ? (
                 <div className="py-8 text-center text-sm text-muted-foreground border border-dashed rounded-xl border-border bg-muted/20">
                   <Waves className="size-8 text-muted-foreground mx-auto mb-2 opacity-50" />
                   <p className="text-sm font-medium text-foreground">Tidak Ada Sesi yang Sedang Berlayar</p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                    Saat ini seluruh armada berada di dermaga (siaga/maintenance).
+                    {sailingServiceFilter === "JETSKI"
+                      ? "Tidak ada armada Jetski yang sedang berlayar saat ini."
+                      : sailingServiceFilter === "PARASAILING"
+                      ? "Tidak ada sesi Parasailing yang sedang terbang saat ini."
+                      : "Saat ini seluruh armada berada di dermaga (siaga/maintenance)."}
                   </p>
                 </div>
               ) : (
@@ -1263,20 +1593,21 @@ export default function OperasionalPage() {
                     <TableRow>
                       <TableHead>No. Booking</TableHead>
                       <TableHead>Nama Tamu</TableHead>
-                      <TableHead>Tanggal</TableHead>
+                      <TableHead>Layanan Aktif</TableHead>
                       <TableHead>Jadwal & Durasi</TableHead>
                       <TableHead className="text-right">Aksi Operasional</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {activeSailingBookings.map((b) => {
+                    {displayedSailingBookings.map((b) => {
                       const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
                       const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
-                      const bookingDateDisplay = formatWibDate(b.start_time || b.booking_date)
+                      const jetskiOpsCount = bOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
+                      const parasailingOpsCount = bOps.filter((op) => op.service_type === "PARASAILING").length
 
                       return (
                         <TableRow key={b.booking_id}>
-                          <TableCell className="font-semibold text-orange-600 dark:text-orange-400 font-mono text-xs">
+                          <TableCell className="font-semibold text-primary font-mono text-xs">
                             {bookingCodeDisplay}
                           </TableCell>
                           <TableCell>
@@ -1288,13 +1619,26 @@ export default function OperasionalPage() {
                               <p className="text-[11px] text-muted-foreground font-mono ml-5">{b.customer.phone_number}</p>
                             ) : null}
                           </TableCell>
-                          <TableCell className="text-xs font-medium text-foreground whitespace-nowrap">
-                            {bookingDateDisplay}
+                          <TableCell>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {jetskiOpsCount > 0 ? (
+                                <Badge variant="jetski" size="sm">
+                                  <Waves className="size-3 mr-1" />
+                                  <span>{jetskiOpsCount} Jetski</span>
+                                </Badge>
+                              ) : null}
+                              {parasailingOpsCount > 0 ? (
+                                <Badge variant="parasailing" size="sm">
+                                  <Parachute className="size-3 mr-1" />
+                                  <span>{parasailingOpsCount} Parasailing</span>
+                                </Badge>
+                              ) : null}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1 text-xs">
                               <Clock className="size-3.5 text-muted-foreground" />
-                              <span>{b.duration_minutes} Menit</span>
+                              <span>Sesi Berjalan</span>
                             </div>
                             {bOps[0]?.start_time ? (
                               <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
@@ -1369,7 +1713,7 @@ export default function OperasionalPage() {
                     const matchBooking = activeBookings.find((b) =>
                       b.status !== "COMPLETED" &&
                       b.status !== "CANCELLED" &&
-                      b.details?.some((d) => d.jetski_id === unit.jetski_id)
+                      b.details?.some((d) => d.jetski?.jetski_id === unit.jetski_id)
                     )
 
                     const customerName =
@@ -1517,328 +1861,397 @@ export default function OperasionalPage() {
               </div>
             ) : null}
 
-            {/* 1. Alokasi Armada Jetski Fisik & Pemandu Trip */}
-            {checkInUnits.length > 0 ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <Waves className="size-4 text-orange-500" />
-                    <span>Alokasi Armada Jetski Fisik ({checkInUnits.length} Unit)</span>
-                  </p>
-                </div>
+            {/* Target Layanan yang Ingin Di-Check-In */}
+            {type === "ALL" && checkInUnits.length > 0 && checkInParasailingUnits.length > 0 ? (
+                          <div className="space-y-2">
+                            <FieldLabel className="text-xs font-bold text-foreground">
+                              Target Pelepasan Sesi Wahana *
+                            </FieldLabel>
+                            <div className="flex items-center gap-1.5 p-1 bg-background rounded-lg border border-border w-fit text-xs font-semibold flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => setCheckInReleaseTarget("JETSKI")}
+                                className={cn(
+                                  "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                                  checkInReleaseTarget === "JETSKI"
+                                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold border border-sky-500/30 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                )}
+                              >
+                                <Waves className="size-3.5 text-sky-500" />
+                                <span>Lepas Jetski Saja ({checkInUnits.length})</span>
+                              </button>
 
-                {/* Kapten Jetski (Pemandu Trip Booking - BISA 1 ATAU LEBIH ORANG) */}
-                <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <FieldLabel className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                        Kapten Jetski (Pemandu Trip Booking) *
-                      </FieldLabel>
-                      <p className="text-[11px] text-muted-foreground">
-                        Wajib memilih minimal 1 orang kru Kapten Jetski yang bertugas memandu trip ini (bisa memilih lebih dari 1 orang).
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="text-[10px] font-mono border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
-                      {checkInCaptainIds.length} Kapten Terpilih
-                    </Badge>
-                  </div>
+                              <button
+                                type="button"
+                                onClick={() => setCheckInReleaseTarget("PARASAILING")}
+                                className={cn(
+                                  "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                                  checkInReleaseTarget === "PARASAILING"
+                                    ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-500/30 shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                )}
+                              >
+                                <Parachute className="size-3.5 text-indigo-500" />
+                                <span>Lepas Parasailing Saja ({checkInParasailingUnits.length})</span>
+                              </button>
 
-                  {/* Badges Captain Jetski Terpilih */}
-                  <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-border bg-background">
-                    {checkInCaptainIds.length === 0 ? (
-                      <span className="text-xs text-muted-foreground italic">Belum ada Captain Jetski yang dipilih.</span>
-                    ) : (
-                      checkInCaptainIds.map((id) => {
-                        const cap = captains.find((c) => String(c.captain_id) === id)
-                        return (
-                          <Badge
-                            key={id}
-                            variant="secondary"
-                            className="bg-orange-500/15 text-orange-700 dark:text-orange-300 border border-orange-500/30 text-xs font-medium gap-1.5 py-0.5 px-2"
-                          >
-                            <span>{cap?.name || `Captain #${id}`}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCheckInCaptainIds((prev) => prev.filter((item) => item !== id))
-                              }}
-                              className="hover:text-rose-500 focus:outline-hidden"
-                              title="Hapus"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </Badge>
-                        )
-                      })
-                    )}
-                  </div>
-
-                  {/* Dropdown Tambah Captain Jetski */}
-                  <div className="flex gap-2">
-                    <Select
-                      value=""
-                      onValueChange={(val) => {
-                        if (!val) return
-                        if (!checkInCaptainIds.includes(val)) {
-                          setCheckInCaptainIds((prev) => [...prev, val])
-                        }
-                      }}
-                    >
-                      <SelectTrigger id="captain_jetski_booking_select" className="bg-background text-xs">
-                        <SelectValue placeholder="+ Tambah Captain Jetski" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {captains.map((c) => (
-                          <SelectItem
-                            key={c.captain_id}
-                            value={String(c.captain_id)}
-                            disabled={checkInCaptainIds.includes(String(c.captain_id))}
-                          >
-                            {c.name} {checkInCaptainIds.includes(String(c.captain_id)) ? "(Sudah dipilih)" : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                {/* Kartu Pemilihan Armada Fisik & Hour Meter */}
-                {checkInUnits.map((u, idx) => {
-                  const selectedJ = jetskis.find((j) => String(j.jetski_id) === u.jetskiId)
-                  return (
-                    <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                          Armada Fisik #{idx + 1} {u.rateName ? `· ${u.rateName}` : ""}
-                        </span>
-                        {selectedJ ? (
-                          <span className="text-[11px] text-muted-foreground font-mono">
-                            Hour Meter Terakhir: {selectedJ.hour_meter} Jam
-                          </span>
+                              <button
+                                type="button"
+                                onClick={() => setCheckInReleaseTarget("ALL")}
+                                className={cn(
+                                  "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                                  checkInReleaseTarget === "ALL"
+                                    ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                )}
+                              >
+                                <span>Lepas Keduanya Sekaligus</span>
+                              </button>
+                            </div>
+                          </div>
                         ) : null}
-                      </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        <Field>
-                          <FieldLabel htmlFor={`jetski_select_${idx}`}>Unit Jetski Fisik *</FieldLabel>
-                          <Select
-                            value={u.jetskiId}
-                            onValueChange={(val) => val && handleUnitJetskiChange(idx, val)}
-                          >
-                            <SelectTrigger id={`jetski_select_${idx}`} className="bg-card text-xs">
-                              <SelectValue placeholder="Pilih armada jetski" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {sortedJetskis.map((j) => {
-                                const isChosenInOtherSlot = checkInUnits.some(
-                                  (other, oIdx) => oIdx !== idx && other.jetskiId === String(j.jetski_id)
-                                )
-                                const isAvailable = j.status === "AVAILABLE"
+                        {/* 1. Alokasi Armada Jetski Fisik & Pemandu Trip */}
+                        {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInUnits.length > 0 ? (
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Waves className="size-4 text-orange-500" />
+                                <span>Alokasi Armada Jetski Fisik ({checkInUnits.length} Unit)</span>
+                              </p>
+                            </div>
 
-                                return (
-                                  <SelectItem
-                                    key={j.jetski_id}
-                                    value={String(j.jetski_id)}
-                                    disabled={isChosenInOtherSlot || (!isAvailable && u.jetskiId !== String(j.jetski_id))}
+                            {/* Kapten Jetski (Pemandu Trip Booking - BISA 1 ATAU LEBIH ORANG) */}
+                            <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3.5 space-y-2.5">
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <FieldLabel className="text-xs font-bold text-orange-600 dark:text-orange-400">
+                                    Kapten Jetski (Pemandu Trip Booking) *
+                                  </FieldLabel>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    Wajib memilih minimal 1 orang kru Kapten Jetski yang bertugas memandu trip ini (bisa memilih lebih dari 1 orang).
+                                  </p>
+                                </div>
+                                <Badge variant="outline" className="text-[10px] font-mono border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
+                                  {checkInCaptainIds.length} Kapten Terpilih
+                                </Badge>
+                              </div>
+
+                              {/* Badges Captain Jetski Terpilih */}
+                              <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-border bg-background">
+                                {checkInCaptainIds.length === 0 ? (
+                                  <span className="text-xs text-muted-foreground italic">Belum ada Captain Jetski yang dipilih.</span>
+                                ) : (
+                                  checkInCaptainIds.map((id) => {
+                                    const cap = captains.find((c) => String(c.captain_id) === id)
+                                    return (
+                                      <Badge
+                                        key={id}
+                                        variant="secondary"
+                                        className="bg-orange-500/15 text-orange-700 dark:text-orange-300 border border-orange-500/30 text-xs font-medium gap-1.5 py-0.5 px-2"
+                                      >
+                                        <span>{cap?.name || `Captain #${id}`}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setCheckInCaptainIds((prev) => prev.filter((item) => item !== id))
+                                          }}
+                                          className="hover:text-rose-500 focus:outline-hidden"
+                                          title="Hapus"
+                                        >
+                                          <X className="size-3" />
+                                        </button>
+                                      </Badge>
+                                    )
+                                  })
+                                )}
+                              </div>
+
+                              {/* Dropdown Tambah Captain Jetski */}
+                              <div className="flex gap-2">
+                                <Select
+                                  value=""
+                                  onValueChange={(val) => {
+                                    if (!val) return
+                                    if (!checkInCaptainIds.includes(val)) {
+                                      setCheckInCaptainIds((prev) => [...prev, val])
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger id="captain_jetski_booking_select" className="bg-background text-xs">
+                                    <SelectValue placeholder="+ Tambah Captain Jetski" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {captains.map((c) => (
+                                      <SelectItem
+                                        key={c.captain_id}
+                                        value={String(c.captain_id)}
+                                        disabled={checkInCaptainIds.includes(String(c.captain_id))}
+                                      >
+                                        {c.name} {checkInCaptainIds.includes(String(c.captain_id)) ? "(Sudah dipilih)" : ""}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+
+                            {/* Slot Pemilihan Armada Jetski per Unit */}
+                            {checkInUnits.map((u, idx) => {
+                              const unitDisplayNum = idx + 1
+                              return (
+                                <div
+                                  key={idx}
+                                  className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-3"
+                                >
+                                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                                    <span className="text-xs font-bold text-foreground">
+                                      Unit #{unitDisplayNum} {u.rateName ? `· ${u.rateName}` : ""}
+                                    </span>
+                                    <Badge variant="outline" className="text-[10px] font-mono">
+                                      Alokasi Jetski #{unitDisplayNum}
+                                    </Badge>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <Field>
+                                      <FieldLabel htmlFor={`jetski_select_${idx}`}>Unit Jetski Fisik *</FieldLabel>
+                                      <Select
+                                        value={u.jetskiId}
+                                        onValueChange={(val) => val && handleUnitJetskiChange(idx, val)}
+                                      >
+                                        <SelectTrigger id={`jetski_select_${idx}`} className="bg-card text-xs">
+                                          <SelectValue placeholder="Pilih armada jetski" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {sortedJetskis.map((j) => {
+                                            const isChosenInOtherSlot = checkInUnits.some(
+                                              (other, oIdx) => oIdx !== idx && other.jetskiId === String(j.jetski_id)
+                                            )
+                                            const isAvailable = j.status === "AVAILABLE"
+
+                                            return (
+                                              <SelectItem
+                                                key={j.jetski_id}
+                                                value={String(j.jetski_id)}
+                                                disabled={isChosenInOtherSlot || (!isAvailable && u.jetskiId !== String(j.jetski_id))}
+                                              >
+                                                {j.jetski_name} ({j.jetski_code}) — [{j.status}]
+                                                {isChosenInOtherSlot ? " [Dipilih slot lain]" : ""}
+                                              </SelectItem>
+                                            )
+                                          })}
+                                        </SelectContent>
+                                      </Select>
+                                    </Field>
+
+                                    <div>
+                                      <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter Awal (Jam) *</FieldLabel>
+                                      <Input
+                                        id={`hour_start_${idx}`}
+                                        type="number"
+                                        step="0.1"
+                                        min="0"
+                                        value={u.hourStart}
+                                        onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
+                                        className="mt-1 font-mono text-xs font-bold bg-background"
+                                        placeholder="Contoh: 124.0"
+                                        required
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        ) : null}
+
+                        {/* 2. Pelepasan Sesi Parasailing */}
+                        {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInParasailingUnits.length > 0 ? (
+                          <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3.5 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                <Parachute className="size-4 text-indigo-500" />
+                                <span>Pelepasan Wahana Parasailing ({checkInParasailingUnits.length} Sesi)</span>
+                              </p>
+                              <Badge variant="parasailing" size="sm">Siap Terbang</Badge>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                              Aktivitas Parasailing tidak mengunci unit armada jetski fisik. Tim kru speedboat siap memandu lepas landas di danau.
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {/* 3. Kru Pilot Drone (Level Booking) */}
+                        {((checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0) ||
+                        ((checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0) ? (
+                          <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                                  <AirplaneTilt className="size-4 text-purple-500" />
+                                  <span>Penugasan Pilot Drone (Dokumentasi)</span>
+                                </p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">
+                                  Pilih pilot drone yang bertugas (bisa 1 pilot untuk seluruh dokumentasi, atau beberapa pilot).
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
+                                  <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
+                                    {checkInDroneSummary.totalJetskiDroneUnits} Drone Jetski
+                                  </Badge>
+                                ) : null}
+                                {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
+                                  <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                                    {checkInDroneSummary.totalParasailingDroneUnits} Drone Parasailing
+                                  </Badge>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            {/* Pilot Drone Jetski (Jika ada paket drone jetski) */}
+                            {(checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
+                              <div className="space-y-2 pt-1 border-t border-purple-500/20">
+                                <div className="flex items-center justify-between">
+                                  <FieldLabel className="text-xs font-bold text-purple-600 dark:text-purple-400">
+                                    Pilot Drone Jetski *
+                                  </FieldLabel>
+                                  <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
+                                    {checkInPilotDroneJetskiIds.length} Pilot Terpilih
+                                  </Badge>
+                                </div>
+
+                                <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-border bg-background">
+                                  {checkInPilotDroneJetskiIds.length === 0 ? (
+                                    <span className="text-xs text-muted-foreground italic">Belum ada Pilot Drone Jetski yang dipilih.</span>
+                                  ) : (
+                                    checkInPilotDroneJetskiIds.map((id) => {
+                                      const p = pilotDroneJetskis.find((item) => String(item.pilot_drone_jetski_id) === id)
+                                      return (
+                                        <Badge
+                                          key={id}
+                                          variant="secondary"
+                                          className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 text-xs font-medium gap-1.5 py-0.5 px-2"
+                                        >
+                                          <span>{p?.name || `Pilot #${id}`}</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setCheckInPilotDroneJetskiIds((prev) => prev.filter((item) => item !== id))
+                                            }}
+                                            className="hover:text-rose-500 focus:outline-hidden"
+                                            title="Hapus"
+                                          >
+                                            <X className="size-3" />
+                                          </button>
+                                        </Badge>
+                                      )
+                                    })
+                                  )}
+                                </div>
+
+                                <div className="flex gap-2">
+                                  <Select
+                                    value=""
+                                    onValueChange={(val) => {
+                                      if (!val) return
+                                      if (!checkInPilotDroneJetskiIds.includes(val)) {
+                                        setCheckInPilotDroneJetskiIds((prev) => [...prev, val])
+                                      }
+                                    }}
                                   >
-                                    {j.jetski_name} ({j.jetski_code}) — [{j.status}]
-                                    {isChosenInOtherSlot ? " [Dipilih slot lain]" : ""}
-                                  </SelectItem>
-                                )
-                              })}
-                            </SelectContent>
-                          </Select>
-                        </Field>
+                                    <SelectTrigger id="pilot_drone_jetski_select" className="bg-background text-xs">
+                                      <SelectValue placeholder="+ Tambah Pilot Drone Jetski" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {pilotDroneJetskis.map((p) => (
+                                        <SelectItem
+                                          key={p.pilot_drone_jetski_id}
+                                          value={String(p.pilot_drone_jetski_id)}
+                                          disabled={checkInPilotDroneJetskiIds.includes(String(p.pilot_drone_jetski_id))}
+                                        >
+                                          {p.name} {checkInPilotDroneJetskiIds.includes(String(p.pilot_drone_jetski_id)) ? "(Sudah dipilih)" : ""}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              </div>
+                            ) : null}
 
-                        <div>
-                          <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter Awal (Jam) *</FieldLabel>
-                          <Input
-                            id={`hour_start_${idx}`}
-                            type="number"
-                            step="0.1"
-                            min="0"
-                            value={u.hourStart}
-                            onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
-                            className="mt-1 font-mono text-xs font-bold bg-background"
-                            placeholder="Contoh: 124.0"
-                            required
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : null}
+                            {/* Pilot Drone Parasailing (Jika ada paket drone parasailing) */}
+                            {(checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL") && checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
+                              <div className="space-y-2 pt-1 border-t border-purple-500/20">
+                                <div className="flex items-center justify-between">
+                                  <FieldLabel className="text-xs font-bold text-sky-600 dark:text-sky-400">
+                                    Pilot Drone Parasailing *
+                                  </FieldLabel>
+                                  <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
+                                    {checkInPilotDroneParasailingIds.length} Pilot Terpilih
+                                  </Badge>
+                                </div>
 
-            {/* 2. Kru Pilot Drone (Level Booking - Mendukung 1 atau Lebih Orang) */}
-            {checkInDroneSummary.totalJetskiDroneUnits > 0 || checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
-              <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <AirplaneTilt className="size-4 text-purple-500" />
-                      <span>Penugasan Pilot Drone (Dokumentasi)</span>
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Pilih pilot drone yang bertugas (bisa 1 pilot untuk seluruh dokumentasi, atau beberapa pilot).
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
-                      <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
-                        {checkInDroneSummary.totalJetskiDroneUnits} Drone Jetski
-                      </Badge>
-                    ) : null}
-                    {checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
-                      <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
-                        {checkInDroneSummary.totalParasailingDroneUnits} Drone Parasailing
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+                                <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-border bg-background">
+                                  {checkInPilotDroneParasailingIds.length === 0 ? (
+                                    <span className="text-xs text-muted-foreground italic">Belum ada Pilot Drone Parasailing yang dipilih.</span>
+                                  ) : (
+                                    checkInPilotDroneParasailingIds.map((id) => {
+                                      const p = pilotDroneParasailings.find((item) => String(item.pilot_drone_parasailing_id) === id)
+                                      return (
+                                        <Badge
+                                          key={id}
+                                          variant="secondary"
+                                          className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-xs font-medium gap-1.5 py-0.5 px-2"
+                                        >
+                                          <span>{p?.name || `Pilot #${id}`}</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setCheckInPilotDroneParasailingIds((prev) => prev.filter((item) => item !== id))
+                                            }}
+                                            className="hover:text-rose-500 focus:outline-hidden"
+                                            title="Hapus"
+                                          >
+                                            <X className="size-3" />
+                                          </button>
+                                        </Badge>
+                                      )
+                                    })
+                                  )}
+                                </div>
 
-                {/* Pilot Drone Jetski (Jika ada paket drone jetski) */}
-                {checkInDroneSummary.totalJetskiDroneUnits > 0 ? (
-                  <div className="space-y-2 pt-1 border-t border-purple-500/20">
-                    <div className="flex items-center justify-between">
-                      <FieldLabel className="text-xs font-bold text-purple-600 dark:text-purple-400">
-                        Pilot Drone Jetski *
-                      </FieldLabel>
-                      <Badge variant="outline" className="text-[10px] font-mono border-purple-500/40 text-purple-600 bg-purple-500/10">
-                        {checkInPilotDroneJetskiIds.length} Pilot Terpilih
-                      </Badge>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-border bg-background">
-                      {checkInPilotDroneJetskiIds.length === 0 ? (
-                        <span className="text-xs text-muted-foreground italic">Belum ada Pilot Drone Jetski yang dipilih.</span>
-                      ) : (
-                        checkInPilotDroneJetskiIds.map((id) => {
-                          const p = pilotDroneJetskis.find((item) => String(item.pilot_drone_jetski_id) === id)
-                          return (
-                            <Badge
-                              key={id}
-                              variant="secondary"
-                              className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30 text-xs font-medium gap-1.5 py-0.5 px-2"
-                            >
-                              <span>{p?.name || `Pilot #${id}`}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCheckInPilotDroneJetskiIds((prev) => prev.filter((item) => item !== id))
-                                }}
-                                className="hover:text-rose-500 focus:outline-hidden"
-                                title="Hapus"
-                              >
-                                <X className="size-3" />
-                              </button>
-                            </Badge>
-                          )
-                        })
-                      )}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <Select
-                        value=""
-                        onValueChange={(val) => {
-                          if (!val) return
-                          if (!checkInPilotDroneJetskiIds.includes(val)) {
-                            setCheckInPilotDroneJetskiIds((prev) => [...prev, val])
-                          }
-                        }}
-                      >
-                        <SelectTrigger id="pilot_drone_jetski_select" className="bg-background text-xs">
-                          <SelectValue placeholder="+ Tambah Pilot Drone Jetski" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {pilotDroneJetskis.map((p) => (
-                            <SelectItem
-                              key={p.pilot_drone_jetski_id}
-                              value={String(p.pilot_drone_jetski_id)}
-                              disabled={checkInPilotDroneJetskiIds.includes(String(p.pilot_drone_jetski_id))}
-                            >
-                              {p.name} {checkInPilotDroneJetskiIds.includes(String(p.pilot_drone_jetski_id)) ? "(Sudah dipilih)" : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                ) : null}
-
-                {/* Pilot Drone Parasailing (Jika ada paket drone parasailing) */}
-                {checkInDroneSummary.totalParasailingDroneUnits > 0 ? (
-                  <div className="space-y-2 pt-1 border-t border-purple-500/20">
-                    <div className="flex items-center justify-between">
-                      <FieldLabel className="text-xs font-bold text-sky-600 dark:text-sky-400">
-                        Pilot Drone Parasailing *
-                      </FieldLabel>
-                      <Badge variant="outline" className="text-[10px] font-mono border-sky-500/40 text-sky-600 bg-sky-500/10">
-                        {checkInPilotDroneParasailingIds.length} Pilot Terpilih
-                      </Badge>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 min-h-[32px] p-2 rounded-lg border border-border bg-background">
-                      {checkInPilotDroneParasailingIds.length === 0 ? (
-                        <span className="text-xs text-muted-foreground italic">Belum ada Pilot Drone Parasailing yang dipilih.</span>
-                      ) : (
-                        checkInPilotDroneParasailingIds.map((id) => {
-                          const p = pilotDroneParasailings.find((item) => String(item.pilot_drone_parasailing_id) === id)
-                          return (
-                            <Badge
-                              key={id}
-                              variant="secondary"
-                              className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-xs font-medium gap-1.5 py-0.5 px-2"
-                            >
-                              <span>{p?.name || `Pilot #${id}`}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCheckInPilotDroneParasailingIds((prev) => prev.filter((item) => item !== id))
-                                }}
-                                className="hover:text-rose-500 focus:outline-hidden"
-                                title="Hapus"
-                              >
-                                <X className="size-3" />
-                              </button>
-                            </Badge>
-                          )
-                        })
-                      )}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <Select
-                        value=""
-                        onValueChange={(val) => {
-                          if (!val) return
-                          if (!checkInPilotDroneParasailingIds.includes(val)) {
-                            setCheckInPilotDroneParasailingIds((prev) => [...prev, val])
-                          }
-                        }}
-                      >
-                        <SelectTrigger id="pilot_drone_parasailing_select" className="bg-background text-xs">
-                          <SelectValue placeholder="+ Tambah Pilot Drone Parasailing" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {pilotDroneParasailings.map((p) => (
-                            <SelectItem
-                              key={p.pilot_drone_parasailing_id}
-                              value={String(p.pilot_drone_parasailing_id)}
-                              disabled={checkInPilotDroneParasailingIds.includes(String(p.pilot_drone_parasailing_id))}
-                            >
-                              {p.name} {checkInPilotDroneParasailingIds.includes(String(p.pilot_drone_parasailing_id)) ? "(Sudah dipilih)" : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
+                                <div className="flex gap-2">
+                                  <Select
+                                    value=""
+                                    onValueChange={(val) => {
+                                      if (!val) return
+                                      if (!checkInPilotDroneParasailingIds.includes(val)) {
+                                        setCheckInPilotDroneParasailingIds((prev) => [...prev, val])
+                                      }
+                                    }}
+                                  >
+                                    <SelectTrigger id="pilot_drone_parasailing_select" className="bg-background text-xs">
+                                      <SelectValue placeholder="+ Tambah Pilot Drone Parasailing" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {pilotDroneParasailings.map((p) => (
+                                        <SelectItem
+                                          key={p.pilot_drone_parasailing_id}
+                                          value={String(p.pilot_drone_parasailing_id)}
+                                          disabled={checkInPilotDroneParasailingIds.includes(String(p.pilot_drone_parasailing_id))}
+                                        >
+                                          {p.name} {checkInPilotDroneParasailingIds.includes(String(p.pilot_drone_parasailing_id)) ? "(Sudah dipilih)" : ""}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setCheckInModalOpen(false)}>
@@ -1851,7 +2264,7 @@ export default function OperasionalPage() {
               ) : (
                 <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
                   {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <NavigationArrow className="size-4 mr-1.5" />}
-                  Mulai Sesi {checkInUnits.length > 0 ? `(${checkInUnits.length} Jetski)` : checkInParasailingUnits.length > 0 ? `(${checkInParasailingUnits.length} Parasailing)` : ""}
+                  Mulai Sesi {checkInReleaseTarget === "JETSKI" ? `(${checkInUnits.length} Jetski)` : checkInReleaseTarget === "PARASAILING" ? `(${checkInParasailingUnits.length} Parasailing)` : `(${checkInUnits.length + checkInParasailingUnits.length} Item)`}
                 </Button>
               )}
             </DialogFooter>
@@ -1892,51 +2305,80 @@ export default function OperasionalPage() {
                 </div>
               ) : null}
 
-              {checkOutBookingUnits.map((u, idx) => (
-                <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                    <div>
-                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                        {u.jetskiCode} — {u.jetskiName}
-                      </span>
+              {checkOutBookingUnits.map((u, idx) => {
+                const isParasailing = u.serviceType === "PARASAILING" || (!u.jetskiId && !u.hourStart)
+                return (
+                  <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                      <div className="flex items-center gap-1.5">
+                        {isParasailing ? (
+                          <Badge variant="parasailing" size="sm">
+                            <Parachute className="size-3 mr-1" />
+                            <span>Parasailing</span>
+                          </Badge>
+                        ) : (
+                          <Badge variant="jetski" size="sm">
+                            <Waves className="size-3 mr-1" />
+                            <span>{u.jetskiCode}</span>
+                          </Badge>
+                        )}
+                        <span className="text-xs font-bold text-foreground">
+                          {u.jetskiName}
+                        </span>
+                      </div>
+                      {!isParasailing ? (
+                        <div className="text-[11px] text-muted-foreground">
+                          Mulai: <span className="font-mono font-semibold text-foreground">{u.hourStart} Jam</span> · BBM Awal: <span className="font-mono font-semibold text-foreground">{u.fuelStart}%</span>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                          Aktivitas Non-Armada
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Mulai: <span className="font-mono">{u.hourStart} Jam</span> · BBM Awal: <span className="font-mono">{u.fuelStart}%</span>
-                    </div>
-                  </div>
 
-                  <div>
-                    <Field>
-                      <FieldLabel htmlFor={`hour_end_${idx}`}>Hour Meter Akhir Mesin *</FieldLabel>
-                      <Input
-                        id={`hour_end_${idx}`}
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        placeholder="Contoh: 124.5"
-                        value={u.hourEnd}
-                        onChange={(e) => handleCheckOutUnitParamChange(idx, "hourEnd", e.target.value)}
-                        required
-                        className="font-mono text-sm font-bold mt-1"
-                      />
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        Hour meter awal: <strong className="font-mono">{u.hourStart} Jam</strong> (digunakan untuk memperbarui riwayat jam terbang armada).
-                      </p>
-                    </Field>
-                  </div>
+                    {isParasailing ? (
+                      <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/30 rounded-lg text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+                        <Parachute className="size-4 shrink-0 text-indigo-500" />
+                        <span>Sesi terbang parasailing telah mendarat. Klik tombol di bawah untuk menutup sesi ini.</span>
+                      </div>
+                    ) : (
+                      <div>
+                        <Field>
+                          <FieldLabel htmlFor={`hour_end_${idx}`}>Hour Meter Akhir Mesin *</FieldLabel>
+                          <Input
+                            id={`hour_end_${idx}`}
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            placeholder="Contoh: 124.5"
+                            value={u.hourEnd}
+                            onChange={(e) => handleCheckOutUnitParamChange(idx, "hourEnd", e.target.value)}
+                            required
+                            className="font-mono text-sm font-bold mt-1"
+                          />
+                          <p className="text-[11px] text-muted-foreground mt-1">
+                            Hour meter awal: <strong className="font-mono">{u.hourStart} Jam</strong> (digunakan untuk memperbarui riwayat jam terbang armada).
+                          </p>
+                        </Field>
+                      </div>
+                    )}
 
-                  <Field>
-                    <FieldLabel htmlFor={`maint_note_${idx}`}>Catatan Kondisi Unit / Kendala (Opsional)</FieldLabel>
-                    <Input
-                      id={`maint_note_${idx}`}
-                      placeholder="Kosongkan jika armada dalam kondisi normal & prima"
-                      value={u.maintenanceNote}
-                      onChange={(e) => handleCheckOutUnitParamChange(idx, "maintenanceNote", e.target.value)}
-                      className="text-xs mt-1"
-                    />
-                  </Field>
-                </div>
-              ))}
+                    {!isParasailing ? (
+                      <Field>
+                        <FieldLabel htmlFor={`maint_note_${idx}`}>Catatan Kondisi Unit / Kendala (Opsional)</FieldLabel>
+                        <Input
+                          id={`maint_note_${idx}`}
+                          placeholder="Kosongkan jika armada dalam kondisi normal & prima"
+                          value={u.maintenanceNote}
+                          onChange={(e) => handleCheckOutUnitParamChange(idx, "maintenanceNote", e.target.value)}
+                          className="text-xs mt-1"
+                        />
+                      </Field>
+                    ) : null}
+                  </div>
+                )
+              })}
             </div>
 
             <DialogFooter className="pt-2">

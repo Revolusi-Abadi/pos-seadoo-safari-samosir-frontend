@@ -98,13 +98,7 @@ export default function LaporanReservasiPage() {
         </span>
       ),
     },
-    {
-      key: "duration_minutes",
-      header: "Durasi",
-      sortable: true,
-      align: "center",
-      cell: (item) => <span className="font-semibold text-foreground">{item.duration_minutes} Menit</span>,
-    },
+
     {
       key: "grand_total",
       header: "Total Nilai",
@@ -179,17 +173,16 @@ export default function LaporanReservasiPage() {
       sections: [
         {
           title: "Daftar Reservasi",
-          headers: ["No. Booking", "Nama Pelanggan", "Tanggal", "Jadwal", "Durasi", "Status", "Total Nilai"],
+          headers: ["No. Booking", "Nama Pelanggan", "Tanggal", "Jadwal", "Status", "Total Nilai"],
           rows: (report.bookings || []).map((b) => [
             b.booking_number || "-",
             b.customer?.customer_name || "Tamu Walk-in",
             formatWibDate(b.start_time || b.booking_date),
             `${formatWibTime(b.start_time)} - ${formatWibTime(b.end_time)}`,
-            `${b.duration_minutes} Mnt`,
             b.status,
             formatRupiah(b.grand_total),
           ]),
-          alignments: ["left", "left", "left", "left", "center", "center", "right"],
+          alignments: ["left", "left", "left", "left", "center", "right"],
         },
       ],
     })

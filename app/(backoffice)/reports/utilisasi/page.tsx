@@ -68,7 +68,7 @@ export default function LaporanUtilisasiPage() {
   }
 
   const totalRentals = data.reduce((acc, curr) => acc + (curr.total_rentals || 0), 0)
-  const totalMinutes = data.reduce((acc, curr) => acc + (curr.total_duration_minutes || 0), 0)
+
   const totalEngineHours = data.reduce((acc, curr) => acc + (curr.total_engine_hours_used || 0), 0)
 
   const columns: ColumnDef<JetskiUtilizationDTO>[] = [
@@ -112,17 +112,7 @@ export default function LaporanUtilisasiPage() {
       sortable: true,
       cell: (item) => <span className="font-semibold text-foreground">{item.total_rentals}x</span>,
     },
-    {
-      key: "total_duration_minutes",
-      header: "Total Durasi Operasi",
-      align: "right",
-      sortable: true,
-      cell: (item) => (
-        <span className="font-mono font-medium text-foreground">
-          {item.total_duration_minutes} Menit ({(item.total_duration_minutes / 60).toFixed(1)} Jam)
-        </span>
-      ),
-    },
+
     {
       key: "total_engine_hours_used",
       header: "Jam Mesin Terpakai",
@@ -255,14 +245,7 @@ export default function LaporanUtilisasiPage() {
           icon={<Gauge className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
-        <MetricCard
-          title="Total Jam Beroperasi"
-          value={`${(totalMinutes / 60).toFixed(1)} Jam`}
-          description={`${totalMinutes} menit durasi operasi`}
-          tone="emerald"
-          icon={<Gauge className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
+
         <MetricCard
           title="Total Jam Mesin"
           value={`${totalEngineHours.toFixed(1)} Jam`}

@@ -434,7 +434,6 @@ export function updatePaymentMethod(id: number, input: UpdatePaymentMethodInput)
 export type JetskiRate = {
   jetski_rate_id: number
   rate_name: string
-  duration_minutes: number
   price: number
   remark?: string | null
   created_at: string
@@ -444,7 +443,6 @@ export type JetskiRate = {
 
 export type CreateJetskiRateInput = {
   rate_name: string
-  duration_minutes: number
   price: number
   remark?: string
 }
@@ -452,7 +450,6 @@ export type CreateJetskiRateInput = {
 export type ParasailingRate = {
   parasailing_rate_id: number
   rate_name: string
-  duration_minutes: number
   price: number
   remark?: string | null
   created_at: string
@@ -462,7 +459,6 @@ export type ParasailingRate = {
 
 export type CreateParasailingRateInput = {
   rate_name: string
-  duration_minutes: number
   price: number
   remark?: string
 }
@@ -706,41 +702,21 @@ export type BookingDetail = {
   rate_name_snapshot?: string | null
   unit_price_snapshot?: number
   unit_price?: number
-  duration_minutes: number
   discount_percent?: number
   discount_amount?: number
   subtotal?: number
   amount?: number
-  jetski_id?: number | null
   jetski?: Jetski | null
   jetski_code_snapshot?: string | null
-  jetski_name_snapshot?: string | null
-  pilot_jetski_id?: number | null
-  pilot_jetski?: PilotJetski | null
-  pilot_parasailing_id?: number | null
-  pilot_parasailing?: PilotParasailing | null
-  captain_id?: number | null
-  captain?: Captain | null
-  // backward compatibility fields
-  captain_jetski_id?: number | null
-  captain_jetski?: PilotJetski | null
-  captain_parasailing_id?: number | null
-  captain_parasailing?: PilotParasailing | null
-  pilot_id?: number | null
-  pilot?: Captain | null
 }
 
 export type BookingCrew = {
   booking_crew_id?: number
   booking_id?: number
   crew_role: "PILOT_JETSKI" | "PILOT_PARASAILING" | "CAPTAIN" | "PILOT_DRONE_JETSKI" | "PILOT_DRONE_PARASAILING"
-  pilot_jetski_id?: number | null
   pilot_jetski?: PilotJetski | null
   pilot_parasailing_id?: number | null
   pilot_parasailing?: PilotParasailing | null
-  captain_id?: number | null
-  captain?: Captain | null
-  pilot_drone_jetski_id?: number | null
   pilot_drone_jetski?: PilotDroneJetski | null
   pilot_drone_parasailing_id?: number | null
   pilot_drone_parasailing?: PilotDroneParasailing | null
@@ -754,35 +730,6 @@ export type Booking = {
   customer?: Customer | null
   start_time: string
   end_time: string
-  duration_minutes: number
-  pilot_jetski_id?: number | null
-  pilot_jetski?: PilotJetski | null
-  captain_jetski_id?: number | null
-  captain_jetski?: PilotJetski | null
-  parasailing_rate_id?: number | null
-  parasailing_rate?: ParasailingRate | null
-  parasailing_quantity?: number
-  parasailing_price: number
-  pilot_parasailing_id?: number | null
-  pilot_parasailing?: PilotParasailing | null
-  captain_parasailing_id?: number | null
-  captain_parasailing?: PilotParasailing | null
-  drone_jetski_rate_id?: number | null
-  drone_jetski_rate?: DroneRate | null
-  drone_jetski_quantity?: number
-  drone_jetski_price?: number
-  drone_parasailing_rate_id?: number | null
-  drone_parasailing_rate?: DroneRate | null
-  drone_parasailing_quantity?: number
-  drone_parasailing_price?: number
-  drone_rate_id?: number | null
-  drone_rate?: DroneRate | null
-  drone_quantity?: number
-  drone_price: number
-  captain_id?: number | null
-  captain?: Captain | null
-  pilot_id?: number | null
-  pilot?: Captain | null
   additional_fee?: number
   additional_fee_note?: string | null
   subtotal?: number
@@ -796,7 +743,8 @@ export type Booking = {
   crews?: BookingCrew[]
   order?: Order | null
   payments?: Payment[]
-  rental_operations?: RentalOperation[]
+  jetski_operations?: JetskiOperation[]
+  parasailing_operations?: ParasailingOperation[]
   created_at?: string
   updated_at?: string
 }
@@ -809,12 +757,8 @@ export type CreateBookingDetailInput = {
   quantity?: number
   unit_price?: number
   price?: number
-  duration_minutes?: number
   discount_percent?: number
   discount_amount?: number
-  jetski_id?: number
-  pilot_jetski_id?: number
-  captain_jetski_id?: number
 }
 
 export type CreateBookingInput = {
@@ -823,19 +767,6 @@ export type CreateBookingInput = {
   booking_date: string
   start_time: string
   end_time: string
-  duration_minutes?: number
-  parasailing_rate_id?: number
-  parasailing_quantity?: number
-  pilot_parasailing_id?: number
-  captain_parasailing_id?: number
-  drone_jetski_rate_id?: number
-  drone_jetski_quantity?: number
-  drone_parasailing_rate_id?: number
-  drone_parasailing_quantity?: number
-  drone_rate_id?: number
-  drone_quantity?: number
-  captain_id?: number
-  pilot_id?: number
   additional_fee?: number
   additional_fee_note?: string
   discount_percent?: number
@@ -910,21 +841,19 @@ export function rejectBookingChangeRequest(id: number, notes?: string) {
 /* ==========================================
  * RENTAL OPERATIONS (CHECK-IN & CHECK-OUT & EXTEND)
  * ========================================== */
-export type RentalOperation = {
-  rental_operation_id: number
+export type JetskiOperation = {
+  jetski_operation_id: number
   operation_number: string
   booking_id?: number | null
   booking?: Booking | null
+  booking_detail_id?: number | null
+  booking_detail?: BookingDetail | null
   order_id?: number | null
   order?: Order | null
   customer_id?: number | null
   customer?: Customer | null
-  jetski_id: number
   jetski?: Jetski | null
-  pilot_jetski_id?: number | null
   pilot_jetski?: PilotJetski | null
-  captain_jetski_id?: number | null
-  captain_jetski?: PilotJetski | null
   check_in_time: string
   check_out_time?: string | null
   start_time: string
@@ -939,7 +868,6 @@ export type RentalOperation = {
   hour_meter_start: number
   hour_meter_end?: number | null
   engine_hour_usage?: number | null
-  actual_duration_minutes?: number | null
   overtime_minutes?: number | null
   maintenance_indicator: boolean
   maintenance_note?: string | null
@@ -947,101 +875,82 @@ export type RentalOperation = {
   created_at?: string
 }
 
+export type ParasailingOperation = {
+  parasailing_operation_id: number
+  operation_number: string
+  booking_id?: number | null
+  booking?: Booking | null
+  order_id?: number | null
+  order?: Order | null
+  customer_id?: number | null
+  customer?: Customer | null
+  pilot_parasailing_id?: number | null
+  pilot_parasailing?: PilotParasailing | null
+  check_in_time: string
+  check_out_time?: string | null
+  start_time: string
+  end_time?: string | null
+  overtime_minutes?: number | null
+  status: "IN_USE" | "COMPLETED"
+  created_at?: string
+}
+
 export type JetskiCheckInItemInput = {
+  booking_detail_id?: number
   jetski_id: number
-  pilot_jetski_id?: number
-  captain_jetski_id?: number
   fuel_level_start?: number
   kilometer_start?: number
   hour_meter_start?: number
+}
+
+export type JetskiCheckInReq = {
+  booking_id: number
+  start_time: string
+  pilot_jetski_ids?: number[]
+  pilot_jetski_id?: number
+  pilot_drone_jetski_ids?: number[]
+  pilot_drone_jetski_id?: number
+  units: JetskiCheckInItemInput[]
+}
+
+export type JetskiCheckOutItemInput = {
+  jetski_operation_id: number
+  fuel_level_end: number
+  kilometer_end: number
+  hour_meter_end: number
+  fuel_added?: number
+  maintenance_note?: string
+}
+
+export type JetskiCheckOutReq = {
+  booking_id?: number
+  end_time: string
+  units: JetskiCheckOutItemInput[]
 }
 
 export type ParasailingCheckInItemInput = {
   booking_detail_id?: number
   pilot_parasailing_id?: number
-  captain_parasailing_id?: number
 }
 
-export type DroneCheckInItemInput = {
-  booking_detail_id?: number
-  captain_id?: number
-  pilot_id?: number
-}
-
-export type StartRentalInput = {
-  booking_id?: number
-  order_id?: number
-  customer_id?: number
-  jetski_id?: number
-  captain_ids?: number[]
-  pilot_jetski_ids?: number[]
-  pilot_drone_jetski_ids?: number[]
-  pilot_drone_parasailing_ids?: number[]
-  pilot_parasailing_ids?: number[]
-  captain_id?: number
-  pilot_jetski_id?: number
-  captain_jetski_id?: number
-  pilot_drone_jetski_id?: number
-  pilot_drone_parasailing_id?: number
-  pilot_parasailing_id?: number
-  captain_parasailing_id?: number
-  pilot_id?: number
-  start_time: string
-  fuel_level_start?: number
-  kilometer_start?: number
-  hour_meter_start?: number
-  units?: JetskiCheckInItemInput[]
-  parasailing_units?: ParasailingCheckInItemInput[]
-  drone_units?: DroneCheckInItemInput[]
-}
-
-export type JetskiCheckOutItemInput = {
-  rental_operation_id?: number
-  jetski_id?: number
-  hour_meter_end: number
-  fuel_level_end: number
-  kilometer_end?: number
-  fuel_added?: number
-  maintenance_note?: string
-}
-
-export type FinishRentalInput = {
-  booking_id?: number
-  units?: JetskiCheckOutItemInput[]
-  rental_operation_id?: number
-  end_time: string
-  fuel_level_end?: number
-  kilometer_end?: number
-  hour_meter_end?: number
-  fuel_added?: number
-  maintenance_note?: string
-}
-
-export type ExtendBookingInput = {
+export type ParasailingCheckInReq = {
   booking_id: number
-  new_end_time: string
-  additional_duration_minutes: number
-  additional_amount: number
-  reason: string
+  start_time: string
+  pilot_parasailing_ids?: number[]
+  pilot_parasailing_id?: number
+  pilot_drone_parasailing_ids?: number[]
+  pilot_drone_parasailing_id?: number
+  units: ParasailingCheckInItemInput[]
 }
 
-export function getOperations(params?: { status?: string; jetski_id?: number; booking_id?: number; date_from?: string; date_to?: string }) {
-  const search = new URLSearchParams()
-  if (params?.status) search.set("status", params.status)
-  if (params?.jetski_id) search.set("jetski_id", String(params.jetski_id))
-  if (params?.booking_id) search.set("booking_id", String(params.booking_id))
-  if (params?.date_from) search.set("date_from", params.date_from)
-  if (params?.date_to) search.set("date_to", params.date_to)
-  const qs = search.toString()
-  return apiGet<RentalOperation[]>(`/backoffice/operations${qs ? `?${qs}` : ""}`)
+export type ParasailingCheckOutReq = {
+  booking_id?: number
+  end_time: string
+  parasailing_operation_id?: number
 }
 
-export function getOperation(id: number) {
-  return apiGet<RentalOperation>(`/backoffice/operations/${id}`)
-}
-
-export type SwapJetskiInput = {
-  rental_operation_id: number
+export type SwapJetskiReq = {
+  jetski_operation_id: number
   old_hour_meter_end: number
   old_fuel_level_end: number
   old_kilometer_end?: number
@@ -1053,16 +962,53 @@ export type SwapJetskiInput = {
   new_hour_meter_start?: number
 }
 
-export function startRental(input: StartRentalInput) {
-  return apiPost<RentalOperation>("/backoffice/operations/start", input)
+// Backward compatibility params types
+export function getOperations(params?: { status?: string; jetski_id?: number; booking_id?: number; date_from?: string; date_to?: string }) {
+  const search = new URLSearchParams()
+  if (params?.status) search.set("status", params.status)
+  if (params?.jetski_id) search.set("jetski_id", String(params.jetski_id))
+  if (params?.booking_id) search.set("booking_id", String(params.booking_id))
+  if (params?.date_from) search.set("date_from", params.date_from)
+  if (params?.date_to) search.set("date_to", params.date_to)
+  const qs = search.toString()
+  // This will still point to old operations array or a combined array handled by backend
+  return apiGet<any[]>(`/backoffice/operations${qs ? `?${qs}` : ""}`)
 }
 
-export function finishRental(input: FinishRentalInput) {
-  return apiPost<RentalOperation>("/backoffice/operations/finish", input)
+export function getParasailingOperations() {
+  return apiGet<ParasailingOperation[]>(`/backoffice/operations/parasailing`)
 }
 
-export function swapJetski(input: SwapJetskiInput) {
-  return apiPost<{ old_operation: RentalOperation; new_operation: RentalOperation }>("/backoffice/operations/swap", input)
+export function getJetskiOperations() {
+  return apiGet<JetskiOperation[]>(`/backoffice/operations/jetski`)
+}
+
+export function checkInJetski(input: JetskiCheckInReq) {
+  return apiPost<JetskiOperation[]>("/backoffice/operations/jetski/checkin", input)
+}
+
+export function checkOutJetski(input: JetskiCheckOutReq) {
+  return apiPost<JetskiOperation[]>("/backoffice/operations/jetski/checkout", input)
+}
+
+export function checkInParasailing(input: ParasailingCheckInReq) {
+  return apiPost<ParasailingOperation[]>("/backoffice/operations/parasailing/checkin", input)
+}
+
+export function checkOutParasailing(input: ParasailingCheckOutReq) {
+  return apiPost<ParasailingOperation[]>("/backoffice/operations/parasailing/checkout", input)
+}
+
+export function swapJetski(input: SwapJetskiReq) {
+  return apiPost<{ old_operation: JetskiOperation; new_operation: JetskiOperation }>("/backoffice/operations/jetski/swap", input)
+}
+
+export type ExtendBookingInput = {
+  booking_id: number
+  new_end_time: string
+  additional_duration_minutes: number
+  additional_amount: number
+  reason: string
 }
 
 export function extendBooking(input: ExtendBookingInput) {
@@ -1191,7 +1137,6 @@ export function createFuelTransaction(input: CreateFuelInput) {
 export type BookingReportResponse = {
   total_bookings: number
   total_revenue: number
-  total_duration_minutes: number
   completed_count: number
   cancelled_count: number
   bookings: Booking[]
@@ -1229,7 +1174,6 @@ export type JetskiUtilizationDTO = {
   total_engine_hours_used: number
   total_kilometer_used: number
   total_fuel_consumed: number
-  total_duration_minutes: number
 }
 
 export type FuelJetskiSummary = {

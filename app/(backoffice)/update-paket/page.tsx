@@ -51,7 +51,6 @@ export type BookingPaymentItem = {
   booking_date?: string | null
   start_time: string
   end_time: string
-  duration_minutes: number
   customer_name: string
   phone_number?: string | null
   grand_total: number
@@ -135,7 +134,6 @@ export default function UpdatePaketPage() {
         booking_date: b?.booking_date,
         start_time: b?.start_time || "",
         end_time: b?.end_time || "",
-        duration_minutes: b?.duration_minutes || 30,
         customer_name: b?.customer?.customer_name || "Pelanggan",
         phone_number: b?.customer?.phone_number,
         grand_total: grandTotal,
@@ -225,9 +223,6 @@ export default function UpdatePaketPage() {
                 : "-"}
             </span>
           </div>
-          <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">
-            {item.duration_minutes} Menit
-          </p>
         </div>
       ),
     },

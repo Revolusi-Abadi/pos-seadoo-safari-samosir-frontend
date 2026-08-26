@@ -112,7 +112,6 @@ export default function MasterRatesPage() {
   function handleOpenEditJetski(rate: JetskiRate) {
     setEditingId(rate.jetski_rate_id)
     setRateName(rate.rate_name)
-    setDurationMinutes(String(rate.duration_minutes))
     setPrice(String(rate.price))
     setPilotCommission("")
     setRemark(rate.remark || "")
@@ -122,7 +121,6 @@ export default function MasterRatesPage() {
   function handleOpenEditParasailing(rate: ParasailingRate) {
     setEditingId(rate.parasailing_rate_id)
     setRateName(rate.rate_name)
-    setDurationMinutes(String(rate.duration_minutes))
     setPrice(String(rate.price))
     setPilotCommission("")
     setRemark(rate.remark || "")
@@ -156,10 +154,7 @@ export default function MasterRatesPage() {
       return
     }
 
-    if (activeTab !== "DRONE" && (isNaN(numDuration) || numDuration <= 0)) {
-      toast.error("Durasi harus lebih besar dari 0 menit.")
-      return
-    }
+
 
     if (activeTab === "DRONE" && (isNaN(numCommission) || numCommission < 0)) {
       toast.error("Komisi pilot harus berupa angka valid (minimal Rp 0).")
@@ -172,7 +167,6 @@ export default function MasterRatesPage() {
         if (editingId) {
           await updateJetskiRate(editingId, {
             rate_name: rateName.trim(),
-            duration_minutes: numDuration,
             price: numPrice,
             remark: remark.trim() || undefined,
           })
@@ -180,7 +174,6 @@ export default function MasterRatesPage() {
         } else {
           await createJetskiRate({
             rate_name: rateName.trim(),
-            duration_minutes: numDuration,
             price: numPrice,
             remark: remark.trim() || undefined,
           })
@@ -190,7 +183,6 @@ export default function MasterRatesPage() {
         if (editingId) {
           await updateParasailingRate(editingId, {
             rate_name: rateName.trim(),
-            duration_minutes: numDuration,
             price: numPrice,
             remark: remark.trim() || undefined,
           })
@@ -198,7 +190,6 @@ export default function MasterRatesPage() {
         } else {
           await createParasailingRate({
             rate_name: rateName.trim(),
-            duration_minutes: numDuration,
             price: numPrice,
             remark: remark.trim() || undefined,
           })
@@ -242,16 +233,7 @@ export default function MasterRatesPage() {
       sortable: true,
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.rate_name}</span>,
     },
-    {
-      key: "duration_minutes",
-      header: "Durasi Sewa",
-      sortable: true,
-      cell: (item) => (
-        <span className="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">
-          {item.duration_minutes} Menit
-        </span>
-      ),
-    },
+
     {
       key: "price",
       header: "Harga Tiket",
@@ -298,16 +280,7 @@ export default function MasterRatesPage() {
       sortable: true,
       cell: (item) => <span className="font-semibold text-foreground text-xs">{item.rate_name}</span>,
     },
-    {
-      key: "duration_minutes",
-      header: "Durasi Waktu",
-      sortable: true,
-      cell: (item) => (
-        <span className="font-mono text-xs font-semibold text-sky-600 dark:text-sky-400">
-          {item.duration_minutes} Menit
-        </span>
-      ),
-    },
+
     {
       key: "price",
       header: "Harga Tiket",
@@ -627,22 +600,7 @@ export default function MasterRatesPage() {
                 />
               </Field>
 
-              {activeTab !== "DRONE" ? (
-                <Field>
-                  <FieldLabel className="text-xs font-semibold text-foreground">
-                    Durasi Sewa (Menit) *
-                  </FieldLabel>
-                  <Input
-                    type="number"
-                    min="1"
-                    value={durationMinutes}
-                    onChange={(e) => setDurationMinutes(e.target.value)}
-                    placeholder="contoh: 30"
-                    className="mt-1 font-mono text-xs"
-                    required
-                  />
-                </Field>
-              ) : null}
+
 
               <Field>
                 <FieldLabel className="text-xs font-semibold text-foreground">
