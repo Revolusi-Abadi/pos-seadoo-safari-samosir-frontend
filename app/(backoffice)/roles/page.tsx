@@ -56,6 +56,7 @@ const allPermissionCategories = [
       { key: "MASTER_MANAGE", label: "Kelola Master Jetski, Outlet, & Equipment" },
       { key: "USER_MANAGE", label: "Kelola Akun Operator & Pengguna" },
       { key: "REPORT_VIEW", label: "Akses Dashboard KPI & Rekapan Laporan" },
+      { key: "AUDIT_VIEW", label: "Lihat Audit Activity Log" },
     ],
   },
 ]
@@ -115,7 +116,7 @@ export default function RolesPage() {
     return new Set(selectedRole.permissions.map((p) => p.permission_code))
   }, [selectedRole])
 
-  const totalDistinctPermissions = 17
+  const totalDistinctPermissions = 18
 
   return (
     <div className="space-y-6">

@@ -9,8 +9,13 @@ import {
   Clock,
   CreditCard,
   CurrencyCircleDollar,
+  Drop,
+  FileText,
+  Gauge,
   NavigationArrow,
   Plus,
+  ShieldCheck,
+  Sparkle,
   TrendUp,
   Waves,
   WarningCircle,
@@ -41,6 +46,7 @@ import { cn, formatRupiah } from "@/lib/utils"
 
 export default function DashboardPage() {
   const user = useSessionUser()
+  const isFinance = user?.role_name?.toUpperCase() === "FINANCE" || user?.role_id === 5
   const [data, setData] = useState<DashboardReport | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -187,15 +193,17 @@ export default function DashboardPage() {
                 Total {data?.total_jetski ?? 0} unit jetski terdaftar di sistem
               </p>
             </div>
-            <Button
-              render={<Link href="/jetski" />}
-              nativeButton={false}
-              variant="outline"
-              size="sm"
-              className="gap-1.5 text-xs"
-            >
-              Lihat Armada <ArrowRight className="size-3.5" />
-            </Button>
+            <PermissionGate permission="OPERATION_VIEW">
+              <Button
+                render={<Link href="/jetski" />}
+                nativeButton={false}
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs"
+              >
+                Lihat Armada <ArrowRight className="size-3.5" />
+              </Button>
+            </PermissionGate>
           </CardHeader>
 
           <CardContent>
@@ -245,14 +253,16 @@ export default function DashboardPage() {
                   <p className="text-sm font-bold text-foreground">{data?.total_jetski ?? 0} Unit Jetski</p>
                 </div>
               </div>
-              <Button
-                render={<Link href="/jetski/create" />}
-                nativeButton={false}
-                size="sm"
-                className="bg-orange-500 text-white hover:bg-orange-600 gap-1 text-xs"
-              >
-                <Plus className="size-3.5" /> Tambah Unit
-              </Button>
+              <PermissionGate permission="MASTER_MANAGE">
+                <Button
+                  render={<Link href="/jetski/create" />}
+                  nativeButton={false}
+                  size="sm"
+                  className="bg-orange-500 text-white hover:bg-orange-600 gap-1 text-xs"
+                >
+                  <Plus className="size-3.5" /> Tambah Unit
+                </Button>
+              </PermissionGate>
             </div>
           </CardContent>
         </Card>
@@ -260,56 +270,145 @@ export default function DashboardPage() {
         {/* Quick Actions Card */}
         <Card className={sectionCardClass}>
           <CardHeader>
-            <CardTitle className="text-lg">Aksi Cepat</CardTitle>
-            <p className="text-xs text-muted-foreground">Pintasan menu operasional harian</p>
+            <CardTitle className="text-lg">
+              {isFinance ? "Daftar Laporan Keuangan" : "Aksi Cepat"}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              {isFinance
+                ? "Pintasan cepat seluruh rekapan laporan & audit"
+                : "Pintasan menu operasional harian"}
+            </p>
           </CardHeader>
           <CardContent className="grid gap-2.5">
-            <PermissionGate permission="BOOKING_VIEW">
-              <Button
-                render={<Link href="/reservasi" />}
-                nativeButton={false}
-                className="justify-between bg-orange-500 text-white hover:bg-orange-600"
-              >
-                <span>Kelola Reservasi</span>
-                <CalendarBlank className="size-4" />
-              </Button>
-            </PermissionGate>
+            {isFinance ? (
+              <>
+                <Button
+                  render={<Link href="/reports/pendapatan" />}
+                  nativeButton={false}
+                  className="justify-between bg-orange-500 text-white hover:bg-orange-600 shadow-xs"
+                >
+                  <span className="flex items-center gap-2">
+                    <CurrencyCircleDollar className="size-4" />
+                    <span>Lap. Pendapatan</span>
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
 
-            <PermissionGate permission="OPERATION_VIEW">
-              <Button
-                render={<Link href="/operasional" />}
-                nativeButton={false}
-                variant="outline"
-                className="justify-between"
-              >
-                <span>Status Operasional</span>
-                <NavigationArrow className="size-4" />
-              </Button>
-            </PermissionGate>
+                <Button
+                  render={<Link href="/reports/reservasi" />}
+                  nativeButton={false}
+                  variant="outline"
+                  className="justify-between"
+                >
+                  <span className="flex items-center gap-2">
+                    <FileText className="size-4 text-sky-500" />
+                    <span>Lap. Reservasi & Booking</span>
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
 
-            <PermissionGate permission="OPERATION_VIEW">
-              <Button
-                render={<Link href="/jetski" />}
-                nativeButton={false}
-                variant="outline"
-                className="justify-between"
-              >
-                <span>Daftar Armada Jetski</span>
-                <Waves className="size-4" />
-              </Button>
-            </PermissionGate>
+                <Button
+                  render={<Link href="/reports/utilisasi" />}
+                  nativeButton={false}
+                  variant="outline"
+                  className="justify-between"
+                >
+                  <span className="flex items-center gap-2">
+                    <Gauge className="size-4 text-emerald-500" />
+                    <span>Lap. Utilisasi Jetski</span>
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
 
-            <PermissionGate permission="PAYMENT_VIEW">
-              <Button
-                render={<Link href="/pembayaran" />}
-                nativeButton={false}
-                variant="outline"
-                className="justify-between"
-              >
-                <span>Kasir & Pembayaran</span>
-                <CreditCard className="size-4" />
-              </Button>
-            </PermissionGate>
+                <Button
+                  render={<Link href="/reports/bbm" />}
+                  nativeButton={false}
+                  variant="outline"
+                  className="justify-between"
+                >
+                  <span className="flex items-center gap-2">
+                    <Drop className="size-4 text-amber-500" />
+                    <span>Lap. Konsumsi BBM</span>
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
+
+                <Button
+                  render={<Link href="/reports/audit" />}
+                  nativeButton={false}
+                  variant="outline"
+                  className="justify-between"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="size-4 text-indigo-500" />
+                    <span>Audit Activity Log</span>
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
+
+                <Button
+                  render={<Link href="/update-paket" />}
+                  nativeButton={false}
+                  variant="outline"
+                  className="justify-between border-dashed border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/10"
+                >
+                  <span className="flex items-center gap-2">
+                    <Sparkle className="size-4 text-orange-500" />
+                    <span>Otorisasi Update Paket</span>
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <PermissionGate permission="BOOKING_VIEW">
+                  <Button
+                    render={<Link href="/reservasi" />}
+                    nativeButton={false}
+                    className="justify-between bg-orange-500 text-white hover:bg-orange-600"
+                  >
+                    <span>Kelola Reservasi</span>
+                    <CalendarBlank className="size-4" />
+                  </Button>
+                </PermissionGate>
+
+                <PermissionGate permission="OPERATION_VIEW">
+                  <Button
+                    render={<Link href="/operasional-jetski/antrean" />}
+                    nativeButton={false}
+                    variant="outline"
+                    className="justify-between"
+                  >
+                    <span>Status Operasional</span>
+                    <NavigationArrow className="size-4" />
+                  </Button>
+                </PermissionGate>
+
+                <PermissionGate permission="OPERATION_VIEW">
+                  <Button
+                    render={<Link href="/jetski" />}
+                    nativeButton={false}
+                    variant="outline"
+                    className="justify-between"
+                  >
+                    <span>Daftar Armada Jetski</span>
+                    <Waves className="size-4" />
+                  </Button>
+                </PermissionGate>
+
+                <PermissionGate permission="PAYMENT_VIEW">
+                  <Button
+                    render={<Link href="/pembayaran" />}
+                    nativeButton={false}
+                    variant="outline"
+                    className="justify-between"
+                  >
+                    <span>Kasir & Pembayaran</span>
+                    <CreditCard className="size-4" />
+                  </Button>
+                </PermissionGate>
+              </>
+            )}
 
             <div className="mt-2 rounded-lg bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
               <span className="mr-1.5 inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />

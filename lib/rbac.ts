@@ -23,7 +23,7 @@ export const permissions = [
 ] as const
 
 export type Permission = (typeof permissions)[number]
-export type Role = "ADMIN" | "SPV" | "KASIR" | "OPR"
+export type Role = "ADMIN" | "SPV" | "KASIR" | "OPR" | "FINANCE"
 
 export type RoleDefinition = {
   id: number
@@ -37,6 +37,7 @@ export const ROLES: readonly RoleDefinition[] = [
   { id: 2, code: "SPV", label: "SPV", description: "Supervisor" },
   { id: 3, code: "KASIR", label: "KASIR", description: "Kasir / Front Desk" },
   { id: 4, code: "OPR", label: "OPR", description: "Operator Lapangan" },
+  { id: 5, code: "FINANCE", label: "FINANCE", description: "Finance" },
 ] as const
 
 export const roleById: Record<number, RoleDefinition> = Object.fromEntries(
@@ -76,32 +77,24 @@ export const routePermissions: Record<string, Permission> = {
   "/reservasi": "BOOKING_VIEW",
   "/operasional": "OPERATION_VIEW",
   "/operasional-jetski": "OPERATION_VIEW",
-  "/operasional-jetski/antrean": "OPERATION_VIEW",
-  "/operasional-jetski/sesi-aktif": "OPERATION_VIEW",
-  "/operasional-jetski/armada": "OPERATION_VIEW",
   "/operasional-parasailing": "OPERATION_VIEW",
-  "/operasional-parasailing/antrean": "OPERATION_VIEW",
-  "/operasional-parasailing/sesi-aktif": "OPERATION_VIEW",
   "/antrean": "OPERATION_VIEW",
   "/update-paket": "AUTH_VOID",
   "/jetski": "OPERATION_VIEW",
-  "/jetski/create": "OPERATION_VIEW",
+  "/crew": "MASTER_MANAGE",
+  "/captains": "MASTER_MANAGE",
+  "/pilots": "MASTER_MANAGE",
   "/equipment": "MASTER_MANAGE",
-  "/equipment/create": "MASTER_MANAGE",
   "/pembayaran": "PAYMENT_VIEW",
   "/payment-method": "PAYMENT_VIEW",
   "/customers": "CUSTOMER_VIEW",
-  "/customers/create": "CUSTOMER_MANAGE",
   "/users": "USER_MANAGE",
-  "/users/create": "USER_MANAGE",
   "/roles": "USER_MANAGE",
   "/outlets": "MASTER_MANAGE",
-  "/rates/jetski": "MASTER_MANAGE",
-  "/rates/parasailing": "MASTER_MANAGE",
-  "/rates/drone": "MASTER_MANAGE",
-  "/rates/drone-jetski": "MASTER_MANAGE",
-  "/rates/drone-parasailing": "MASTER_MANAGE",
+  "/rates": "MASTER_MANAGE",
+  "/inventory": "FUEL_VIEW",
   "/inventory/fuel": "FUEL_VIEW",
+  "/reports": "REPORT_VIEW",
   "/reports/reservasi": "REPORT_VIEW",
   "/reports/pendapatan": "REPORT_VIEW",
   "/reports/utilisasi": "REPORT_VIEW",
@@ -109,10 +102,41 @@ export const routePermissions: Record<string, Permission> = {
   "/reports/audit": "REPORT_VIEW",
 }
 
+export function getRequiredPermissionForRoute(pathname: string): Permission | null {
+  // Exact match first
+  if (routePermissions[pathname]) {
+    return routePermissions[pathname]
+  }
+
+  // Prefix match sorted by length descending
+  const matchedPrefix = Object.keys(routePermissions)
+    .sort((a, b) => b.length - a.length)
+    .find((route) => pathname === route || pathname.startsWith(route + "/"))
+
+  return matchedPrefix ? routePermissions[matchedPrefix] : null
+}
+
 export function hasPermission(user: AuthUser | null, permission: Permission) {
-  return user ? user.permissions.includes(permission) : false
+  if (!user) return false
+
+  // Strict guard for FINANCE role
+  const isFinance = user.role_name?.toUpperCase() === "FINANCE" || user.role_id === 5
+  if (isFinance) {
+    const allowedFinancePermissions: readonly Permission[] = ["REPORT_VIEW", "AUDIT_VIEW", "AUTH_VOID"]
+    if (!allowedFinancePermissions.includes(permission)) {
+      return false
+    }
+  }
+
+  return user.permissions.includes(permission)
 }
 
 export function getDefaultRoute(user: AuthUser | null) {
+  if (!user) return "/login"
+  if (hasPermission(user, "REPORT_VIEW")) return "/dashboard"
+  if (hasPermission(user, "AUTH_VOID")) return "/update-paket"
+  if (hasPermission(user, "BOOKING_VIEW")) return "/reservasi"
+  if (hasPermission(user, "OPERATION_VIEW")) return "/operasional-jetski/antrean"
+  if (hasPermission(user, "PAYMENT_VIEW")) return "/pembayaran"
   return Object.keys(routePermissions).find((route) => hasPermission(user, routePermissions[route])) ?? "/login"
 }

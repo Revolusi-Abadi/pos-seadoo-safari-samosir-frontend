@@ -3,12 +3,12 @@
 import {
   ArrowClockwise,
   CreditCard,
+  CurrencyCircleDollar,
   Key,
   PencilSimple,
   Plus,
   ShieldCheck,
   UserGear,
-  Users as UsersIcon,
   Waves,
 } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
@@ -36,6 +36,7 @@ const roleFilterOptions = [
   { value: "2", label: "Supervisor" },
   { value: "3", label: "Kasir" },
   { value: "4", label: "Operator Lapangan" },
+  { value: "5", label: "Finance" },
 ] as const
 
 function getRoleLabel(roleId: number) {
@@ -48,6 +49,8 @@ function getRoleLabel(roleId: number) {
       return "Kasir"
     case 4:
       return "Operator Lapangan"
+    case 5:
+      return "Finance"
     default:
       return `Role #${roleId}`
   }
@@ -87,7 +90,8 @@ export default function UsersPage() {
     const spv = users.filter((u) => u.role_id === 2).length
     const kasir = users.filter((u) => u.role_id === 3).length
     const opr = users.filter((u) => u.role_id === 4).length
-    return { total, admin, spv, kasir, opr }
+    const finance = users.filter((u) => u.role_id === 5).length
+    return { total, admin, spv, kasir, opr, finance }
   }, [users])
 
   const filteredUsers = useMemo(() => {
@@ -179,14 +183,6 @@ export default function UsersPage() {
 
       <MetricCardGrid cols={5}>
         <MetricCard
-          title="Total Pengguna"
-          value={counts.total}
-          description="Seluruh staf terdaftar"
-          tone="neutral"
-          icon={<UsersIcon className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
           title="Administrator"
           value={counts.admin}
           description="Akses penuh sistem"
@@ -208,6 +204,14 @@ export default function UsersPage() {
           description="POS & transaksi kasir"
           tone="emerald"
           icon={<CreditCard className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Finance"
+          value={counts.finance}
+          description="Laporan & otorisasi"
+          tone="rose"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard

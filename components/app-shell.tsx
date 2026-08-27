@@ -52,7 +52,7 @@ import {
 } from "@/components/ui/sidebar"
 import { useSessionUser } from "@/hooks/use-session-user"
 import { clearSession, getSessionUser, getToken } from "@/lib/api-client"
-import { getDefaultRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
+import { getDefaultRoute, getRequiredPermissionForRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
 function ThemeToggleSkeleton() {
@@ -65,8 +65,11 @@ function ThemeToggleSkeleton() {
 }
 
 const ThemeToggle = dynamic(
-  () => import("@/components/theme-toggle").then((module) => module.ThemeToggle),
-  { ssr: false, loading: () => <ThemeToggleSkeleton /> }
+  () => import("@/components/theme-toggle").then((mod) => mod.ThemeToggle),
+  {
+    ssr: false,
+    loading: () => <ThemeToggleSkeleton />,
+  }
 )
 
 type MenuItem = {
@@ -83,9 +86,14 @@ type MenuGroup = {
 
 const menuGroups: MenuGroup[] = [
   {
-    groupLabel: "Transaksi",
+    groupLabel: "Dashboard",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: SquaresFour, permission: "REPORT_VIEW" },
+    ],
+  },
+  {
+    groupLabel: "Transaksi",
+    items: [
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
       { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
       { href: "/update-paket", label: "Update Paket", icon: Sparkle, permission: "AUTH_VOID" },
@@ -175,55 +183,93 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/roles": ["Master Data", "Role & Hak Akses"],
   "/outlets": ["Master Data", "Outlet"],
   "/outlets/create": ["Master Data", "Outlet", "Tambah Outlet"],
-  "/inventory/fuel": ["Inventory", "Transaksi BBM"],
-  "/reports/reservasi": ["Laporan & Rekapan", "Laporan Reservasi & Booking"],
-  "/reports/pendapatan": ["Laporan & Rekapan", "Laporan Pendapatan & Kasir"],
-  "/reports/utilisasi": ["Laporan & Rekapan", "Laporan Utilisasi Armada Jetski"],
-  "/reports/bbm": ["Laporan & Rekapan", "Laporan BBM & Bahan Bakar"],
-  "/reports/audit": ["Laporan & Rekapan", "Audit Activity Log"],
+  "/inventory/fuel": ["Inventory", "Bahan Bakar", "Transaksi BBM"],
+  "/reports/reservasi": ["Reporting", "Laporan Reservasi"],
+  "/reports/pendapatan": ["Reporting", "Laporan Pendapatan"],
+  "/reports/utilisasi": ["Reporting", "Laporan Utilisasi Jetski"],
+  "/reports/bbm": ["Reporting", "Laporan Konsumsi BBM"],
+  "/reports/audit": ["Reporting", "Audit Activity Log"],
 }
 
-function getPageInfo(pathname: string): { trail: string[]; title: string } {
+function getPageInfo(pathname: string) {
   if (breadcrumbLabels[pathname]) {
-    const trail = breadcrumbLabels[pathname]
-    const currentName = trail[trail.length - 1]
-    return { trail, title: `${currentName} | Seadoo Safari Samosir` }
+    return {
+      trail: breadcrumbLabels[pathname],
+      title: `${breadcrumbLabels[pathname].at(-1)} - POS Seadoo Safari`,
+    }
   }
 
-  if (/^\/jetski\/\d+\/edit$/.test(pathname)) {
+  if (pathname.startsWith("/jetski/") && pathname.endsWith("/edit")) {
     return {
       trail: ["Master Data", "Armada Jetski", "Edit Jetski"],
-      title: "Edit Jetski | Seadoo Safari Samosir",
+      title: "Edit Jetski - POS Seadoo Safari",
     }
   }
-  if (/^\/equipment\/\d+\/edit$/.test(pathname)) {
-    return {
-      trail: ["Master Data", "Equipment", "Edit Equipment"],
-      title: "Edit Equipment | Seadoo Safari Samosir",
-    }
-  }
-  if (/^\/customers\/\d+\/edit$/.test(pathname)) {
+
+  if (pathname.startsWith("/customers/") && pathname.endsWith("/edit")) {
     return {
       trail: ["Master Data", "Pelanggan", "Edit Pelanggan"],
-      title: "Edit Pelanggan | Seadoo Safari Samosir",
+      title: "Edit Pelanggan - POS Seadoo Safari",
     }
   }
-  if (/^\/outlets\/\d+\/edit$/.test(pathname)) {
+
+  if (pathname.startsWith("/equipment/") && pathname.endsWith("/edit")) {
     return {
-      trail: ["Master Data", "Outlet", "Edit Outlet"],
-      title: "Edit Outlet | Seadoo Safari Samosir",
+      trail: ["Master Data", "Equipment", "Edit Equipment"],
+      title: "Edit Equipment - POS Seadoo Safari",
     }
   }
-  if (/^\/users\/\d+\/edit$/.test(pathname)) {
+
+  if (pathname.startsWith("/users/") && pathname.endsWith("/edit")) {
     return {
       trail: ["Master Data", "Pengguna", "Edit Pengguna"],
-      title: "Edit Pengguna | Seadoo Safari Samosir",
+      title: "Edit Pengguna - POS Seadoo Safari",
     }
   }
-  if (/^\/payment-method\/\d+\/edit$/.test(pathname)) {
+
+  if (pathname.startsWith("/outlets/") && pathname.endsWith("/edit")) {
     return {
-      trail: ["Master Data", "Metode Pembayaran", "Edit Metode Pembayaran"],
-      title: "Edit Metode Pembayaran | Seadoo Safari Samosir",
+      trail: ["Master Data", "Outlet", "Edit Outlet"],
+      title: "Edit Outlet - POS Seadoo Safari",
+    }
+  }
+
+  if (pathname.startsWith("/rates/jetski/") && pathname.endsWith("/edit")) {
+    return {
+      trail: ["Master Data", "Tarif Wisata", "Tarif Jetski", "Edit"],
+      title: "Edit Tarif Jetski - POS Seadoo Safari",
+    }
+  }
+
+  if (pathname.startsWith("/rates/parasailing/") && pathname.endsWith("/edit")) {
+    return {
+      trail: ["Master Data", "Tarif Wisata", "Tarif Parasailing", "Edit"],
+      title: "Edit Tarif Parasailing - POS Seadoo Safari",
+    }
+  }
+
+  if (pathname.startsWith("/rates/drone-jetski/") && pathname.endsWith("/edit")) {
+    return {
+      trail: ["Master Data", "Tarif Wisata", "Tarif Drone Jetski", "Edit"],
+      title: "Edit Tarif Drone Jetski - POS Seadoo Safari",
+    }
+  }
+
+  if (pathname.startsWith("/rates/drone-parasailing/") && pathname.endsWith("/edit")) {
+    return {
+      trail: ["Master Data", "Tarif Wisata", "Tarif Drone Parasailing", "Edit"],
+      title: "Edit Tarif Drone Parasailing - POS Seadoo Safari",
+    }
+  }
+
+  const matchedPrefix = Object.keys(breadcrumbLabels)
+    .sort((a, b) => b.length - a.length)
+    .find((key) => pathname.startsWith(key + "/"))
+
+  if (matchedPrefix) {
+    return {
+      trail: breadcrumbLabels[matchedPrefix],
+      title: `${breadcrumbLabels[matchedPrefix].at(-1)} - POS Seadoo Safari`,
     }
   }
 
@@ -241,12 +287,15 @@ export function AppShell({ children }: AppShellProps) {
   const breadcrumbTrail = pageInfo.trail
   const user = useSessionUser()
 
+  const requiredPermission = getRequiredPermissionForRoute(pathname)
+  const isAuthorized = !user || !requiredPermission || hasPermission(user, requiredPermission)
+
   useEffect(() => {
     document.title = pageInfo.title
   }, [pageInfo.title])
 
   useEffect(() => {
-    const requiredPermission = routePermissions[pathname]
+    const perm = getRequiredPermissionForRoute(pathname)
     const token = getToken()
     const sessionUser = getSessionUser()
 
@@ -255,7 +304,7 @@ export function AppShell({ children }: AppShellProps) {
       return
     }
 
-    if (requiredPermission && !hasPermission(sessionUser, requiredPermission)) {
+    if (perm && !hasPermission(sessionUser, perm)) {
       router.replace(getDefaultRoute(sessionUser))
     }
   }, [pathname, router, user])
@@ -398,7 +447,28 @@ export function AppShell({ children }: AppShellProps) {
 
         <main className="flex-1 p-4 md:p-6 min-w-0 max-w-full">
           <div className="mx-auto w-full max-w-7xl">
-            {children}
+            {!isAuthorized ? (
+              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 space-y-4">
+                <div className="size-16 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20 shadow-xs">
+                  <ShieldCheck className="size-8" />
+                </div>
+                <div className="space-y-1.5 max-w-md">
+                  <h2 className="text-xl font-bold tracking-tight text-foreground">Akses Tidak Diizinkan (403)</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Role akun Anda ({user.role_name}) tidak memiliki wewenang untuk membuka halaman ini.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => router.replace(getDefaultRoute(user))}
+                  className="bg-primary text-primary-foreground text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+                >
+                  Kembali ke Halaman Utama
+                </Button>
+              </div>
+            ) : (
+              children
+            )}
           </div>
         </main>
       </SidebarInset>
