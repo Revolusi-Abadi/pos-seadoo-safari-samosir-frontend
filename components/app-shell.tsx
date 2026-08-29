@@ -5,6 +5,8 @@ import { useEffect } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
+  ArrowsInSimple,
+  ArrowsOut,
   Bell,
   Buildings,
   CalendarBlank,
@@ -51,6 +53,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { useSessionUser } from "@/hooks/use-session-user"
+import { useFullscreen } from "@/hooks/use-fullscreen"
 import { clearSession, getSessionUser, getToken } from "@/lib/api-client"
 import { getDefaultRoute, getRequiredPermissionForRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
@@ -286,6 +289,7 @@ export function AppShell({ children }: AppShellProps) {
   const pageInfo = getPageInfo(pathname)
   const breadcrumbTrail = pageInfo.trail
   const user = useSessionUser()
+  const { isFullscreen, toggleFullscreen, enterFullscreen } = useFullscreen()
 
   const requiredPermission = getRequiredPermissionForRoute(pathname)
   const isAuthorized = !user || !requiredPermission || hasPermission(user, requiredPermission)
@@ -293,6 +297,25 @@ export function AppShell({ children }: AppShellProps) {
   useEffect(() => {
     document.title = pageInfo.title
   }, [pageInfo.title])
+
+  // First interaction auto-fullscreen trigger if not already fullscreen
+  useEffect(() => {
+    function handleFirstUserGesture() {
+      if (typeof document !== "undefined" && !document.fullscreenElement) {
+        enterFullscreen()
+      }
+      window.removeEventListener("click", handleFirstUserGesture)
+      window.removeEventListener("keydown", handleFirstUserGesture)
+    }
+
+    window.addEventListener("click", handleFirstUserGesture, { once: true })
+    window.addEventListener("keydown", handleFirstUserGesture, { once: true })
+
+    return () => {
+      window.removeEventListener("click", handleFirstUserGesture)
+      window.removeEventListener("keydown", handleFirstUserGesture)
+    }
+  }, [enterFullscreen])
 
   useEffect(() => {
     const perm = getRequiredPermissionForRoute(pathname)
@@ -428,6 +451,20 @@ export function AppShell({ children }: AppShellProps) {
 
           <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? "Keluar Layar Penuh (Esc)" : "Mode Layar Penuh"}
+              title={isFullscreen ? "Keluar Layar Penuh (Esc)" : "Mode Layar Penuh (Fullscreen)"}
+              className="cursor-pointer"
+            >
+              {isFullscreen ? (
+                <ArrowsInSimple className="size-4 text-orange-500" weight="bold" />
+              ) : (
+                <ArrowsOut className="size-4" />
+              )}
+            </Button>
             <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
               <Bell className="size-4" />
             </Button>

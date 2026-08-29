@@ -13,6 +13,12 @@ export const metadata: Metadata = {
     default: "POS Seadoo Safari Samosir - Sistem Operasional & Kasir",
   },
   description: "Sistem Point of Sales dan Manajemen Operasional Rental Jetski Seadoo Safari Samosir",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "POS Seadoo",
+  },
 }
 
 const outfitHeading = Outfit({

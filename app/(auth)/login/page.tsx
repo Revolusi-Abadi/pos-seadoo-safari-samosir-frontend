@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { ApiError, getSessionUser, getToken, login, setSession } from "@/lib/api-client"
+import { useFullscreen } from "@/hooks/use-fullscreen"
 import { getDefaultRoute } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
@@ -36,6 +37,7 @@ const ThemeToggle = dynamic(
 
 export default function LoginPage() {
   const router = useRouter()
+  const { enterFullscreen } = useFullscreen()
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -56,10 +58,32 @@ export default function LoginPage() {
     setIsCheckingAuth(false)
   }, [router])
 
+  // Aktivasi Fullscreen otomatis pada interaksi/klik pertama di halaman login
+  useEffect(() => {
+    function handleFirstUserGesture() {
+      if (typeof document !== "undefined" && !document.fullscreenElement) {
+        enterFullscreen()
+      }
+      window.removeEventListener("click", handleFirstUserGesture)
+      window.removeEventListener("keydown", handleFirstUserGesture)
+    }
+
+    window.addEventListener("click", handleFirstUserGesture, { once: true })
+    window.addEventListener("keydown", handleFirstUserGesture, { once: true })
+
+    return () => {
+      window.removeEventListener("click", handleFirstUserGesture)
+      window.removeEventListener("keydown", handleFirstUserGesture)
+    }
+  }, [enterFullscreen])
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
     setIsSubmitting(true)
+
+    // User gesture: trigger fullscreen when entering POS
+    enterFullscreen()
 
     const formData = new FormData(event.currentTarget)
     const username = String(formData.get("username") ?? "").trim()
