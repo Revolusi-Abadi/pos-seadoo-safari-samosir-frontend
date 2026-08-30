@@ -40,6 +40,8 @@ export interface ReceiptData {
   paymentType?: "DP" | "FULL" | "CUSTOM" | string
   totalPaidSoFar: number
   remainingBalance: number
+  outletName?: string
+  outletPhone?: string
   notes?: string
 }
 
@@ -186,9 +188,9 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
   </div>
 
   <div class="header text-center">
-    <h1>SEADOO SAFARI SAMOSIR</h1>
+    <h1>${data.outletName || "SEADOO SAFARI SAMOSIR"}</h1>
     <p>Danau Toba, Sumatera Utara</p>
-    <p>WA/Call: 0812-6216-2182</p>
+    <p>WA/Call: ${data.outletPhone || "+6282369595172"}</p>
   </div>
 
   <div class="divider"></div>
@@ -560,13 +562,13 @@ export function buildEscPosReceiptBuffer(
   if (!isDotMatrix) {
     enc.size(true, false)
   }
-  enc.line("SEADOO SAFARI SAMOSIR")
+  enc.line(data.outletName || "SEADOO SAFARI SAMOSIR")
   if (!isDotMatrix) {
     enc.size(false, false)
   }
   enc.bold(false)
   enc.line("Danau Toba, Sumatera Utara")
-  enc.line("WA/Call: 0812-6216-2182")
+  enc.line(`WA/Call: ${data.outletPhone || "+6282369595172"}`)
   enc.divider("=", maxChars)
 
   // Meta Info

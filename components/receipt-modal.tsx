@@ -5,13 +5,14 @@ import {
   CheckCircle,
   Clock,
   CurrencyCircleDollar,
+  Phone,
   Printer,
   Receipt,
   Usb,
   WarningCircle,
   X,
 } from "@phosphor-icons/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { getOutlets } from "@/lib/api-client"
 import {
   type PaperProfile,
   type ReceiptData,
@@ -38,21 +40,58 @@ interface ReceiptModalProps {
   data: ReceiptData | null
 }
 
+const DEFAULT_OUTLET_PHONE = "+6282369595172"
+
 export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
   const [isPrintingBluetooth, setIsPrintingBluetooth] = useState(false)
   const [isPrintingUsb, setIsPrintingUsb] = useState(false)
   const [paperProfile, setPaperProfile] = useState<PaperProfile>("76mm")
+  const [headerPhone, setHeaderPhone] = useState<string>(DEFAULT_OUTLET_PHONE)
+
+  // Inisialisasi nomor kontak dari data / master outlet saat modal dibuka
+  useEffect(() => {
+    if (!open || !data) return
+
+    if (data.outletPhone) {
+      setHeaderPhone(data.outletPhone)
+      return
+    }
+
+    // Ambil nomor dari master outlet jika belum diset
+    let isMounted = true
+    getOutlets()
+      .then((outlets) => {
+        if (!isMounted) return
+        const activeOutlet = outlets.find((o) => o.is_active && o.phone_number)
+        if (activeOutlet?.phone_number) {
+          setHeaderPhone(activeOutlet.phone_number)
+        } else {
+          setHeaderPhone(DEFAULT_OUTLET_PHONE)
+        }
+      })
+      .catch(() => {
+        if (isMounted) setHeaderPhone(DEFAULT_OUTLET_PHONE)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [open, data])
 
   if (!data) return null
 
   const isLunas = data.remainingBalance <= 0
   const maxChars = paperProfile === "76mm" ? 40 : paperProfile === "80mm" ? 48 : 32
+  const receiptDataWithPhone: ReceiptData = {
+    ...data,
+    outletPhone: headerPhone || DEFAULT_OUTLET_PHONE,
+  }
 
   async function handlePrintBluetooth() {
     if (!data) return
     setIsPrintingBluetooth(true)
     try {
-      await printThermalReceiptBluetooth(data, maxChars)
+      await printThermalReceiptBluetooth(receiptDataWithPhone, maxChars)
       toast.success("Struk berhasil dikirim ke printer bluetooth!")
     } catch (err: any) {
       console.error(err)
@@ -66,7 +105,7 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
     if (!data) return
     setIsPrintingUsb(true)
     try {
-      await printThermalReceiptUsb(data, {
+      await printThermalReceiptUsb(receiptDataWithPhone, {
         paperProfile,
         isDotMatrix: paperProfile === "76mm",
         autoCut: paperProfile !== "76mm",
@@ -82,7 +121,7 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
 
   function handlePrintDriver() {
     if (!data) return
-    printThermalReceiptWeb(data, paperProfile)
+    printThermalReceiptWeb(receiptDataWithPhone, paperProfile)
   }
 
   return (
@@ -103,8 +142,8 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
           </div>
         </div>
 
-        {/* Pilihan Profil Printer */}
-        <div className="px-5 pt-3 pb-1 bg-muted/20 border-b border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+        {/* Pilihan Profil Printer & Kertas */}
+        <div className="px-5 pt-3 pb-2 bg-muted/20 border-b border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
           <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
             <Printer className="size-3.5 text-orange-500" />
             <span>Tipe Printer / Kertas:</span>
@@ -149,8 +188,35 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
           </div>
         </div>
 
+        {/* Field Input Editable Nomor WA / Call Outlet */}
+        <div className="px-5 py-2.5 bg-muted/10 border-b border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 shrink-0">
+            <Phone className="size-3.5 text-orange-500" />
+            <span>Nomor WA/Call Struk:</span>
+          </label>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <input
+              type="text"
+              value={headerPhone}
+              onChange={(e) => setHeaderPhone(e.target.value)}
+              placeholder="+6282369595172"
+              className="h-8 px-2.5 text-xs font-mono rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-orange-500 w-full sm:w-48 text-foreground"
+            />
+            {headerPhone !== DEFAULT_OUTLET_PHONE && (
+              <button
+                type="button"
+                onClick={() => setHeaderPhone(DEFAULT_OUTLET_PHONE)}
+                className="text-[11px] text-orange-600 hover:text-orange-700 dark:text-orange-400 font-medium underline cursor-pointer shrink-0"
+                title="Kembalikan ke nomor default"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Preview Struk Kasir (Visual Kertas Realistis) */}
-        <div className="p-4 max-h-[52vh] overflow-y-auto bg-slate-900/70 dark:bg-black/80 flex justify-center items-center">
+        <div className="p-4 max-h-[50vh] overflow-y-auto bg-slate-900/70 dark:bg-black/80 flex justify-center items-center">
           <div
             className={cn(
               "bg-white text-slate-900 p-5 rounded-md shadow-2xl font-mono leading-relaxed select-none border border-slate-200 transition-all",
@@ -159,9 +225,13 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
           >
             {/* Kop Toko */}
             <div className="text-center space-y-0.5">
-              <p className="font-extrabold text-[13px] tracking-wider text-slate-950">SEADOO SAFARI SAMOSIR</p>
+              <p className="font-extrabold text-[13px] tracking-wider text-slate-950">
+                {data.outletName || "SEADOO SAFARI SAMOSIR"}
+              </p>
               <p className="text-[10.5px] text-slate-600">Danau Toba, Sumatera Utara</p>
-              <p className="text-[10px] text-slate-500">WA: 0812-6216-2182</p>
+              <p className="text-[10px] text-slate-500 font-semibold">
+                WA/Call: {headerPhone || DEFAULT_OUTLET_PHONE}
+              </p>
             </div>
 
             <div className="border-t border-dashed border-slate-400 my-2.5" />
@@ -184,6 +254,12 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
                 <span className="text-slate-500">Nama Tamu</span>
                 <span className="font-semibold text-slate-900">{data.customerName}</span>
               </div>
+              {data.phoneNumber ? (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">No. HP</span>
+                  <span className="text-slate-900 font-mono">{data.phoneNumber}</span>
+                </div>
+              ) : null}
               {data.cashierName ? (
                 <div className="flex justify-between">
                   <span className="text-slate-500">Kasir</span>
