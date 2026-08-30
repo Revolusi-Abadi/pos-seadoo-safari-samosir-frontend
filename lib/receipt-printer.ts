@@ -45,12 +45,13 @@ export interface ReceiptData {
 
 /**
  * Membuka jendela dialog print browser yang langsung terhubung ke driver OS / Windows Print Spooler.
- * Sangat direkomendasikan untuk printer Epson TM-U220 (Dot Matrix 76mm), TM-T82, dan semua printer ber-driver.
+ * Dikalibrasi presisi untuk Epson TM-U220 (Dot Matrix 76mm / 63.5mm printable area) agar tidak buram dan tidak terpotong.
  */
 export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperProfile = "76mm") {
-  let widthPx = "280px"
-  if (paperProfile === "80mm") widthPx = "300px"
-  if (paperProfile === "58mm") widthPx = "230px"
+  // Area cetak fisik: Epson TM-U220 = 63.5mm (40 CPL), Thermal 80mm = 72mm (48 CPL), Thermal 58mm = 48mm (32 CPL)
+  let widthCss = "63.5mm"
+  if (paperProfile === "80mm") widthCss = "72mm"
+  if (paperProfile === "58mm") widthCss = "48mm"
 
   const newWindow = window.open("", "_blank", "width=420,height=650")
   if (!newWindow) {
@@ -70,76 +71,102 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
   <style>
     @page {
       size: auto;
-      margin: 0mm;
+      margin: 0mm !important;
     }
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Courier New', Courier, monospace, monospace;
+      -webkit-font-smoothing: none !important;
+      -moz-osx-font-smoothing: unset !important;
+      font-smooth: never !important;
+      text-rendering: optimizeSpeed !important;
+      image-rendering: pixelated !important;
     }
-    body {
-      background-color: #fff;
-      color: #000;
-      width: ${widthPx};
+    html, body {
+      background-color: #fff !important;
+      color: #000000 !important;
+      width: ${widthCss};
+      max-width: ${widthCss};
       margin: 0 auto;
-      padding: 10px 6px;
-      font-size: 11px;
-      line-height: 1.35;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+      padding: 1mm 1.5mm;
+      font-family: 'Lucida Console', 'Courier New', Courier, Monaco, monospace !important;
+      font-size: 10.5px;
+      font-weight: 700 !important;
+      line-height: 1.25;
+      letter-spacing: -0.15px;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
     }
     .text-center { text-align: center; }
     .text-right { text-align: right; }
     .text-left { text-align: left; }
-    .font-bold { font-weight: bold; }
+    .font-bold { font-weight: 800 !important; }
     .divider {
       border-top: 1px dashed #000;
-      margin: 5px 0;
+      margin: 4px 0;
     }
     .double-divider {
       border-top: 2px solid #000;
-      margin: 6px 0;
+      margin: 5px 0;
     }
     .header h1 {
-      font-size: 13px;
-      font-weight: bold;
+      font-size: 12px;
+      font-weight: 800 !important;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.2px;
+      margin-bottom: 1px;
     }
     .header p {
       font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1.2;
     }
-    .meta-table, .item-table, .summary-table {
+    table {
       width: 100%;
-      font-size: 10px;
+      border-collapse: collapse;
+      table-layout: fixed;
     }
     .meta-table td, .summary-table td {
       padding: 1px 0;
       vertical-align: top;
+      font-size: 10px;
+      font-weight: 700;
+      overflow: hidden;
+      white-space: nowrap;
     }
+    .meta-table td.label-col { width: 34%; }
+    .meta-table td.val-col { width: 66%; text-align: right; }
+    .summary-table td.label-col { width: 48%; }
+    .summary-table td.val-col { width: 52%; text-align: right; }
+
     .item-row {
       margin-bottom: 3px;
     }
     .item-name {
-      font-weight: bold;
+      font-weight: 800 !important;
+      font-size: 10.5px;
+      line-height: 1.2;
+      word-break: break-word;
     }
     .item-calc {
       display: flex;
       justify-content: space-between;
-      font-size: 9.5px;
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 1px;
     }
     .status-badge {
       display: inline-block;
-      padding: 2px 6px;
-      margin-top: 4px;
+      padding: 2px 4px;
+      margin-top: 3px;
       border: 1px solid #000;
-      font-weight: bold;
-      font-size: 10.5px;
+      font-weight: 800 !important;
+      font-size: 10px;
       text-align: center;
     }
     .no-print {
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       padding: 6px;
       background: #f0f0f0;
       text-align: center;
@@ -147,7 +174,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
     }
     @media print {
       .no-print { display: none !important; }
-      body { width: 100%; padding: 4px; }
+      body { width: 100%; padding: 0 1mm; }
     }
   </style>
 </head>
@@ -168,27 +195,27 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
 
   <table class="meta-table">
     <tr>
-      <td>No. Struk</td>
-      <td class="text-right font-bold">${data.receiptNumber || "-"}</td>
+      <td class="label-col">No. Struk</td>
+      <td class="val-col font-bold">${data.receiptNumber || "-"}</td>
     </tr>
     <tr>
-      <td>No. Booking</td>
-      <td class="text-right font-bold">${data.bookingNumber}</td>
+      <td class="label-col">No. Booking</td>
+      <td class="val-col font-bold">${data.bookingNumber}</td>
     </tr>
     <tr>
-      <td>Waktu</td>
-      <td class="text-right">${dateFormatted}</td>
+      <td class="label-col">Waktu</td>
+      <td class="val-col">${dateFormatted}</td>
     </tr>
     <tr>
-      <td>Tamu</td>
-      <td class="text-right font-bold">${data.customerName}</td>
+      <td class="label-col">Tamu</td>
+      <td class="val-col font-bold">${data.customerName}</td>
     </tr>
     ${
       data.phoneNumber
         ? `
     <tr>
-      <td>No. HP</td>
-      <td class="text-right">${data.phoneNumber}</td>
+      <td class="label-col">No. HP</td>
+      <td class="val-col">${data.phoneNumber}</td>
     </tr>
     `
         : ""
@@ -197,8 +224,8 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
       data.cashierName
         ? `
     <tr>
-      <td>Kasir</td>
-      <td class="text-right">${data.cashierName}</td>
+      <td class="label-col">Kasir</td>
+      <td class="val-col">${data.cashierName}</td>
     </tr>
     `
         : ""
@@ -228,15 +255,15 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
 
   <table class="summary-table">
     <tr>
-      <td>Subtotal</td>
-      <td class="text-right font-bold">${formatRupiah(data.subtotal)}</td>
+      <td class="label-col">Subtotal</td>
+      <td class="val-col font-bold">${formatRupiah(data.subtotal)}</td>
     </tr>
     ${
       (data.discountAmount || 0) > 0
         ? `
     <tr>
-      <td>Diskon</td>
-      <td class="text-right">- ${formatRupiah(data.discountAmount || 0)}</td>
+      <td class="label-col">Diskon</td>
+      <td class="val-col">- ${formatRupiah(data.discountAmount || 0)}</td>
     </tr>
     `
         : ""
@@ -245,15 +272,15 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
       (data.additionalFee || 0) > 0
         ? `
     <tr>
-      <td>Biaya Tambahan${data.additionalFeeNote ? ` (${data.additionalFeeNote})` : ""}</td>
-      <td class="text-right">+ ${formatRupiah(data.additionalFee || 0)}</td>
+      <td class="label-col">Biaya Lain</td>
+      <td class="val-col">+ ${formatRupiah(data.additionalFee || 0)}</td>
     </tr>
     `
         : ""
     }
     <tr class="font-bold" style="border-top: 1px dotted #000;">
-      <td style="padding-top: 2px;">Total Tagihan</td>
-      <td class="text-right" style="padding-top: 2px;">${formatRupiah(data.grandTotal)}</td>
+      <td class="label-col" style="padding-top: 2px;">TOTAL TAGIHAN</td>
+      <td class="val-col" style="padding-top: 2px;">${formatRupiah(data.grandTotal)}</td>
     </tr>
   </table>
 
@@ -263,25 +290,29 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
     data.paymentHistory && data.paymentHistory.length > 0
       ? (() => {
           const dpItems = data.paymentHistory.filter((p) => p.category === "DP")
-          const pelunasanItems = data.paymentHistory.filter((p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0]))
-          const otherItems = data.paymentHistory.filter((p) => p.category !== "DP" && p.category !== "PELUNASAN")
+          const pelunasanItems = data.paymentHistory.filter(
+            (p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0])
+          )
+          const otherItems = data.paymentHistory.filter(
+            (p) => p.category !== "DP" && p.category !== "PELUNASAN"
+          )
 
-          let htmlOutput = `<div style="margin-bottom: 4px;">`
+          let htmlOutput = `<div style="margin-bottom: 3px;">`
 
           if (dpItems.length > 0) {
             htmlOutput += `
-            <div style="font-weight: bold; font-size: 10px; margin-bottom: 2px; text-transform: uppercase; border-bottom: 1px dotted #000; padding-bottom: 2px;">
-              UANG MUKA (DP)
+            <div style="font-weight: 800; font-size: 9.5px; margin-bottom: 2px; text-transform: uppercase; border-bottom: 1px dotted #000; padding-bottom: 1px;">
+              [ UANG MUKA (DP) ]
             </div>
             ${dpItems
               .map(
                 (ph) => `
-              <div style="margin-bottom: 4px; font-size: 10px; padding-top: 1px;">
-                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+              <div style="margin-bottom: 3px; font-size: 9.5px; padding-top: 1px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 800;">
                   <span>${ph.paymentType.replace(" (DP)", "")}</span>
                   <span>${formatRupiah(ph.amount)}</span>
                 </div>
-                <div style="font-size: 9px; color: #222; margin-top: 1px;">
+                <div style="font-size: 9px; margin-top: 1px;">
                   ${ph.paymentMethodName} ${ph.paymentNumber ? `(${ph.paymentNumber})` : ""}
                 </div>
               </div>
@@ -293,18 +324,18 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
 
           if (pelunasanItems.length > 0) {
             htmlOutput += `
-            <div style="font-weight: bold; font-size: 10px; margin-top: 4px; margin-bottom: 2px; text-transform: uppercase; border-bottom: 1px dotted #000; padding-bottom: 2px;">
-              PELUNASAN
+            <div style="font-weight: 800; font-size: 9.5px; margin-top: 3px; margin-bottom: 2px; text-transform: uppercase; border-bottom: 1px dotted #000; padding-bottom: 1px;">
+              [ PELUNASAN ]
             </div>
             ${pelunasanItems
               .map(
                 (ph) => `
-              <div style="margin-bottom: 4px; font-size: 10px; padding-top: 1px;">
-                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+              <div style="margin-bottom: 3px; font-size: 9.5px; padding-top: 1px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 800;">
                   <span>${ph.paymentType.replace(" (Pelunasan)", "")}</span>
                   <span>${formatRupiah(ph.amount)}</span>
                 </div>
-                <div style="font-size: 9px; color: #222; margin-top: 1px;">
+                <div style="font-size: 9px; margin-top: 1px;">
                   ${ph.paymentMethodName} ${ph.paymentNumber ? `(${ph.paymentNumber})` : ""}
                 </div>
               </div>
@@ -319,12 +350,12 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
             ${otherItems
               .map(
                 (ph) => `
-              <div style="margin-bottom: 4px; font-size: 10px;">
-                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+              <div style="margin-bottom: 3px; font-size: 9.5px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 800;">
                   <span>${ph.paymentType}</span>
                   <span>${formatRupiah(ph.amount)}</span>
                 </div>
-                <div style="font-size: 9px; color: #222;">
+                <div style="font-size: 9px;">
                   ${ph.paymentMethodName}
                 </div>
               </div>
@@ -340,12 +371,12 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
       : `
   <table class="summary-table">
     <tr>
-      <td>Metode Pembayaran</td>
-      <td class="text-right font-bold">${data.paymentMethodName}</td>
+      <td class="label-col">Metode Bayar</td>
+      <td class="val-col font-bold">${data.paymentMethodName}</td>
     </tr>
     <tr>
-      <td>Bayar Transaksi Ini</td>
-      <td class="text-right font-bold">${formatRupiah(data.paidAmountThisTime)}</td>
+      <td class="label-col">Bayar Ini</td>
+      <td class="val-col font-bold">${formatRupiah(data.paidAmountThisTime)}</td>
     </tr>
   </table>
   `
@@ -353,16 +384,16 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
 
   <table class="summary-table">
     <tr>
-      <td class="font-bold">Total Masuk (Akumulasi)</td>
-      <td class="text-right font-bold">${formatRupiah(data.totalPaidSoFar)}</td>
+      <td class="label-col font-bold">Total Masuk</td>
+      <td class="val-col font-bold">${formatRupiah(data.totalPaidSoFar)}</td>
     </tr>
     <tr class="font-bold" style="border-top: 1px dotted #000;">
-      <td style="padding-top: 2px;">Sisa Tagihan</td>
-      <td class="text-right" style="padding-top: 2px;">${formatRupiah(data.remainingBalance)}</td>
+      <td class="label-col" style="padding-top: 2px;">Sisa Tagihan</td>
+      <td class="val-col" style="padding-top: 2px;">${formatRupiah(data.remainingBalance)}</td>
     </tr>
   </table>
 
-  <div class="text-center" style="margin-top: 8px;">
+  <div class="text-center" style="margin-top: 6px;">
     <div class="status-badge">
       ${isLunas ? "*** STATUS: LUNAS 100% ***" : `*** DP TERBAYAR (SISA: ${formatRupiah(data.remainingBalance)}) ***`}
     </div>
@@ -371,7 +402,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
   ${
     data.notes
       ? `
-  <div style="font-size: 9px; margin-top: 6px; text-align: center; font-style: italic;">
+  <div style="font-size: 9px; margin-top: 5px; text-align: center; font-style: italic;">
     Catatan: ${data.notes}
   </div>
   `
@@ -380,7 +411,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
 
   <div class="double-divider"></div>
 
-  <div class="text-center" style="font-size: 9.5px; margin-top: 4px;">
+  <div class="text-center" style="font-size: 9px; margin-top: 3px;">
     <p class="font-bold">Terima Kasih Atas Kunjungan Anda!</p>
     <p>Selamat Menikmati Liburan di Samosir</p>
   </div>
@@ -389,7 +420,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperPro
     window.onload = function() {
       setTimeout(function() {
         window.print();
-      }, 350);
+      }, 300);
     };
   </script>
 </body>
@@ -423,6 +454,12 @@ export class EscPosEncoder {
   // Mode Huruf Tebal (Emphasized)
   bold(enable: boolean): this {
     this.buffer.push(0x1b, 0x45, enable ? 1 : 0) // ESC E n
+    return this
+  }
+
+  // Mode Double Strike (Jarum memukul dua kali per titik untuk dot matrix sangat tebal & pekat)
+  doubleStrike(enable: boolean): this {
+    this.buffer.push(0x1b, 0x47, enable ? 1 : 0) // ESC G n
     return this
   }
 
@@ -490,7 +527,7 @@ export interface EscPosOptions {
 
 /**
  * Helper untuk menyusun data biner ESC/POS dari ReceiptData
- * Mendukung profil Epson TM-U220 (Dot Matrix 40 CPL) dan Thermal 58mm/80mm
+ * Mendukung profil Epson TM-U220 (Dot Matrix 40 CPL dengan Double-Strike) dan Thermal 58mm/80mm
  */
 export function buildEscPosReceiptBuffer(
   data: ReceiptData,
@@ -513,6 +550,10 @@ export function buildEscPosReceiptBuffer(
 
   const enc = new EscPosEncoder()
   enc.init()
+
+  if (isDotMatrix) {
+    enc.doubleStrike(true) // Aktifkan pukulan ganda agar pita hitam pekat
+  }
 
   // Header
   enc.align("center").bold(true)
