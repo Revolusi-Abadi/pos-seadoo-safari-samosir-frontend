@@ -55,7 +55,7 @@ import {
 import { useSessionUser } from "@/hooks/use-session-user"
 import { useFullscreen } from "@/hooks/use-fullscreen"
 import { clearSession, getSessionUser, getToken } from "@/lib/api-client"
-import { getDefaultRoute, getRequiredPermissionForRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
+import { canAccessRoute, getDefaultRoute, getRequiredPermissionForRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
 
 function ThemeToggleSkeleton() {
@@ -120,7 +120,7 @@ const menuGroups: MenuGroup[] = [
   {
     groupLabel: "Antrean Global",
     items: [
-      { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "OPERATION_VIEW" },
+      { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "BOOKING_VIEW" },
     ],
   },
   {
@@ -292,7 +292,7 @@ export function AppShell({ children }: AppShellProps) {
   const { isFullscreen, toggleFullscreen, enterFullscreen } = useFullscreen()
 
   const requiredPermission = getRequiredPermissionForRoute(pathname)
-  const isAuthorized = !user || !requiredPermission || hasPermission(user, requiredPermission)
+  const isAuthorized = !user || canAccessRoute(user, pathname)
 
   useEffect(() => {
     document.title = pageInfo.title
@@ -318,7 +318,6 @@ export function AppShell({ children }: AppShellProps) {
   }, [enterFullscreen])
 
   useEffect(() => {
-    const perm = getRequiredPermissionForRoute(pathname)
     const token = getToken()
     const sessionUser = getSessionUser()
 
@@ -327,7 +326,7 @@ export function AppShell({ children }: AppShellProps) {
       return
     }
 
-    if (perm && !hasPermission(sessionUser, perm)) {
+    if (!canAccessRoute(sessionUser, pathname)) {
       router.replace(getDefaultRoute(sessionUser))
     }
   }, [pathname, router, user])
@@ -361,7 +360,7 @@ export function AppShell({ children }: AppShellProps) {
         <SidebarContent>
           {menuGroups.map((group) => {
             const authorizedItems = group.items.filter((item) =>
-              hasPermission(user, item.permission)
+              canAccessRoute(user, item.href)
             )
             if (authorizedItems.length === 0) return null
 

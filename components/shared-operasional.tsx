@@ -3049,6 +3049,7 @@ export default function OperasionalPage({
         booking={selectedBookingForDetail}
         open={detailModalOpen}
         hidePricing={true}
+        onDeleted={() => loadAllData()}
         onOpenChange={(open) => {
           setDetailModalOpen(open)
           if (!open) setSelectedBookingForDetail(null)

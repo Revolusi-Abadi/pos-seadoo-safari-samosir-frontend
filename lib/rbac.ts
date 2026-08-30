@@ -78,7 +78,7 @@ export const routePermissions: Record<string, Permission> = {
   "/operasional": "OPERATION_VIEW",
   "/operasional-jetski": "OPERATION_VIEW",
   "/operasional-parasailing": "OPERATION_VIEW",
-  "/antrean": "OPERATION_VIEW",
+  "/antrean": "BOOKING_VIEW",
   "/update-paket": "AUTH_VOID",
   "/jetski": "OPERATION_VIEW",
   "/crew": "MASTER_MANAGE",
@@ -116,13 +116,59 @@ export function getRequiredPermissionForRoute(pathname: string): Permission | nu
   return matchedPrefix ? routePermissions[matchedPrefix] : null
 }
 
+export function isRouteAllowedForFinance(pathname: string): boolean {
+  const forbiddenPrefixes = [
+    "/dashboard",
+    "/reservasi",
+    "/operasional",
+    "/operasional-jetski",
+    "/operasional-parasailing",
+    "/jetski",
+    "/rates",
+    "/crew",
+    "/equipment",
+    "/customers",
+    "/payment-method",
+    "/outlets",
+    "/users",
+    "/roles",
+    "/inventory",
+    "/pembayaran",
+  ]
+  return !forbiddenPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
+  )
+}
+
+export function canAccessRoute(user: AuthUser | null, pathname: string): boolean {
+  if (!user) return false
+
+  const isFinance = user.role_name?.toUpperCase() === "FINANCE" || user.role_id === 5
+  if (isFinance) {
+    if (!isRouteAllowedForFinance(pathname)) {
+      return false
+    }
+  }
+
+  const requiredPermission = getRequiredPermissionForRoute(pathname)
+  if (!requiredPermission) return true
+
+  return hasPermission(user, requiredPermission)
+}
+
 export function hasPermission(user: AuthUser | null, permission: Permission) {
   if (!user) return false
 
   // Strict guard for FINANCE role
   const isFinance = user.role_name?.toUpperCase() === "FINANCE" || user.role_id === 5
   if (isFinance) {
-    const allowedFinancePermissions: readonly Permission[] = ["REPORT_VIEW", "AUDIT_VIEW", "AUTH_VOID"]
+    const allowedFinancePermissions: readonly Permission[] = [
+      "REPORT_VIEW",
+      "AUDIT_VIEW",
+      "AUTH_VOID",
+      "BOOKING_VIEW",
+      "OPERATION_VIEW",
+    ]
     if (!allowedFinancePermissions.includes(permission)) {
       return false
     }
@@ -133,6 +179,10 @@ export function hasPermission(user: AuthUser | null, permission: Permission) {
 
 export function getDefaultRoute(user: AuthUser | null) {
   if (!user) return "/login"
+
+  const isFinance = user.role_name?.toUpperCase() === "FINANCE" || user.role_id === 5
+  if (isFinance) return "/antrean"
+
   if (hasPermission(user, "REPORT_VIEW")) return "/dashboard"
   if (hasPermission(user, "AUTH_VOID")) return "/update-paket"
   if (hasPermission(user, "BOOKING_VIEW")) return "/reservasi"

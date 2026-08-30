@@ -804,6 +804,10 @@ export function cancelBooking(id: number, reason?: string) {
   return apiPost<Booking>(`/backoffice/bookings/${id}/cancel`, { reason })
 }
 
+export function deleteBooking(id: number) {
+  return apiDelete<{ booking_id: number; booking_number: string }>(`/backoffice/bookings/${id}`)
+}
+
 /* ==========================================
  * BOOKING CHANGE REQUESTS (PENGATURAN UPDATE PAKET)
  * ========================================== */

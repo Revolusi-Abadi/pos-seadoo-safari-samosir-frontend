@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  AirplaneTilt,
   ArrowClockwise,
   CalendarCheck,
   CheckCircle,
@@ -9,7 +10,10 @@ import {
   Eye,
   MagnifyingGlass,
   NavigationArrow,
+  Parachute,
+  Trash,
   User,
+  Waves,
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
@@ -21,6 +25,15 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Spinner } from "@/components/ui/spinner"
 import { PermissionGate } from "@/components/permission-gate"
 import {
   Select,
@@ -31,6 +44,7 @@ import {
 } from "@/components/ui/select"
 import {
   ApiError,
+  deleteBooking,
   getBookings,
   getJetskiOperations,
   getParasailingOperations,
@@ -43,6 +57,7 @@ import {
   isBookingScheduleExpired,
 } from "@/components/shared-operasional"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
+import { useSessionUser } from "@/hooks/use-session-user"
 
 type AntreanFilterType = "ALL" | "READY" | "UNPAID" | "EXPIRED"
 
@@ -54,6 +69,9 @@ const filterOptions = [
 ]
 
 export default function AntreanPage() {
+  const user = useSessionUser()
+  const isFinance = user?.role_name?.toUpperCase() === "FINANCE" || user?.role_id === 5
+
   const [bookings, setBookings] = useState<Booking[]>([])
   const [operations, setOperations] = useState<any[]>([])
   const [statusFilter, setStatusFilter] = useState<AntreanFilterType>("ALL")
@@ -64,6 +82,27 @@ export default function AntreanPage() {
   // State Modal Detail Booking
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
+
+  // State Modal Hapus Booking Langsung (Khusus Admin)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [selectedBookingForDelete, setSelectedBookingForDelete] = useState<Booking | null>(null)
+  const [isDeletingBooking, setIsDeletingBooking] = useState(false)
+
+  async function handleDirectDeleteBooking() {
+    if (!selectedBookingForDelete) return
+    setIsDeletingBooking(true)
+    try {
+      await deleteBooking(selectedBookingForDelete.booking_id)
+      toast.success(`Booking ${selectedBookingForDelete.booking_number} beserta seluruh transaksi terkait berhasil dihapus.`)
+      setDeleteConfirmOpen(false)
+      setSelectedBookingForDelete(null)
+      loadData(true)
+    } catch (err: any) {
+      toast.error(err.message || "Gagal menghapus booking.")
+    } finally {
+      setIsDeletingBooking(false)
+    }
+  }
 
   function loadData(isManual = false) {
     setIsLoading(true)
@@ -276,26 +315,47 @@ export default function AntreanPage() {
               <span>Detail</span>
             </Button>
 
-            <PermissionGate permission="OPERATION_EXECUTE">
-              {payInfo.isEligibleForCheckIn ? (
+            {!isFinance ? (
+              <PermissionGate permission="OPERATION_EXECUTE">
+                {payInfo.isEligibleForCheckIn ? (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    render={<Link href={`/operasional?booking_id=${b.booking_id}`} />}
+                    className="font-semibold gap-1.5 shadow-xs text-xs h-8 cursor-pointer"
+                  >
+                    <NavigationArrow className="size-3.5" /> Check-In
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    render={<Link href={`/pembayaran?booking_id=${b.booking_id}`} />}
+                    className="font-semibold gap-1.5 shadow-xs text-xs h-8 cursor-pointer"
+                  >
+                    <CreditCard className="size-3.5" /> Kasir
+                  </Button>
+                )}
+              </PermissionGate>
+            ) : null}
+
+            {/* Tombol Hapus Booking Langsung (Khusus Admin / AUTH_VOID) */}
+            <PermissionGate permission="AUTH_VOID">
+              {b.status !== "COMPLETED" && (b.status as string) !== "IN_USE" && b.status !== "CHECKED_IN" ? (
                 <Button
                   size="sm"
-                  variant="default"
-                  render={<Link href={`/operasional?booking_id=${b.booking_id}`} />}
-                  className="font-semibold gap-1.5 shadow-xs text-xs h-8"
+                  variant="destructive"
+                  onClick={() => {
+                    setSelectedBookingForDelete(b)
+                    setDeleteConfirmOpen(true)
+                  }}
+                  className="gap-1 font-semibold text-xs h-8 bg-rose-600 hover:bg-rose-700 text-white cursor-pointer px-2.5"
+                  title="Hapus Booking & Seluruh Payment Terkait"
                 >
-                  <NavigationArrow className="size-3.5" /> Check-In
+                  <Trash className="size-3.5" />
+                  <span className="hidden xl:inline">Hapus</span>
                 </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="default"
-                  render={<Link href={`/pembayaran?booking_id=${b.booking_id}`} />}
-                  className="font-semibold gap-1.5 shadow-xs text-xs h-8"
-                >
-                  <CreditCard className="size-3.5" /> Kasir
-                </Button>
-              )}
+              ) : null}
             </PermissionGate>
           </div>
         )
@@ -356,6 +416,165 @@ export default function AntreanPage() {
         searchableKey={(b) => `${b.booking_number} ${b.customer?.customer_name || ""} ${b.customer?.phone_number || ""}`}
         emptyTitle="Tidak Ada Data Antrean"
         emptyDescription="Tidak ditemukan data reservasi yang sesuai dengan kriteria filter saat ini."
+        allowViewSwitch={true}
+        defaultViewMode="table"
+        gridClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+        renderCard={(b) => {
+          const isExpired = isBookingScheduleExpired(b)
+          const payInfo = getBookingPaymentInfo(b)
+          const details = b.details || []
+
+          const jetskiDetails = details.filter((d) => d.item_type === "JETSKI")
+          const parasailingDetails = details.filter((d) => d.item_type === "PARASAILING")
+          const droneDetails = details.filter((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
+
+          const totalJetski = jetskiDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+          const totalParasailing = parasailingDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+          const totalDrone = droneDetails.reduce((sum, d) => sum + (d.quantity || 1), 0)
+
+          return (
+            <div
+              key={b.booking_id}
+              className="flex flex-col justify-between space-y-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs hover:shadow-md transition-all"
+            >
+              <div className="space-y-3">
+                {/* Top Bar: Booking Number & Badges */}
+                <div className="flex items-start justify-between gap-2 border-b border-border/60 pb-2.5">
+                  <div className="space-y-0.5">
+                    <span className="font-mono font-bold text-primary text-sm">
+                      {b.booking_number}
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      {formatWibDate(b.start_time || b.booking_date)}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge variant={payInfo.variant} className="text-[11px]">
+                      {payInfo.label}
+                    </Badge>
+                    {isExpired ? (
+                      <Badge variant="danger" className="text-[10px] py-0 px-1.5">
+                        Lewat Jadwal
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Customer Details */}
+                <div className="space-y-1">
+                  <p className="font-bold text-foreground text-sm flex items-center gap-1.5 truncate">
+                    <User className="size-4 text-muted-foreground shrink-0" />
+                    <span>{b.customer?.customer_name || "Tamu Walk-in"}</span>
+                  </p>
+                  {b.customer?.phone_number ? (
+                    <p className="font-mono text-xs text-muted-foreground pl-5.5">
+                      {b.customer.phone_number}
+                    </p>
+                  ) : null}
+                </div>
+
+                {/* Schedule Time */}
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 p-2 rounded-lg">
+                  <Clock className={cn("size-3.5 shrink-0", isExpired ? "text-destructive" : "text-primary")} />
+                  <span className={cn(isExpired ? "text-destructive font-semibold" : "text-foreground font-medium")}>
+                    {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)} WIB
+                  </span>
+                </div>
+
+                {/* Service Badges */}
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {totalJetski > 0 ? (
+                    <Badge variant="jetski" size="sm">
+                      <Waves className="size-3 mr-1" />
+                      <span>{totalJetski} Jetski</span>
+                    </Badge>
+                  ) : null}
+                  {totalParasailing > 0 ? (
+                    <Badge variant="parasailing" size="sm">
+                      <Parachute className="size-3 mr-1" />
+                      <span>{totalParasailing} Parasailing</span>
+                    </Badge>
+                  ) : null}
+                  {totalDrone > 0 ? (
+                    <Badge variant="drone" size="sm">
+                      <AirplaneTilt className="size-3 mr-1" />
+                      <span>{totalDrone} Drone</span>
+                    </Badge>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Bottom: Total Bill & Action Buttons */}
+              <div className="space-y-3 pt-3 border-t border-border/60">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Total Tagihan:</span>
+                  <span className="font-mono font-bold text-sm text-foreground">
+                    {formatRupiah(b.grand_total)}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className={cn("grid gap-2", isFinance ? "grid-cols-1" : "grid-cols-2")}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedBookingForDetail(b)
+                        setDetailModalOpen(true)
+                      }}
+                      className="gap-1 font-semibold text-xs h-8 cursor-pointer"
+                    >
+                      <Eye className="size-3.5" />
+                      <span>Detail</span>
+                    </Button>
+
+                    {!isFinance ? (
+                      <PermissionGate permission="OPERATION_EXECUTE">
+                        {payInfo.isEligibleForCheckIn ? (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            render={<Link href={`/operasional?booking_id=${b.booking_id}`} />}
+                            className="font-semibold gap-1.5 shadow-xs text-xs h-8 cursor-pointer"
+                          >
+                            <NavigationArrow className="size-3.5" /> Check-In
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            render={<Link href={`/pembayaran?booking_id=${b.booking_id}`} />}
+                            className="font-semibold gap-1.5 shadow-xs text-xs h-8 cursor-pointer"
+                          >
+                            <CreditCard className="size-3.5" /> Kasir
+                          </Button>
+                        )}
+                      </PermissionGate>
+                    ) : null}
+                  </div>
+
+                  {/* Tombol Hapus Langsung di Kartu Khusus Admin */}
+                  <PermissionGate permission="AUTH_VOID">
+                    {b.status !== "COMPLETED" && (b.status as string) !== "IN_USE" && b.status !== "CHECKED_IN" ? (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setSelectedBookingForDelete(b)
+                          setDeleteConfirmOpen(true)
+                        }}
+                        className="w-full gap-1.5 font-semibold text-xs h-8 bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                      >
+                        <Trash className="size-3.5" />
+                        <span>Hapus Booking</span>
+                      </Button>
+                    ) : null}
+                  </PermissionGate>
+                </div>
+              </div>
+            </div>
+          )
+        }}
         filters={[
           {
             key: "status",
@@ -384,7 +603,67 @@ export default function AntreanPage() {
         open={detailModalOpen}
         onOpenChange={setDetailModalOpen}
         booking={selectedBookingForDetail}
+        onDeleted={() => loadData(true)}
       />
+
+      {/* Alert / Dialog Konfirmasi Hapus Booking Langsung Khusus Admin */}
+      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+              <WarningCircle className="size-6" weight="bold" />
+              <DialogTitle className="text-base font-bold">
+                Hapus Permanen Booking?
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs">
+              Tindakan ini akan menghapus booking dan membebaskan slot armada secara permanen.
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedBookingForDelete ? (
+            <div className="text-xs space-y-2.5 my-2">
+              <p className="text-foreground">
+                Apakah Anda yakin ingin menghapus booking{" "}
+                <strong className="font-mono text-primary">{selectedBookingForDelete.booking_number}</strong> atas nama{" "}
+                <strong>{selectedBookingForDelete.customer?.customer_name || "Tamu"}</strong>?
+              </p>
+              {selectedBookingForDelete.grand_total > 0 ? (
+                <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
+                  Perhatian: Seluruh rincian pemesanan beserta seluruh riwayat pembayaran kasir terkait ({formatRupiah(selectedBookingForDelete.grand_total)}) akan dihapus secara permanen dari database.
+                </div>
+              ) : (
+                <p className="text-muted-foreground">
+                  Seluruh rincian pemesanan akan dihapus dari sistem dan slot armada akan dibebaskan.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          <DialogFooter className="pt-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteConfirmOpen(false)}
+              disabled={isDeletingBooking}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleDirectDeleteBooking}
+              disabled={isDeletingBooking}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
+            >
+              {isDeletingBooking ? <Spinner className="size-4" /> : <Trash className="size-4" />}
+              <span>Ya, Hapus Permanen</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

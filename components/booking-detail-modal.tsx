@@ -16,11 +16,14 @@ import {
   Percent,
   Receipt,
   Tag,
+  Trash,
   User,
+  WarningCircle,
   Waves,
   X,
 } from "@phosphor-icons/react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,7 +34,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { Booking } from "@/lib/api-client"
+import { Spinner } from "@/components/ui/spinner"
+import { PermissionGate } from "@/components/permission-gate"
+import { deleteBooking, type Booking } from "@/lib/api-client"
 import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull } from "@/lib/utils"
 import { computeBookingPaymentBreakdown } from "@/app/(backoffice)/pembayaran/page"
 
@@ -40,6 +45,7 @@ interface BookingDetailModalProps {
   onOpenChange: (open: boolean) => void
   booking: Booking | null
   onOpenEdit?: (booking: Booking) => void
+  onDeleted?: (booking: Booking) => void
   hidePricing?: boolean
 }
 
@@ -48,9 +54,34 @@ export function BookingDetailModal({
   onOpenChange,
   booking,
   onOpenEdit,
+  onDeleted,
   hidePricing = false,
 }: BookingDetailModalProps) {
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
   if (!booking) return null
+
+  const isDeletable =
+    booking.status !== "COMPLETED" &&
+    (booking.status as string) !== "IN_USE" &&
+    booking.status !== "CHECKED_IN"
+
+  async function handleDeleteBooking() {
+    if (!booking) return
+    setIsDeleting(true)
+    try {
+      await deleteBooking(booking.booking_id)
+      toast.success(`Booking ${booking.booking_number} beserta seluruh pembayaran terkait berhasil dihapus.`)
+      setConfirmDeleteOpen(false)
+      onOpenChange(false)
+      onDeleted?.(booking)
+    } catch (err: any) {
+      toast.error(err.message || "Gagal menghapus booking.")
+    } finally {
+      setIsDeleting(false)
+    }
+  }
 
   const breakdown = computeBookingPaymentBreakdown(booking)
   const isFlexible = booking.notes?.includes("[FLEKSIBEL]") ?? false
@@ -62,6 +93,7 @@ export function BookingDetailModal({
   const endTimeStr = formatWibTime(booking.end_time)
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -651,32 +683,110 @@ export function BookingDetailModal({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-2 pt-2 flex flex-col sm:flex-row justify-end">
+        <DialogFooter className="gap-2 pt-2 flex flex-col sm:flex-row justify-between items-center">
+          <div>
+            {isDeletable ? (
+              <PermissionGate permission="AUTH_VOID">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
+                >
+                  <Trash className="size-4" />
+                  <span>Hapus Booking</span>
+                </Button>
+              </PermissionGate>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
+              Tutup
+            </Button>
+
+            {onOpenEdit ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  onOpenChange(false)
+                  onOpenEdit(booking)
+                }}
+                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5 cursor-pointer"
+              >
+                <NotePencil className="size-4" />
+                <span>Ubah Reservasi</span>
+              </Button>
+            ) : null}
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Alert / Dialog Konfirmasi Hapus Booking Khusus Admin */}
+    <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+            <WarningCircle className="size-6" weight="bold" />
+            <DialogTitle className="text-base font-bold">
+              Hapus Permanen Booking?
+            </DialogTitle>
+          </div>
+          <DialogDescription className="text-xs">
+            Tindakan ini akan menghapus booking dan membebaskan slot armada secara permanen.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="text-xs space-y-2.5 my-2">
+          <p className="text-foreground">
+            Apakah Anda yakin ingin menghapus booking{" "}
+            <strong className="font-mono text-primary">{booking.booking_number}</strong> atas nama{" "}
+            <strong>{booking.customer?.customer_name || "Tamu"}</strong>?
+          </p>
+          {breakdown.paidAmount > 0 ? (
+            <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
+              Perhatian: Seluruh riwayat pembayaran sebesar{" "}
+              <strong>{formatRupiah(breakdown.paidAmount)}</strong> yang sudah masuk di kasir juga akan dihapus secara permanen.
+            </div>
+          ) : (
+            <p className="text-muted-foreground">
+              Seluruh rincian pemesanan akan dihapus dari sistem dan slot armada akan dibebaskan.
+            </p>
+          )}
+        </div>
+
+        <DialogFooter className="pt-2 gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onOpenChange(false)}
+            onClick={() => setConfirmDeleteOpen(false)}
+            disabled={isDeleting}
           >
-            Tutup
+            Batal
           </Button>
-
-          {onOpenEdit ? (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => {
-                onOpenChange(false)
-                onOpenEdit(booking)
-              }}
-              className="bg-orange-500 hover:bg-orange-600 text-white font-semibold gap-1.5"
-            >
-              <NotePencil className="size-4" />
-              <span>Ubah Reservasi</span>
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={handleDeleteBooking}
+            disabled={isDeleting}
+            className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
+          >
+            {isDeleting ? <Spinner className="size-4" /> : <Trash className="size-4" />}
+            <span>Ya, Hapus Permanen</span>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   )
 }
