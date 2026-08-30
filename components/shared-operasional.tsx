@@ -8,6 +8,7 @@ import {
   Clock,
   CreditCard,
   Eye,
+  Gauge,
   HandCoins,
   MagnifyingGlass,
   NavigationArrow,
@@ -243,6 +244,11 @@ export default function OperasionalPage({
   const [swapNewHourStart, setSwapNewHourStart] = useState<string>("")
   const [swapNewFuelStart, setSwapNewFuelStart] = useState<string>("100")
   const [swapNewKmStart, setSwapNewKmStart] = useState<string>("0")
+
+  // Manual Hour Meter Modal States (Khusus Status Armada)
+  const [hmModalOpen, setHmModalOpen] = useState(false)
+  const [selectedJetskiForHm, setSelectedJetskiForHm] = useState<Jetski | null>(null)
+  const [manualHourMeter, setManualHourMeter] = useState<string>("")
 
   // Extend Form States
   const [extendMinutes, setExtendMinutes] = useState<number>(30)
@@ -708,6 +714,42 @@ export default function OperasionalPage({
     }
   }
 
+  // Open Update Hour Meter Modal (Manual Input by Operator)
+  function handleOpenUpdateHourMeter(unit: Jetski) {
+    setSelectedJetskiForHm(unit)
+    setManualHourMeter(String(unit.hour_meter ?? 0))
+    setHmModalOpen(true)
+  }
+
+  // Save Manual Hour Meter
+  async function handleSaveManualHourMeter(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!selectedJetskiForHm) return
+    const parsed = parseFloat(manualHourMeter)
+    if (isNaN(parsed) || parsed < 0) {
+      toast.error("Angka Hour Meter harus berupa bilangan positif.")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await updateJetski(selectedJetskiForHm.jetski_id, {
+        jetski_name: selectedJetskiForHm.jetski_name,
+        registration_number: selectedJetskiForHm.registration_number || undefined,
+        status: selectedJetskiForHm.status,
+        hour_meter: parsed,
+        outlet_id: selectedJetskiForHm.outlet_id || null,
+      })
+      toast.success(`Hour meter ${selectedJetskiForHm.jetski_code || selectedJetskiForHm.jetski_name} berhasil diperbarui menjadi ${parsed} Jam.`)
+      setHmModalOpen(false)
+      loadAllData()
+    } catch (err: any) {
+      toast.error(err.message || "Gagal memperbarui hour meter armada.")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   // Handle unit parameters change in Check-In modal
   function handleUnitJetskiChange(index: number, newJetskiId: string) {
     const found = jetskis.find((j) => String(j.jetski_id) === newJetskiId)
@@ -972,18 +1014,6 @@ export default function OperasionalPage({
       return
     }
 
-    // Validasi parameter tiap unit jika ada armada jetski fisik
-    for (let i = 0; i < checkOutBookingUnits.length; i++) {
-      const u = checkOutBookingUnits[i]
-      if (u.serviceType === "JETSKI" || u.jetskiId) {
-        const hEnd = Number(u.hourEnd) || 0
-        if (hEnd < u.hourStart) {
-          toast.error(`Unit ${u.jetskiCode}: Hour Meter Akhir (${hEnd}) tidak boleh lebih kecil dari Hour Meter Awal (${u.hourStart}).`)
-          return
-        }
-      }
-    }
-
     setIsSubmitting(true)
     try {
       const jetskiUnits = checkOutBookingUnits.filter(u => u.serviceType === "JETSKI" || u.jetskiId)
@@ -993,7 +1023,6 @@ export default function OperasionalPage({
         if (jetskiUnits.length > 0) {
           const jetskiPayload = jetskiUnits.map((u) => ({
             jetski_operation_id: u.operationId!,
-            hour_meter_end: Number(u.hourEnd) || 0,
             fuel_level_end: Number(u.fuelEnd) || u.fuelStart || 75,
             kilometer_end: Number(u.kmEnd) || u.kmStart || 0,
             fuel_added: Number(u.fuelAdded) || 0,
@@ -1008,8 +1037,6 @@ export default function OperasionalPage({
         }
 
         if (parasailingUnits.length > 0) {
-          // asumsikan multiple check out parasailing juga dipanggil secara individu kalau API tidak terima array
-          // Tapi berdasarkan api-client: export type ParasailingCheckOutReq = { booking_id, end_time, parasailing_operation_id }
           for (const u of parasailingUnits) {
             await checkOutParasailing({
               booking_id: selectedBookingForCheckOut.booking_id,
@@ -1036,7 +1063,6 @@ export default function OperasionalPage({
             end_time: new Date().toISOString(),
             units: [{
               jetski_operation_id: u.operationId!,
-              hour_meter_end: Number(u.hourEnd) || 0,
               fuel_level_end: Number(u.fuelEnd) || 0,
               kilometer_end: Number(u.kmEnd) || 0,
               fuel_added: Number(u.fuelAdded) || 0,
@@ -1066,10 +1092,7 @@ export default function OperasionalPage({
   // Open Swap Modal (Ganti Unit Rusak / Bermasalah)
   function handleOpenSwapUnit(op: any) {
     setSwapTargetOp(op)
-    const oldJetski = op.jetski || jetskis.find((j) => j.jetski_id === op.jetski_id)
-    const baseHour = oldJetski?.hour_meter || op.hour_meter_start || 0
-
-    setSwapOldHourEnd(String((baseHour + 0.2).toFixed(1)))
+    setSwapOldHourEnd(String(op.hour_meter_start || 0))
     setSwapOldFuelEnd(String(Math.max(10, op.fuel_level_start - 15)))
     setSwapOldKmEnd(String((op.kilometer_start || 0) + 2))
     setSwapOldFuelAdded("0")
@@ -1103,12 +1126,6 @@ export default function OperasionalPage({
       return
     }
 
-    const oldHEnd = Number(swapOldHourEnd) || 0
-    if (oldHEnd < swapTargetOp.hour_meter_start) {
-      toast.error(`Hour meter akhir unit lama (${oldHEnd}) tidak boleh lebih kecil dari awal (${swapTargetOp.hour_meter_start}).`)
-      return
-    }
-
     if (!swapDamageReason.trim()) {
       toast.error("Alasan kerusakan / kendala unit wajib diisi.")
       return
@@ -1118,14 +1135,12 @@ export default function OperasionalPage({
     try {
       await swapJetski({
         jetski_operation_id: swapTargetOp.jetski_operation_id || swapTargetOp.rental_operation_id,
-        old_hour_meter_end: oldHEnd,
         old_fuel_level_end: Number(swapOldFuelEnd) || 0,
         old_kilometer_end: Number(swapOldKmEnd) || 0,
         old_fuel_added: Number(swapOldFuelAdded) || 0,
         damage_reason: swapDamageReason.trim(),
         new_jetski_id: Number(swapNewJetskiId),
         new_fuel_level_start: Number(swapNewFuelStart) || 100,
-        new_hour_meter_start: Number(swapNewHourStart) || 0,
         new_kilometer_start: Number(swapNewKmStart) || 0,
       })
 
@@ -1476,13 +1491,27 @@ export default function OperasionalPage({
       cell: (unit) => {
         const op = operations.find((o) => o.jetski_id === unit.jetski_id && o.status === "IN_USE")
         return (
-          <div className="text-xs space-y-0.5">
-            <p className="font-mono font-medium text-foreground">{unit.hour_meter} Jam</p>
-            {op?.start_time ? (
-              <p className="text-[11px] text-muted-foreground">
-                Mulai: {new Date(op.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-              </p>
-            ) : null}
+          <div className="flex items-center gap-2 text-xs">
+            <div className="space-y-0.5">
+              <p className="font-mono font-medium text-foreground">{unit.hour_meter} Jam</p>
+              {op?.start_time ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Mulai: {new Date(op.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                </p>
+              ) : null}
+            </div>
+            <PermissionGate permission="OPERATION_EXECUTE">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => handleOpenUpdateHourMeter(unit)}
+                className="h-7 px-2 text-[11px] gap-1 border-border/80 text-muted-foreground hover:text-foreground cursor-pointer"
+                title="Input / Update Jam Mesin Manual"
+              >
+                <Gauge className="size-3 text-orange-500" />
+                <span>Ubah HM</span>
+              </Button>
+            </PermissionGate>
           </div>
         )
       },
@@ -1518,13 +1547,22 @@ export default function OperasionalPage({
                   </Button>
                 </div>
               ) : isAvailable ? (
-                <Button
-                  size="sm"
-                  onClick={() => handleToggleJetskiStatus(unit, "MAINTENANCE")}
-                  className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 h-8 shadow-xs cursor-pointer"
-                >
-                  <Wrench className="size-3.5" /> Set Rusak/Maintenance
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    onClick={() => handleOpenUpdateHourMeter(unit)}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold h-8 gap-1 shadow-xs cursor-pointer"
+                  >
+                    <Gauge className="size-3.5" /> Ubah Hour Meter
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleToggleJetskiStatus(unit, "MAINTENANCE")}
+                    className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 h-8 shadow-xs cursor-pointer"
+                  >
+                    <Wrench className="size-3.5" /> Set Rusak/Maintenance
+                  </Button>
+                </div>
               ) : (
                 <Button
                   size="sm"
@@ -2176,8 +2214,20 @@ export default function OperasionalPage({
                       )}>
                         {customerName}
                       </p>
-                      <div className="flex justify-between text-xs text-muted-foreground pt-1 border-t border-border/40">
-                        <span>Hour Meter: <strong className="text-foreground">{unit.hour_meter} Jam</strong></span>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/40">
+                        <div className="flex items-center gap-1.5">
+                          <span>HM: <strong className="text-foreground">{unit.hour_meter} Jam</strong></span>
+                          <PermissionGate permission="OPERATION_EXECUTE">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenUpdateHourMeter(unit)}
+                              className="text-orange-500 hover:text-orange-600 dark:hover:text-orange-400 p-0.5 rounded hover:bg-muted cursor-pointer"
+                              title="Ubah Hour Meter"
+                            >
+                              <Gauge className="size-3.5" />
+                            </button>
+                          </PermissionGate>
+                        </div>
                         {op?.start_time ? (
                           <span>Mulai: {new Date(op.start_time).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}</span>
                         ) : null}
@@ -2207,13 +2257,22 @@ export default function OperasionalPage({
                           </Button>
                         </div>
                       ) : isAvailable ? (
-                        <Button
-                          size="sm"
-                          onClick={() => handleToggleJetskiStatus(unit, "MAINTENANCE")}
-                          className="w-full text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-xs cursor-pointer"
-                        >
-                          <Wrench className="size-3.5" /> Set Rusak / Maintenance
-                        </Button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <Button
+                            size="sm"
+                            onClick={() => handleOpenUpdateHourMeter(unit)}
+                            className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold shadow-xs gap-1 cursor-pointer"
+                          >
+                            <Gauge className="size-3.5" /> Ubah HM
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => handleToggleJetskiStatus(unit, "MAINTENANCE")}
+                            className="text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white gap-1 shadow-xs cursor-pointer"
+                          >
+                            <Wrench className="size-3.5" /> Set Rusak
+                          </Button>
+                        </div>
                       ) : (
                         <Button
                           size="sm"
@@ -2445,7 +2504,7 @@ export default function OperasionalPage({
                         </Badge>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="grid grid-cols-1 gap-3 text-xs">
                         <Field className="gap-1.5">
                           <FieldLabel htmlFor={`jetski_select_${idx}`}>Unit Jetski Fisik *</FieldLabel>
                           <Select
@@ -2475,21 +2534,6 @@ export default function OperasionalPage({
                               })}
                             </SelectContent>
                           </Select>
-                        </Field>
-
-                        <Field className="gap-1.5">
-                          <FieldLabel htmlFor={`hour_start_${idx}`}>Hour Meter Awal (Jam) *</FieldLabel>
-                          <Input
-                            id={`hour_start_${idx}`}
-                            type="number"
-                            step="0.1"
-                            min="0"
-                            value={u.hourStart}
-                            onChange={(e) => handleUnitParamChange(idx, "hourStart", e.target.value)}
-                            className="font-mono text-xs font-bold bg-background h-9"
-                            placeholder="Contoh: 124.0"
-                            required
-                          />
                         </Field>
                       </div>
                     </div>
@@ -2714,10 +2758,10 @@ export default function OperasionalPage({
             </DialogTitle>
             <DialogDescription>
               {selectedBookingForCheckOut && checkOutBookingUnits.length > 0
-                ? `Input angka hour meter akhir mesin untuk ${checkOutBookingUnits.length} unit armada yang disewa oleh ${selectedBookingForCheckOut.customer?.customer_name || "Tamu"}.`
+                ? `Konfirmasi penyelesaian sesi untuk ${checkOutBookingUnits.length} unit armada yang disewa oleh ${selectedBookingForCheckOut.customer?.customer_name || "Tamu"}.`
                 : selectedBookingForCheckOut
                   ? `Konfirmasi penyelesaian sesi aktivitas wisata untuk ${selectedBookingForCheckOut.customer?.customer_name || "Tamu"}.`
-                  : "Input angka hour meter akhir mesin untuk memperbarui jam terbang armada dan menyelesaikan sesi rental."}
+                  : "Konfirmasi penyelesaian sesi rental untuk mengembalikan status armada menjadi siap berlayar."}
             </DialogDescription>
           </DialogHeader>
 
@@ -2759,7 +2803,7 @@ export default function OperasionalPage({
                       </div>
                       {!isParasailing ? (
                         <div className="text-[11px] text-muted-foreground">
-                          Mulai: <span className="font-mono font-semibold text-foreground">{u.hourStart} Jam</span> · BBM Awal: <span className="font-mono font-semibold text-foreground">{u.fuelStart}%</span>
+                          Jam Mesin: <span className="font-mono font-semibold text-foreground">{u.hourStart || 0} Jam</span>
                         </div>
                       ) : (
                         <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
@@ -2774,24 +2818,9 @@ export default function OperasionalPage({
                         <span>Sesi parasailing telah selesai. Klik tombol di bawah untuk menutup sesi ini.</span>
                       </div>
                     ) : (
-                      <div>
-                        <Field>
-                          <FieldLabel htmlFor={`hour_end_${idx}`}>Hour Meter Akhir Mesin *</FieldLabel>
-                          <Input
-                            id={`hour_end_${idx}`}
-                            type="number"
-                            step="0.1"
-                            min="0"
-                            placeholder="Contoh: 124.5"
-                            value={u.hourEnd}
-                            onChange={(e) => handleCheckOutUnitParamChange(idx, "hourEnd", e.target.value)}
-                            required
-                            className="font-mono text-sm font-bold mt-1"
-                          />
-                          <p className="text-[11px] text-muted-foreground mt-1">
-                            Hour meter awal: <strong className="font-mono">{u.hourStart} Jam</strong> (digunakan untuk memperbarui riwayat jam terbang armada).
-                          </p>
-                        </Field>
+                      <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                        <CheckCircle className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <span>Sesi berlayar selesai. Armada akan kembali berstatus <strong>AVAILABLE (Siap Berlayar)</strong>.</span>
                       </div>
                     )}
 
@@ -2844,21 +2873,6 @@ export default function OperasionalPage({
                 <p className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
                   1. Data Unit Rusak / Lama ({swapTargetOp.jetski?.jetski_code || `JSK-${swapTargetOp.jetski_id}`})
                 </p>
-                <div className="text-xs">
-                  <Field>
-                    <FieldLabel htmlFor="swap_old_hour">Hour Meter Terakhir Unit Lama *</FieldLabel>
-                    <Input
-                      id="swap_old_hour"
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={swapOldHourEnd}
-                      onChange={(e) => setSwapOldHourEnd(e.target.value)}
-                      required
-                      className="font-mono text-sm font-bold bg-background mt-1"
-                    />
-                  </Field>
-                </div>
 
                 <Field>
                   <FieldLabel htmlFor="swap_reason">Kendala / Kerusakan (Alasan Swap) *</FieldLabel>
@@ -2907,22 +2921,6 @@ export default function OperasionalPage({
                     </SelectContent>
                   </Select>
                 </Field>
-
-                <div className="text-xs">
-                  <Field>
-                    <FieldLabel htmlFor="swap_new_hour">Hour Meter Awal Unit Pengganti</FieldLabel>
-                    <Input
-                      id="swap_new_hour"
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      value={swapNewHourStart}
-                      onChange={(e) => setSwapNewHourStart(e.target.value)}
-                      className="font-mono text-sm font-bold bg-background mt-1"
-                      required
-                    />
-                  </Field>
-                </div>
               </div>
 
               <DialogFooter className="pt-2">
@@ -2936,6 +2934,56 @@ export default function OperasionalPage({
               </DialogFooter>
             </form>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Update Manual Hour Meter Armada */}
+      <Dialog open={hmModalOpen} onOpenChange={setHmModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Gauge className="size-5 text-orange-500" />
+              <span>Update Hour Meter Armada</span>
+            </DialogTitle>
+            <DialogDescription>
+              Input angka jam mesin fisik terbaru untuk unit{" "}
+              <strong className="text-foreground">
+                {selectedJetskiForHm?.jetski_name} ({selectedJetskiForHm?.jetski_code})
+              </strong>
+              .
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveManualHourMeter} className="space-y-4">
+            <Field>
+              <FieldLabel htmlFor="manual_hm_input">Hour Meter Fisik (Jam) *</FieldLabel>
+              <Input
+                id="manual_hm_input"
+                type="number"
+                step="0.1"
+                min="0"
+                value={manualHourMeter}
+                onChange={(e) => setManualHourMeter(e.target.value)}
+                placeholder="Contoh: 45.5"
+                required
+                className="font-mono text-base font-bold mt-1"
+                autoFocus
+              />
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Nilai sebelumnya: <span className="font-mono font-semibold text-foreground">{selectedJetskiForHm?.hour_meter ?? 0} Jam</span>
+              </p>
+            </Field>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setHmModalOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600 font-semibold">
+                {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <CheckCircle className="size-4 mr-1.5" />}
+                Simpan Hour Meter
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

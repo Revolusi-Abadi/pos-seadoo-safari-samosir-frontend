@@ -920,7 +920,7 @@ export type JetskiCheckOutItemInput = {
   jetski_operation_id: number
   fuel_level_end: number
   kilometer_end: number
-  hour_meter_end: number
+  hour_meter_end?: number
   fuel_added?: number
   maintenance_note?: string
 }
@@ -954,7 +954,7 @@ export type ParasailingCheckOutReq = {
 
 export type SwapJetskiReq = {
   jetski_operation_id: number
-  old_hour_meter_end: number
+  old_hour_meter_end?: number
   old_fuel_level_end: number
   old_kilometer_end?: number
   old_fuel_added?: number
