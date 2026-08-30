@@ -24,12 +24,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
+  type PaperProfile,
   type ReceiptData,
   printThermalReceiptBluetooth,
   printThermalReceiptUsb,
   printThermalReceiptWeb,
 } from "@/lib/receipt-printer"
-import { formatRupiah, formatWibDateTime } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDateTime } from "@/lib/utils"
 
 interface ReceiptModalProps {
   open: boolean
@@ -40,17 +41,18 @@ interface ReceiptModalProps {
 export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
   const [isPrintingBluetooth, setIsPrintingBluetooth] = useState(false)
   const [isPrintingUsb, setIsPrintingUsb] = useState(false)
-  const [paperWidth, setPaperWidth] = useState<"58mm" | "80mm">("58mm")
+  const [paperProfile, setPaperProfile] = useState<PaperProfile>("76mm")
 
   if (!data) return null
 
   const isLunas = data.remainingBalance <= 0
+  const maxChars = paperProfile === "76mm" ? 40 : paperProfile === "80mm" ? 48 : 32
 
   async function handlePrintBluetooth() {
     if (!data) return
     setIsPrintingBluetooth(true)
     try {
-      await printThermalReceiptBluetooth(data, paperWidth === "80mm" ? 48 : 32)
+      await printThermalReceiptBluetooth(data, maxChars)
       toast.success("Struk berhasil dikirim ke printer bluetooth!")
     } catch (err: any) {
       console.error(err)
@@ -64,8 +66,12 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
     if (!data) return
     setIsPrintingUsb(true)
     try {
-      await printThermalReceiptUsb(data, paperWidth === "80mm" ? 48 : 32)
-      toast.success("Struk berhasil dikirim ke printer USB!")
+      await printThermalReceiptUsb(data, {
+        paperProfile,
+        isDotMatrix: paperProfile === "76mm",
+        autoCut: paperProfile !== "76mm",
+      })
+      toast.success("Struk berhasil dikirim ke printer USB / Port COM!")
     } catch (err: any) {
       console.error(err)
       toast.error(err?.message || "Gagal mencetak ke printer USB.")
@@ -74,32 +80,83 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
     }
   }
 
-  function handlePrintWeb() {
+  function handlePrintDriver() {
     if (!data) return
-    printThermalReceiptWeb(data, paperWidth)
+    printThermalReceiptWeb(data, paperProfile)
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden bg-background border-border shadow-2xl rounded-2xl">
+      <DialogContent className="max-w-lg p-0 overflow-hidden bg-background border-border shadow-2xl rounded-2xl">
         {/* Header Dialog */}
         <div className="bg-muted/40 p-4 border-b border-border/80 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <div className="size-9 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold">
               <Receipt className="size-5" />
             </div>
             <div>
               <DialogTitle className="text-base font-bold text-foreground">Struk Pembayaran Kasir</DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Pratinjau struk transaksi untuk printer thermal
+                Pratinjau struk transaksi untuk printer Dot Matrix (Epson TM-U220) & Thermal
               </DialogDescription>
             </div>
           </div>
         </div>
 
-        {/* Preview Struk Thermal (Tampilan Kertas Thermal Realistis) */}
-        <div className="p-5 max-h-[65vh] overflow-y-auto bg-slate-900/60 dark:bg-black/60 flex justify-center items-center">
-          <div className="w-[300px] bg-white text-slate-900 p-5 rounded-md shadow-2xl text-[12px] font-mono leading-relaxed select-none border border-slate-200">
+        {/* Pilihan Profil Printer */}
+        <div className="px-5 pt-3 pb-1 bg-muted/20 border-b border-border/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+            <Printer className="size-3.5 text-orange-500" />
+            <span>Tipe Printer / Kertas:</span>
+          </span>
+          <div className="inline-flex rounded-lg border border-border bg-background p-0.5 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setPaperProfile("76mm")}
+              className={cn(
+                "flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
+                paperProfile === "76mm"
+                  ? "bg-orange-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Epson TM-U220 (76mm)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaperProfile("58mm")}
+              className={cn(
+                "flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
+                paperProfile === "58mm"
+                  ? "bg-orange-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Thermal 58mm
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaperProfile("80mm")}
+              className={cn(
+                "flex-1 sm:flex-initial px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
+                paperProfile === "80mm"
+                  ? "bg-orange-500 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Thermal 80mm
+            </button>
+          </div>
+        </div>
+
+        {/* Preview Struk Kasir (Visual Kertas Realistis) */}
+        <div className="p-4 max-h-[52vh] overflow-y-auto bg-slate-900/70 dark:bg-black/80 flex justify-center items-center">
+          <div
+            className={cn(
+              "bg-white text-slate-900 p-5 rounded-md shadow-2xl font-mono leading-relaxed select-none border border-slate-200 transition-all",
+              paperProfile === "58mm" ? "w-[260px] text-[11px]" : "w-[320px] text-[12px]"
+            )}
+          >
             {/* Kop Toko */}
             <div className="text-center space-y-0.5">
               <p className="font-extrabold text-[13px] tracking-wider text-slate-950">SEADOO SAFARI SAMOSIR</p>
@@ -185,8 +242,12 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
               {data.paymentHistory && data.paymentHistory.length > 0 ? (
                 (() => {
                   const dpItems = data.paymentHistory.filter((p) => p.category === "DP")
-                  const pelunasanItems = data.paymentHistory.filter((p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0]))
-                  const otherItems = data.paymentHistory.filter((p) => p.category !== "DP" && p.category !== "PELUNASAN")
+                  const pelunasanItems = data.paymentHistory.filter(
+                    (p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0])
+                  )
+                  const otherItems = data.paymentHistory.filter(
+                    (p) => p.category !== "DP" && p.category !== "PELUNASAN"
+                  )
 
                   return (
                     <div className="space-y-2.5 pb-1">
@@ -199,7 +260,10 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
                           </div>
                           <div className="space-y-1">
                             {dpItems.map((ph, idx) => (
-                              <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5">
+                              <div
+                                key={idx}
+                                className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5"
+                              >
                                 <div className="flex justify-between items-center font-bold text-slate-900">
                                   <span>{ph.paymentType.replace(" (DP)", "")}</span>
                                   <span className="text-emerald-700 font-extrabold">{formatRupiah(ph.amount)}</span>
@@ -226,7 +290,10 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
                           </div>
                           <div className="space-y-1">
                             {pelunasanItems.map((ph, idx) => (
-                              <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5">
+                              <div
+                                key={idx}
+                                className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5"
+                              >
                                 <div className="flex justify-between items-center font-bold text-slate-900">
                                   <span>{ph.paymentType.replace(" (Pelunasan)", "")}</span>
                                   <span className="text-emerald-700 font-extrabold">{formatRupiah(ph.amount)}</span>
@@ -248,7 +315,10 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
                       {otherItems.length > 0 && dpItems.length === 0 && pelunasanItems.length === 0 ? (
                         <div className="space-y-1">
                           {otherItems.map((ph, idx) => (
-                            <div key={idx} className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5">
+                            <div
+                              key={idx}
+                              className="bg-slate-50 border border-slate-200 rounded p-2 text-[10.5px] space-y-0.5"
+                            >
                               <div className="flex justify-between items-center font-bold text-slate-900">
                                 <span>{ph.paymentType}</span>
                                 <span className="text-emerald-700 font-extrabold">{formatRupiah(ph.amount)}</span>
@@ -295,11 +365,12 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
             {/* Status Struk */}
             <div className="pt-2 text-center">
               <div
-                className={`py-1 px-2 border text-[11px] font-extrabold tracking-wide ${
+                className={cn(
+                  "py-1 px-2 border text-[11px] font-extrabold tracking-wide",
                   isLunas
                     ? "border-emerald-600 text-emerald-800 bg-emerald-50"
                     : "border-amber-600 text-amber-900 bg-amber-50"
-                }`}
+                )}
               >
                 {isLunas ? "*** LUNAS 100% ***" : `*** DP TERBAYAR (SISA: ${formatRupiah(data.remainingBalance)}) ***`}
               </div>
@@ -313,64 +384,47 @@ export function ReceiptModal({ open, onOpenChange, data }: ReceiptModalProps) {
           </div>
         </div>
 
-        {/* Footer & Pilihan Mode Cetak */}
-        <div className="bg-muted/40 p-4 border-t border-border/80 flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground w-full sm:w-auto">
-            <span className="font-medium text-foreground">Ukuran:</span>
-            <div className="inline-flex rounded-lg border border-border bg-background p-0.5">
-              <button
-                type="button"
-                onClick={() => setPaperWidth("58mm")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
-                  paperWidth === "58mm"
-                    ? "bg-orange-500 text-white shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                58mm
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaperWidth("80mm")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
-                  paperWidth === "80mm"
-                    ? "bg-orange-500 text-white shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                80mm
-              </button>
-            </div>
+        {/* Footer & Tombol Aksi Cetak */}
+        <div className="bg-muted/40 p-4 border-t border-border/80 flex flex-col sm:flex-row gap-2.5 items-center justify-between">
+          <div className="text-[11px] text-muted-foreground w-full sm:w-auto">
+            Karakter/Baris: <strong className="text-foreground">{maxChars} CPL</strong>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+            {/* 1. Cetak Driver Windows / Spooler (Rekomendasi Epson TM-U220) */}
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              onClick={handlePrintWeb}
-              className="gap-1.5 text-xs font-semibold h-9 px-3 border-border hover:bg-muted shrink-0"
+              onClick={handlePrintDriver}
+              className="bg-orange-500 hover:bg-orange-600 text-white gap-1.5 text-xs font-semibold h-9 px-3.5 shadow-xs shrink-0 cursor-pointer"
+              title="Cetak lewat driver OS / Windows Print Spooler (Epson TM-U220 & printer ber-driver)"
             >
               <Printer className="size-4" />
-              <span>Cetak Pop-up</span>
+              <span>Cetak Driver (Windows)</span>
             </Button>
+
+            {/* 2. Cetak Direct USB / COM Port ESC/POS */}
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={handlePrintUsb}
               disabled={isPrintingUsb}
-              className="gap-1.5 text-xs font-semibold h-9 px-3 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 shrink-0"
+              className="gap-1.5 text-xs font-semibold h-9 px-3 border-emerald-500/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 shrink-0 cursor-pointer"
+              title="Cetak langsung via Web Serial / Raw USB port"
             >
-              <Usb className="size-4 text-emerald-600" />
-              <span>{isPrintingUsb ? "Menghubungkan USB..." : "Cetak USB (ESC/POS)"}</span>
+              <Usb className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <span>{isPrintingUsb ? "Menghubungkan..." : "Cetak USB / COM"}</span>
             </Button>
+
+            {/* 3. Cetak Bluetooth ESC/POS */}
             <Button
               type="button"
               size="sm"
               onClick={handlePrintBluetooth}
               disabled={isPrintingBluetooth}
-              className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs font-semibold h-9 px-3.5 shadow-xs shrink-0"
+              className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs font-semibold h-9 px-3 shadow-xs shrink-0 cursor-pointer"
+              title="Cetak via Web Bluetooth API (Printer thermal portable)"
             >
               <Bluetooth className="size-4" />
               <span>{isPrintingBluetooth ? "Menghubungkan..." : "Cetak Bluetooth"}</span>

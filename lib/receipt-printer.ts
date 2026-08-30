@@ -1,5 +1,7 @@
 import { formatRupiah, formatWibDateTime } from "@/lib/utils"
 
+export type PaperProfile = "76mm" | "58mm" | "80mm"
+
 export interface ReceiptItem {
   name: string
   category?: "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "DRONE" | string
@@ -42,12 +44,15 @@ export interface ReceiptData {
 }
 
 /**
- * Membuka jendela pop-up / tab baru dengan format struk thermal 58mm / 80mm dan memicu dialog print browser.
- * Sangat kompatibel dengan semua printer thermal (Bluetooth, USB, Wi-Fi) melalui driver print OS.
+ * Membuka jendela dialog print browser yang langsung terhubung ke driver OS / Windows Print Spooler.
+ * Sangat direkomendasikan untuk printer Epson TM-U220 (Dot Matrix 76mm), TM-T82, dan semua printer ber-driver.
  */
-export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "80mm" = "58mm") {
-  const widthPx = paperWidth === "80mm" ? "300px" : "240px"
-  const newWindow = window.open("", "_blank", "width=400,height=600")
+export function printThermalReceiptWeb(data: ReceiptData, paperProfile: PaperProfile = "76mm") {
+  let widthPx = "280px"
+  if (paperProfile === "80mm") widthPx = "300px"
+  if (paperProfile === "58mm") widthPx = "230px"
+
+  const newWindow = window.open("", "_blank", "width=420,height=650")
   if (!newWindow) {
     alert("Pop-up browser diblokir. Harap izinkan pop-up untuk mencetak struk.")
     return
@@ -65,7 +70,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
   <style>
     @page {
       size: auto;
-      margin: 0;
+      margin: 0mm;
     }
     * {
       box-sizing: border-box;
@@ -78,9 +83,11 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
       color: #000;
       width: ${widthPx};
       margin: 0 auto;
-      padding: 12px 8px;
+      padding: 10px 6px;
       font-size: 11px;
       line-height: 1.35;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .text-center { text-align: center; }
     .text-right { text-align: right; }
@@ -88,10 +95,10 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
     .font-bold { font-weight: bold; }
     .divider {
       border-top: 1px dashed #000;
-      margin: 6px 0;
+      margin: 5px 0;
     }
     .double-divider {
-      border-top: 1px double #000;
+      border-top: 2px solid #000;
       margin: 6px 0;
     }
     .header h1 {
@@ -112,7 +119,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
       vertical-align: top;
     }
     .item-row {
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .item-name {
       font-weight: bold;
@@ -128,14 +135,15 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
       margin-top: 4px;
       border: 1px solid #000;
       font-weight: bold;
-      font-size: 11px;
+      font-size: 10.5px;
       text-align: center;
     }
     .no-print {
       margin-bottom: 10px;
       padding: 6px;
-      background: #eee;
+      background: #f0f0f0;
       text-align: center;
+      border-radius: 4px;
     }
     @media print {
       .no-print { display: none !important; }
@@ -145,13 +153,15 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
 </head>
 <body>
   <div class="no-print">
-    <button onclick="window.print()" style="padding: 5px 12px; font-weight: bold; cursor: pointer;">Cetak Struk</button>
+    <button onclick="window.print()" style="padding: 6px 14px; font-weight: bold; cursor: pointer; border-radius: 4px; border: 1px solid #999; background: #fff;">
+      🖨️ Cetak Struk
+    </button>
   </div>
 
   <div class="header text-center">
     <h1>SEADOO SAFARI SAMOSIR</h1>
     <p>Danau Toba, Sumatera Utara</p>
-    <p>WhatsApp / Call: 0812-6216-2182</p>
+    <p>WA/Call: 0812-6216-2182</p>
   </div>
 
   <div class="divider"></div>
@@ -159,32 +169,49 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
   <table class="meta-table">
     <tr>
       <td>No. Struk</td>
-      <td>: ${data.receiptNumber || "-"}</td>
+      <td class="text-right font-bold">${data.receiptNumber || "-"}</td>
     </tr>
     <tr>
       <td>No. Booking</td>
-      <td>: ${data.bookingNumber}</td>
+      <td class="text-right font-bold">${data.bookingNumber}</td>
     </tr>
     <tr>
       <td>Waktu</td>
-      <td>: ${dateFormatted}</td>
+      <td class="text-right">${dateFormatted}</td>
     </tr>
     <tr>
       <td>Tamu</td>
-      <td>: ${data.customerName}${data.phoneNumber ? ` (${data.phoneNumber})` : ""}</td>
+      <td class="text-right font-bold">${data.customerName}</td>
     </tr>
-    ${data.cashierName ? `<tr><td>Kasir</td><td>: ${data.cashierName}</td></tr>` : ""}
+    ${
+      data.phoneNumber
+        ? `
+    <tr>
+      <td>No. HP</td>
+      <td class="text-right">${data.phoneNumber}</td>
+    </tr>
+    `
+        : ""
+    }
+    ${
+      data.cashierName
+        ? `
+    <tr>
+      <td>Kasir</td>
+      <td class="text-right">${data.cashierName}</td>
+    </tr>
+    `
+        : ""
+    }
   </table>
 
   <div class="divider"></div>
 
-  <div class="items-container">
-    ${
-      data.items.length === 0
-        ? `<div class="text-center" style="font-size: 9px;">- Layanan Jetski Safari -</div>`
-        : data.items
-            .map(
-              (it) => `
+  <!-- DAFTAR ITEM -->
+  <div class="item-list">
+    ${data.items
+      .map(
+        (it) => `
       <div class="item-row">
         <div class="item-name">${it.name}</div>
         <div class="item-calc">
@@ -193,9 +220,8 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
         </div>
       </div>
     `
-            )
-            .join("")
-    }
+      )
+      .join("")}
   </div>
 
   <div class="divider"></div>
@@ -250,17 +276,13 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
             ${dpItems
               .map(
                 (ph) => `
-              <div style="margin-bottom: 4px; font-size: 10.5px; padding-top: 2px;">
+              <div style="margin-bottom: 4px; font-size: 10px; padding-top: 1px;">
                 <div style="display: flex; justify-content: space-between; font-weight: bold;">
                   <span>${ph.paymentType.replace(" (DP)", "")}</span>
                   <span>${formatRupiah(ph.amount)}</span>
                 </div>
-                <div style="font-size: 9.5px; color: #222; font-weight: 600; margin-top: 1px;">
-                  ${ph.paymentMethodName}
-                </div>
-                <div style="font-size: 9px; color: #666; display: flex; justify-content: space-between; margin-top: 1px;">
-                  <span>${formatWibDateTime(ph.paymentDate).replace(" WIB", "")}</span>
-                  <span>${ph.paymentNumber || ""}</span>
+                <div style="font-size: 9px; color: #222; margin-top: 1px;">
+                  ${ph.paymentMethodName} ${ph.paymentNumber ? `(${ph.paymentNumber})` : ""}
                 </div>
               </div>
             `
@@ -277,17 +299,13 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
             ${pelunasanItems
               .map(
                 (ph) => `
-              <div style="margin-bottom: 4px; font-size: 10.5px; padding-top: 2px;">
+              <div style="margin-bottom: 4px; font-size: 10px; padding-top: 1px;">
                 <div style="display: flex; justify-content: space-between; font-weight: bold;">
                   <span>${ph.paymentType.replace(" (Pelunasan)", "")}</span>
                   <span>${formatRupiah(ph.amount)}</span>
                 </div>
-                <div style="font-size: 9.5px; color: #222; font-weight: 600; margin-top: 1px;">
-                  ${ph.paymentMethodName}
-                </div>
-                <div style="font-size: 9px; color: #666; display: flex; justify-content: space-between; margin-top: 1px;">
-                  <span>${formatWibDateTime(ph.paymentDate).replace(" WIB", "")}</span>
-                  <span>${ph.paymentNumber || ""}</span>
+                <div style="font-size: 9px; color: #222; margin-top: 1px;">
+                  ${ph.paymentMethodName} ${ph.paymentNumber ? `(${ph.paymentNumber})` : ""}
                 </div>
               </div>
             `
@@ -298,18 +316,15 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
 
           if (otherItems.length > 0 && dpItems.length === 0 && pelunasanItems.length === 0) {
             htmlOutput += `
-            <div style="font-weight: bold; font-size: 10px; margin-bottom: 2px; text-transform: uppercase;">
-              PEMBAYARAN
-            </div>
             ${otherItems
               .map(
                 (ph) => `
-              <div style="margin-bottom: 4px; font-size: 10.5px;">
+              <div style="margin-bottom: 4px; font-size: 10px;">
                 <div style="display: flex; justify-content: space-between; font-weight: bold;">
                   <span>${ph.paymentType}</span>
                   <span>${formatRupiah(ph.amount)}</span>
                 </div>
-                <div style="font-size: 9.5px; color: #222; font-weight: 600;">
+                <div style="font-size: 9px; color: #222;">
                   ${ph.paymentMethodName}
                 </div>
               </div>
@@ -349,7 +364,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
 
   <div class="text-center" style="margin-top: 8px;">
     <div class="status-badge">
-      ${isLunas ? "STATUS: LUNAS 100%" : `STATUS: DP TERBAYAR (SISA: ${formatRupiah(data.remainingBalance)})`}
+      ${isLunas ? "*** STATUS: LUNAS 100% ***" : `*** DP TERBAYAR (SISA: ${formatRupiah(data.remainingBalance)}) ***`}
     </div>
   </div>
 
@@ -387,7 +402,7 @@ export function printThermalReceiptWeb(data: ReceiptData, paperWidth: "58mm" | "
 }
 
 /**
- * ESC/POS Binary Generator untuk Printer Thermal Bluetooth
+ * ESC/POS Binary Generator untuk Printer Dot Matrix (Epson TM-U220) & Thermal
  */
 export class EscPosEncoder {
   private buffer: number[] = []
@@ -405,13 +420,13 @@ export class EscPosEncoder {
     return this
   }
 
-  // Mode Huruf Tebal
+  // Mode Huruf Tebal (Emphasized)
   bold(enable: boolean): this {
     this.buffer.push(0x1b, 0x45, enable ? 1 : 0) // ESC E n
     return this
   }
 
-  // Ukuran Font (Double Height/Width)
+  // Ukuran Font Thermal (Double Height/Width)
   size(doubleWidth: boolean = false, doubleHeight: boolean = false): this {
     let n = 0
     if (doubleWidth) n |= 0x20
@@ -437,25 +452,26 @@ export class EscPosEncoder {
   }
 
   // Baris Dua Kolom Kiri & Kanan Rata (e.g. Total ........... Rp 100.000)
-  twoColumn(left: string, right: string, maxChars: number = 32): this {
+  twoColumn(left: string, right: string, maxChars: number = 40): this {
     const spaceCount = Math.max(1, maxChars - left.length - right.length)
     const lineStr = left + " ".repeat(spaceCount) + right
     return this.line(lineStr)
   }
 
   // Garis Pembatas
-  divider(char: string = "-", maxChars: number = 32): this {
+  divider(char: string = "-", maxChars: number = 40): this {
     return this.line(char.repeat(maxChars))
   }
 
-  // Feed Baris & Cut Paper
-  feed(lines: number = 3): this {
+  // Feed Baris
+  feed(lines: number = 4): this {
     for (let i = 0; i < lines; i++) {
       this.buffer.push(0x0a)
     }
     return this
   }
 
+  // Cut Paper (Thermal / Model with Auto-cutter)
   cut(): this {
     this.buffer.push(0x1d, 0x56, 0x42, 0x00) // GS V 'B' 0
     return this
@@ -466,20 +482,53 @@ export class EscPosEncoder {
   }
 }
 
+export interface EscPosOptions {
+  maxChars?: number
+  isDotMatrix?: boolean
+  autoCut?: boolean
+}
+
 /**
  * Helper untuk menyusun data biner ESC/POS dari ReceiptData
+ * Mendukung profil Epson TM-U220 (Dot Matrix 40 CPL) dan Thermal 58mm/80mm
  */
-export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 32): Uint8Array {
+export function buildEscPosReceiptBuffer(
+  data: ReceiptData,
+  options?: number | EscPosOptions
+): Uint8Array {
+  let maxChars = 40
+  let isDotMatrix = false
+  let autoCut = true
+
+  if (typeof options === "number") {
+    maxChars = options
+  } else if (options) {
+    maxChars = options.maxChars ?? (options.isDotMatrix ? 40 : 32)
+    isDotMatrix = options.isDotMatrix ?? false
+    autoCut = options.autoCut ?? !isDotMatrix
+  }
+
   const isLunas = data.remainingBalance <= 0
   const dateFormatted = formatWibDateTime(data.transactionDate)
 
   const enc = new EscPosEncoder()
   enc.init()
-  enc.align("center").bold(true).size(true, false).line("SEADOO SAFARI SAMOSIR")
-  enc.size(false, false).bold(false).line("Danau Toba, Sumatera Utara")
+
+  // Header
+  enc.align("center").bold(true)
+  if (!isDotMatrix) {
+    enc.size(true, false)
+  }
+  enc.line("SEADOO SAFARI SAMOSIR")
+  if (!isDotMatrix) {
+    enc.size(false, false)
+  }
+  enc.bold(false)
+  enc.line("Danau Toba, Sumatera Utara")
   enc.line("WA/Call: 0812-6216-2182")
   enc.divider("=", maxChars)
 
+  // Meta Info
   enc.align("left")
   enc.twoColumn("No. Struk", data.receiptNumber || "-", maxChars)
   enc.twoColumn("No. Booking", data.bookingNumber, maxChars)
@@ -511,12 +560,18 @@ export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 3
   // Payment Breakdown
   if (data.paymentHistory && data.paymentHistory.length > 0) {
     const dpItems = data.paymentHistory.filter((p) => p.category === "DP")
-    const pelunasanItems = data.paymentHistory.filter((p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0]))
+    const pelunasanItems = data.paymentHistory.filter(
+      (p) => p.category === "PELUNASAN" || (!p.category && p !== dpItems[0])
+    )
 
     if (dpItems.length > 0) {
       enc.bold(true).line("[ UANG MUKA (DP) ]").bold(false)
       for (const ph of dpItems) {
-        enc.bold(true).twoColumn(` ${ph.paymentType.replace(" (DP)", "")}`, formatRupiah(ph.amount), maxChars).bold(false)
+        enc.bold(true).twoColumn(
+          ` ${ph.paymentType.replace(" (DP)", "")}`,
+          formatRupiah(ph.amount),
+          maxChars
+        ).bold(false)
         enc.line(`   ${ph.paymentMethodName}`)
       }
     }
@@ -525,7 +580,11 @@ export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 3
       if (dpItems.length > 0) enc.divider(".", maxChars)
       enc.bold(true).line("[ PELUNASAN ]").bold(false)
       for (const ph of pelunasanItems) {
-        enc.bold(true).twoColumn(` ${ph.paymentType.replace(" (Pelunasan)", "")}`, formatRupiah(ph.amount), maxChars).bold(false)
+        enc.bold(true).twoColumn(
+          ` ${ph.paymentType.replace(" (Pelunasan)", "")}`,
+          formatRupiah(ph.amount),
+          maxChars
+        ).bold(false)
         enc.line(`   ${ph.paymentMethodName}`)
       }
     }
@@ -534,6 +593,7 @@ export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 3
     enc.twoColumn("Metode", data.paymentMethodName, maxChars)
     enc.bold(true).twoColumn("Bayar Sekarang", formatRupiah(data.paidAmountThisTime), maxChars).bold(false)
   }
+
   enc.twoColumn("Total Diterima", formatRupiah(data.totalPaidSoFar), maxChars)
   enc.bold(true).twoColumn("Sisa Tagihan", formatRupiah(data.remainingBalance), maxChars).bold(false)
 
@@ -549,8 +609,13 @@ export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 3
   enc.divider("=", maxChars)
   enc.line("Terima Kasih Atas Kunjungan Anda")
   enc.line("Selamat Menikmati Trip!")
-  enc.feed(3)
-  enc.cut()
+
+  // Feed lines melewati tear bar (5 baris untuk dot matrix manual tear-off)
+  enc.feed(isDotMatrix ? 5 : 3)
+
+  if (autoCut) {
+    enc.cut()
+  }
 
   return enc.getBytes()
 }
@@ -558,10 +623,15 @@ export function buildEscPosReceiptBuffer(data: ReceiptData, maxChars: number = 3
 /**
  * Mencetak Struk Langsung via Web Bluetooth API (ESC/POS)
  */
-export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: number = 32): Promise<void> {
+export async function printThermalReceiptBluetooth(
+  data: ReceiptData,
+  maxChars: number = 32
+): Promise<void> {
   const nav = navigator as unknown as { bluetooth?: { requestDevice(options: unknown): Promise<any> } }
   if (!nav.bluetooth) {
-    throw new Error("Web Bluetooth tidak didukung pada browser ini. Silakan gunakan tombol Cetak Pop-up atau Cetak USB.")
+    throw new Error(
+      "Web Bluetooth tidak didukung pada browser ini. Silakan gunakan tombol 'Cetak Driver (Windows)' atau 'Cetak USB'."
+    )
   }
 
   // Cari perangkat Bluetooth printer thermal
@@ -600,7 +670,7 @@ export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: 
     throw new Error("Karakteristik write ESC/POS tidak ditemukan pada printer bluetooth ini.")
   }
 
-  const bytes = buildEscPosReceiptBuffer(data, maxChars)
+  const bytes = buildEscPosReceiptBuffer(data, { maxChars, isDotMatrix: false, autoCut: true })
 
   // Kirim data per chunk (512 bytes) agar buffer bluetooth stabil
   const chunkSize = 512
@@ -610,32 +680,52 @@ export async function printThermalReceiptBluetooth(data: ReceiptData, maxChars: 
   }
 }
 
-/**
- * Mencetak Struk Langsung via USB Menggunakan ESC/POS (Web Serial / Virtual COM Port)
- * Web Serial adalah standar paling umum & kompatibel untuk thermal receipt printer USB di Windows/Linux/Mac.
- */
-export async function printThermalReceiptUsb(data: ReceiptData, maxChars: number = 32): Promise<void> {
-  const nav = navigator as any
+export interface UsbPrintOptions {
+  paperProfile?: PaperProfile
+  baudRate?: number
+  isDotMatrix?: boolean
+  autoCut?: boolean
+}
 
-  // 1. Coba Web Serial API (Sangat kompatibel dengan printer thermal POS USB di desktop)
+/**
+ * Mencetak Struk Langsung via USB / Virtual COM Port Menggunakan ESC/POS (Web Serial API)
+ */
+export async function printThermalReceiptUsb(
+  data: ReceiptData,
+  options?: UsbPrintOptions
+): Promise<void> {
+  const nav = navigator as any
+  const paperProfile = options?.paperProfile || "76mm"
+  const isDotMatrix = options?.isDotMatrix ?? (paperProfile === "76mm")
+  const maxChars = paperProfile === "76mm" ? 40 : paperProfile === "80mm" ? 48 : 32
+  const autoCut = options?.autoCut ?? !isDotMatrix
+  const baudRate = options?.baudRate || 9600
+
+  // 1. Coba Web Serial API (Standar Virtual COM Port untuk Windows Epson TM-U220 & USB POS)
   if (nav.serial) {
     let port: any = null
     try {
       port = await nav.serial.requestPort()
     } catch (err: any) {
       if (err?.name === "NotFoundError") {
-        throw new Error("Pemilihan printer USB dibatalkan.")
+        throw new Error("Pemilihan port USB / COM dibatalkan.")
       }
-      throw new Error(err?.message || "Gagal memilih port USB printer.")
+      throw new Error(err?.message || "Gagal memilih port USB / COM printer.")
     }
 
     if (!port) {
-      throw new Error("Port USB printer tidak ditemukan.")
+      throw new Error("Port USB / COM printer tidak ditemukan.")
     }
 
     try {
-      await port.open({ baudRate: 9600 })
-      const bytes = buildEscPosReceiptBuffer(data, maxChars)
+      await port.open({
+        baudRate,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+      })
+
+      const bytes = buildEscPosReceiptBuffer(data, { maxChars, isDotMatrix, autoCut })
       const writer = port.writable.getWriter()
       await writer.write(bytes)
       writer.releaseLock()
@@ -643,20 +733,34 @@ export async function printThermalReceiptUsb(data: ReceiptData, maxChars: number
       return
     } catch (err: any) {
       if (port && port.readable) {
-        try { await port.close() } catch {}
+        try {
+          await port.close()
+        } catch {}
       }
-      throw new Error(err?.message || "Gagal mengirim data ESC/POS ke printer USB.")
+
+      const errMsg = err?.message || ""
+      if (
+        errMsg.includes("Failed to open") ||
+        errMsg.includes("Access denied") ||
+        errMsg.includes("busy")
+      ) {
+        throw new Error(
+          "Port COM/USB sedang dikunci oleh driver Windows (Epson Spooler) atau aplikasi lain. Silakan gunakan tombol 'Cetak Driver (Windows)' untuk mencetak tanpa bentrok port."
+        )
+      }
+
+      throw new Error(errMsg || "Gagal mengirim data ESC/POS ke printer USB / COM.")
     }
   }
 
-  // 2. Fallback WebUSB API jika Web Serial tidak tersedia di browser tersebut
+  // 2. Fallback WebUSB API jika Web Serial tidak tersedia di browser
   if (nav.usb) {
     let device: any = null
     try {
       device = await nav.usb.requestDevice({ filters: [] })
     } catch (err: any) {
       if (err?.name === "NotFoundError") {
-        throw new Error("Pemilihan printer USB dibatalkan.")
+        throw new Error("Pemilihan perangkat USB dibatalkan.")
       }
       throw new Error(err?.message || "Gagal memilih perangkat USB.")
     }
@@ -671,9 +775,10 @@ export async function printThermalReceiptUsb(data: ReceiptData, maxChars: number
         await device.selectConfiguration(1)
       }
 
-      let targetInterface = device.configuration.interfaces.find((iface: any) =>
-        iface.alternates.some((alt: any) => alt.interfaceClass === 7)
-      ) || device.configuration.interfaces[0]
+      let targetInterface =
+        device.configuration.interfaces.find((iface: any) =>
+          iface.alternates.some((alt: any) => alt.interfaceClass === 7)
+        ) || device.configuration.interfaces[0]
 
       if (!targetInterface) {
         await device.close()
@@ -689,17 +794,21 @@ export async function printThermalReceiptUsb(data: ReceiptData, maxChars: number
         throw new Error("Endpoint transfer out tidak ditemukan pada printer USB ini.")
       }
 
-      const bytes = buildEscPosReceiptBuffer(data, maxChars)
+      const bytes = buildEscPosReceiptBuffer(data, { maxChars, isDotMatrix, autoCut })
       await device.transferOut(outEndpoint.endpointNumber, bytes)
       await device.close()
       return
     } catch (err: any) {
       if (device && device.opened) {
-        try { await device.close() } catch {}
+        try {
+          await device.close()
+        } catch {}
       }
       throw new Error(err?.message || "Gagal mencetak melalui WebUSB.")
     }
   }
 
-  throw new Error("Browser Anda belum mendukung Web Serial / WebUSB API. Silakan gunakan Google Chrome / Microsoft Edge atau tombol Cetak Pop-up.")
+  throw new Error(
+    "Browser Anda belum mendukung Web Serial / WebUSB API. Silakan gunakan tombol 'Cetak Driver (Windows)'."
+  )
 }
