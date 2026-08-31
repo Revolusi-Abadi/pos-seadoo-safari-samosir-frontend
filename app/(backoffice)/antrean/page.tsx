@@ -54,18 +54,16 @@ import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 import {
   getBookingPaymentInfo,
-  isBookingScheduleExpired,
 } from "@/components/shared-operasional"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { useSessionUser } from "@/hooks/use-session-user"
 
-type AntreanFilterType = "ALL" | "READY" | "UNPAID" | "EXPIRED"
+type AntreanFilterType = "ALL" | "READY" | "UNPAID"
 
 const filterOptions = [
   { value: "ALL", label: "Semua Antrean" },
   { value: "READY", label: "Siap Check-In (Hanya Lunas)" },
   { value: "UNPAID", label: "Belum Lunas / DP (Kasir)" },
-  { value: "EXPIRED", label: "Lewat Jadwal (Expired)" },
 ]
 
 export default function AntreanPage() {
@@ -158,12 +156,9 @@ export default function AntreanPage() {
   // Filtered by selected tab / dropdown status
   const filteredBookings = useMemo(() => {
     return allPendingBookings.filter((b) => {
-      const isExpired = isBookingScheduleExpired(b)
       const payInfo = getBookingPaymentInfo(b)
-
-      if (statusFilter === "EXPIRED") return isExpired
-      if (statusFilter === "READY") return payInfo.isEligibleForCheckIn && !isExpired
-      if (statusFilter === "UNPAID") return !payInfo.isEligibleForCheckIn && !isExpired
+      if (statusFilter === "READY") return payInfo.isEligibleForCheckIn
+      if (statusFilter === "UNPAID") return !payInfo.isEligibleForCheckIn
       return true
     })
   }, [allPendingBookings, statusFilter])
@@ -172,15 +167,10 @@ export default function AntreanPage() {
   const metrics = useMemo(() => {
     let ready = 0
     let unpaid = 0
-    let expired = 0
 
     allPendingBookings.forEach((b) => {
-      const isExp = isBookingScheduleExpired(b)
       const pay = getBookingPaymentInfo(b)
-
-      if (isExp) {
-        expired++
-      } else if (pay.isEligibleForCheckIn) {
+      if (pay.isEligibleForCheckIn) {
         ready++
       } else {
         unpaid++
@@ -191,7 +181,6 @@ export default function AntreanPage() {
       total: allPendingBookings.length,
       ready,
       unpaid,
-      expired,
     }
   }, [allPendingBookings])
 
@@ -234,24 +223,13 @@ export default function AntreanPage() {
       header: "Jadwal & Durasi",
       sortable: true,
       cell: (b) => {
-        const isExpired = isBookingScheduleExpired(b)
         return (
           <div>
             <div className="flex items-center gap-1 text-xs">
-              <Clock className={cn("size-3.5", isExpired ? "text-destructive" : "text-muted-foreground")} />
-              <span className={cn(isExpired ? "text-destructive font-semibold" : "text-foreground")}>
+              <Clock className="size-3.5 text-muted-foreground" />
+              <span className="text-foreground">
                 {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)} WIB
               </span>
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="text-xs text-muted-foreground font-semibold">
-                
-              </span>
-              {isExpired ? (
-                <Badge variant="danger" className="text-[10px] py-0 px-1.5">
-                  Lewat Jadwal
-                </Badge>
-              ) : null}
             </div>
           </div>
         )
@@ -420,7 +398,6 @@ export default function AntreanPage() {
         defaultViewMode="table"
         gridClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
         renderCard={(b) => {
-          const isExpired = isBookingScheduleExpired(b)
           const payInfo = getBookingPaymentInfo(b)
           const details = b.details || []
 
@@ -452,11 +429,6 @@ export default function AntreanPage() {
                     <Badge variant={payInfo.variant} className="text-[11px]">
                       {payInfo.label}
                     </Badge>
-                    {isExpired ? (
-                      <Badge variant="danger" className="text-[10px] py-0 px-1.5">
-                        Lewat Jadwal
-                      </Badge>
-                    ) : null}
                   </div>
                 </div>
 
@@ -475,8 +447,8 @@ export default function AntreanPage() {
 
                 {/* Schedule Time */}
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 p-2 rounded-lg">
-                  <Clock className={cn("size-3.5 shrink-0", isExpired ? "text-destructive" : "text-primary")} />
-                  <span className={cn(isExpired ? "text-destructive font-semibold" : "text-foreground font-medium")}>
+                  <Clock className="size-3.5 shrink-0 text-primary" />
+                  <span className="text-foreground font-medium">
                     {formatWibTime(b.start_time)} - {formatWibTime(b.end_time)} WIB
                   </span>
                 </div>
@@ -589,9 +561,7 @@ export default function AntreanPage() {
                   ? bookings.length
                   : opt.value === "READY"
                   ? metrics.ready
-                  : opt.value === "UNPAID"
-                  ? metrics.unpaid
-                  : metrics.expired,
+                  : metrics.unpaid,
             })),
           },
         ]}

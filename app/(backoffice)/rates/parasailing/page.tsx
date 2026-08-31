@@ -39,7 +39,6 @@ export default function ParasailingRatePage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingRate, setEditingRate] = useState<ParasailingRate | null>(null)
   const [rateName, setRateName] = useState<string>("")
-  const [durationMinutes, setDurationMinutes] = useState<string>("")
   const [price, setPrice] = useState<string>("")
   const [remark, setRemark] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -78,7 +77,6 @@ export default function ParasailingRatePage() {
   function handleOpenCreateModal() {
     setEditingRate(null)
     setRateName("")
-    setDurationMinutes("")
     setPrice("")
     setRemark("")
     setIsModalOpen(true)
@@ -95,7 +93,6 @@ export default function ParasailingRatePage() {
   async function handleSaveRate(e: React.FormEvent) {
     e.preventDefault()
     const numPrice = Number(price)
-    const numDuration = Number(durationMinutes)
 
     if (!rateName.trim()) {
       toast.error("Nama paket tarif parasailing wajib diisi.")

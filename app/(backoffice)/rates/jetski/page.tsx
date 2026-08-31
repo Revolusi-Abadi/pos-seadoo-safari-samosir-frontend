@@ -39,7 +39,6 @@ export default function JetskiRatePage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingRate, setEditingRate] = useState<JetskiRate | null>(null)
   const [rateName, setRateName] = useState<string>("")
-  const [durationMinutes, setDurationMinutes] = useState<string>("")
   const [price, setPrice] = useState<string>("")
   const [remark, setRemark] = useState<string>("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -78,7 +77,6 @@ export default function JetskiRatePage() {
   function handleOpenCreateModal() {
     setEditingRate(null)
     setRateName("")
-    setDurationMinutes("")
     setPrice("")
     setRemark("")
     setIsModalOpen(true)
@@ -95,7 +93,6 @@ export default function JetskiRatePage() {
   async function handleSaveRate(e: React.FormEvent) {
     e.preventDefault()
     const numPrice = Number(price)
-    const numDuration = Number(durationMinutes)
 
     if (!rateName.trim()) {
       toast.error("Nama paket tarif wajib diisi.")
@@ -131,15 +128,6 @@ export default function JetskiRatePage() {
     } finally {
       setIsSubmitting(false)
     }
-  }
-
-  function formatDurationDisplay(minutes: number) {
-    if (minutes < 60) {
-      return `${minutes} Menit`
-    }
-    const h = Math.floor(minutes / 60)
-    const m = minutes % 60
-    return m > 0 ? `${h} Jam ${m} Menit` : `${h} Jam`
   }
 
   const columns: ColumnDef<JetskiRate>[] = [
