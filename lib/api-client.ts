@@ -1243,11 +1243,11 @@ export function getFuelReport(dateFrom?: string, dateTo?: string) {
   return apiGet<FuelJetskiSummary[]>(`/backoffice/reports/fuel${qs ? `?${qs}` : ""}`)
 }
 
-export function getAuditLogs(dateFrom?: string, dateTo?: string, limit = 100) {
+export function getAuditLogs(dateFrom?: string, dateTo?: string, limit?: number) {
   const search = new URLSearchParams()
   if (dateFrom) search.set("date_from", dateFrom)
   if (dateTo) search.set("date_to", dateTo)
-  search.set("limit", String(limit))
+  if (limit) search.set("limit", String(limit))
   const qs = search.toString()
   return apiGet<SystemActivityLog[]>(`/backoffice/reports/audit-logs${qs ? `?${qs}` : ""}`)
 }
