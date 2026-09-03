@@ -741,6 +741,7 @@ export type Booking = {
   discount_amount?: number
   tax_amount?: number
   status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
+  checked_in_at?: string | null
   grand_total: number
   notes?: string | null
   details?: BookingDetail[]

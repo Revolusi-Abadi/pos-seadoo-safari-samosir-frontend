@@ -98,10 +98,15 @@ export default function LaporanPendapatanPage() {
         {
           sheetName: "Rincian Transaksi",
           title: "RINCIAN SELURUH TRANSAKSI PEMBAYARAN",
-          headers: ["No. Transaksi", "No. Booking", "Tanggal & Waktu", "Metode Pembayaran", "Status", "Nominal (Rp)"],
+          headers: ["No. Transaksi", "No. Booking", "Waktu Check-In", "Tanggal Bayar", "Metode Pembayaran", "Status", "Nominal (Rp)"],
           rows: (report.payments || []).map((p) => [
             p.payment_number || "-",
             p.booking?.booking_number || "-",
+            p.booking?.checked_in_at
+              ? formatWibDateTime(p.booking.checked_in_at)
+              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
+                ? formatWibDateTime(p.booking.start_time)
+                : "Belum Check-In",
             formatWibDateTime(p.payment_date),
             p.payment_method?.payment_method_name || "-",
             p.status,
@@ -153,16 +158,21 @@ export default function LaporanPendapatanPage() {
         },
         {
           title: "Rincian Transaksi Pembayaran",
-          headers: ["No. Transaksi", "No. Booking", "Tanggal & Waktu", "Metode", "Status", "Nominal"],
+          headers: ["No. Transaksi", "No. Booking", "Waktu Check-In", "Tanggal Bayar", "Metode", "Status", "Nominal"],
           rows: (report.payments || []).map((p) => [
             p.payment_number || "-",
             p.booking?.booking_number || "-",
+            p.booking?.checked_in_at
+              ? formatWibDateTime(p.booking.checked_in_at)
+              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
+                ? formatWibDateTime(p.booking.start_time)
+                : "Belum Check-In",
             formatWibDateTime(p.payment_date),
             p.payment_method?.payment_method_name || "-",
             p.status,
             formatRupiah(p.amount),
           ]),
-          alignments: ["left", "left", "left", "left", "center", "right"],
+          alignments: ["left", "left", "left", "left", "left", "center", "right"],
         },
       ],
     })
@@ -297,6 +307,20 @@ export default function LaporanPendapatanPage() {
                 className: "font-mono font-semibold text-xs text-orange-600 dark:text-orange-400",
               },
               {
+                key: "check_in_time",
+                header: "Waktu Check-In",
+                sortable: true,
+                cell: (item) => (
+                  <span className="text-xs font-medium text-foreground whitespace-nowrap">
+                    {item.booking?.checked_in_at
+                      ? formatWibDateTime(item.booking.checked_in_at)
+                      : item.booking?.status === "CHECKED_IN" || item.booking?.status === "COMPLETED"
+                        ? formatWibDateTime(item.booking.start_time)
+                        : <span className="text-amber-600 dark:text-amber-400">Belum Check-In</span>}
+                  </span>
+                ),
+              },
+              {
                 key: "method",
                 header: "Metode",
                 sortable: true,
@@ -312,8 +336,8 @@ export default function LaporanPendapatanPage() {
                 accessorKey: "payment_date",
                 sortable: true,
                 cell: (item) => (
-                  <span className="text-xs text-muted-foreground">
-                    {item.payment_date ? new Date(item.payment_date).toLocaleString("id-ID") : "-"}
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {formatWibDateTime(item.payment_date)}
                   </span>
                 ),
               },
