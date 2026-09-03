@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { PermissionGate } from "@/components/permission-gate"
-import { deleteBooking, voidPayment, type Booking, type Payment } from "@/lib/api-client"
+import { deleteBooking, type Booking, type Payment } from "@/lib/api-client"
 import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull } from "@/lib/utils"
 import { computeBookingPaymentBreakdown } from "@/app/(backoffice)/pembayaran/page"
 
@@ -61,9 +61,6 @@ export function BookingDetailModal({
 }: BookingDetailModalProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [paymentToVoid, setPaymentToVoid] = useState<Payment | null>(null)
-  const [voidReason, setVoidReason] = useState("")
-  const [isVoiding, setIsVoiding] = useState(false)
 
   if (!booking) return null
 
@@ -85,27 +82,6 @@ export function BookingDetailModal({
       toast.error(err.message || "Gagal menghapus booking.")
     } finally {
       setIsDeleting(false)
-    }
-  }
-
-  async function handleConfirmVoid() {
-    if (!paymentToVoid) return
-    if (!voidReason.trim()) {
-      toast.error("Alasan pembatalan (VOID) wajib diisi.")
-      return
-    }
-    setIsVoiding(true)
-    try {
-      await voidPayment(paymentToVoid.payment_id, voidReason.trim())
-      toast.success(`Pembayaran ${paymentToVoid.payment_number} berhasil dibatalkan (VOID)! Saldo booking telah disinkronkan.`)
-      setPaymentToVoid(null)
-      setVoidReason("")
-      onUpdated?.()
-      onOpenChange(false)
-    } catch (err: any) {
-      toast.error(err?.message || "Gagal membatalkan pembayaran.")
-    } finally {
-      setIsVoiding(false)
     }
   }
 
@@ -752,27 +728,6 @@ export function BookingDetailModal({
                           Catatan: {p.notes}
                         </p>
                       ) : null}
-
-                      {/* Tombol Void Pembayaran (Khusus Admin / AUTH_VOID) */}
-                      {isPosted && booking.status !== "COMPLETED" ? (
-                        <div className="pt-1.5 flex justify-end border-t border-border/50">
-                          <PermissionGate permission="AUTH_VOID">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setPaymentToVoid(p)
-                                setVoidReason("")
-                              }}
-                              className="h-7 text-xs border-rose-500/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold gap-1 cursor-pointer"
-                            >
-                              <X className="size-3.5" />
-                              <span>Batalkan Kwitansi (VOID)</span>
-                            </Button>
-                          </PermissionGate>
-                        </div>
-                      ) : null}
                     </div>
                   )
                 })}
@@ -911,84 +866,6 @@ export function BookingDetailModal({
           >
             {isDeleting ? <Spinner className="size-4" /> : <Trash className="size-4" />}
             <span>Ya, Hapus Permanen</span>
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
-    {/* Dialog Konfirmasi Pembatalan Kwitansi (VOID) */}
-    <Dialog open={!!paymentToVoid} onOpenChange={(open) => !open && setPaymentToVoid(null)}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-            <WarningCircle className="size-6" weight="bold" />
-            <DialogTitle className="text-base font-bold">
-              Batalkan Pembayaran (VOID)?
-            </DialogTitle>
-          </div>
-          <DialogDescription className="text-xs">
-            Kwitansi pembayaran ini akan dibatalkan secara permanen dalam sistem akuntansi.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="text-xs space-y-3 my-2">
-          <div className="rounded-lg border border-border/70 bg-muted/20 p-2.5 space-y-1">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">No. Kwitansi:</span>
-              <span className="font-mono font-bold text-foreground">{paymentToVoid?.payment_number}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Nominal Pembayaran:</span>
-              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                {paymentToVoid ? formatRupiah(paymentToVoid.amount) : "-"}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Metode Bayar:</span>
-              <span className="font-medium text-foreground">
-                {paymentToVoid?.payment_method?.payment_method_name || "-"}
-              </span>
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
-            Perhatian: Saldo piutang/tagihan booking akan dibuka kembali otomatis sesuai nominal kwitansi ini.
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              Alasan Pembatalan / Void <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              rows={3}
-              value={voidReason}
-              onChange={(e) => setVoidReason(e.target.value)}
-              placeholder="Contoh: Salah pilih metode pembayaran / Salah input nominal pembayaran / Rekonsiliasi kasir"
-              className="w-full rounded-md border border-input bg-background p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
-            />
-          </div>
-        </div>
-
-        <DialogFooter className="pt-2 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setPaymentToVoid(null)}
-            disabled={isVoiding}
-          >
-            Batal
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleConfirmVoid}
-            disabled={isVoiding || !voidReason.trim()}
-            className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
-          >
-            {isVoiding ? <Spinner className="size-4" /> : <Trash className="size-4" />}
-            <span>{isVoiding ? "Memproses..." : "Ya, Batalkan Pembayaran (VOID)"}</span>
           </Button>
         </DialogFooter>
       </DialogContent>
