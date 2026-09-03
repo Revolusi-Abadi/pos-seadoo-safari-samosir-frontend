@@ -637,11 +637,25 @@ export function BookingDetailModal({
                   </span>
                 </div>
 
+                {breakdown.overpaidAmount > 0 ? (
+                  <div className="flex justify-between items-center text-sky-700 dark:text-sky-400 font-bold border-t border-dashed border-sky-500/30 pt-1 text-xs">
+                    <span>Kelebihan Bayar:</span>
+                    <span className="font-mono font-extrabold">
+                      {formatRupiah(breakdown.overpaidAmount)}
+                    </span>
+                  </div>
+                ) : null}
+
                 <div className="flex justify-between items-center border-t border-border pt-2 font-bold">
                   <span className="text-foreground">Sisa Tagihan yang Harus Dibayar:</span>
                   {breakdown.balanceAmount > 0 ? (
                     <span className="font-mono text-amber-600 dark:text-amber-400 text-sm font-extrabold">
                       {formatRupiah(breakdown.balanceAmount)}
+                    </span>
+                  ) : breakdown.overpaidAmount > 0 ? (
+                    <span className="font-mono text-sky-600 dark:text-sky-400 flex items-center gap-1 text-xs font-bold">
+                      <CheckCircle className="size-4" weight="fill" />
+                      <span>LEBIH BAYAR ({formatRupiah(breakdown.overpaidAmount)})</span>
                     </span>
                   ) : (
                     <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 text-xs">

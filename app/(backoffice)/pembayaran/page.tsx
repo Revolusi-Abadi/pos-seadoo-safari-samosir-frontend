@@ -12,6 +12,7 @@ import {
   CurrencyCircleDollar,
   Eye,
   HandCoins,
+  Info,
   LockKeyOpen,
   MagnifyingGlass,
   Minus,
@@ -102,7 +103,7 @@ export type BookingPaymentRow = {
   grand_total: number
   paid_amount: number
   balance_amount: number
-  status_payment: "LUNAS" | "DP" | "BELUM_BAYAR"
+  status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR"
   payment_number?: string | null
   isUnlocked: boolean
   rawBooking: Booking
@@ -138,6 +139,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   const grandTotal = b.grand_total || 0
   const balance = Math.max(0, grandTotal - paid)
   const halfDp = Math.round(grandTotal * 0.5)
+  const overpaid = paid > grandTotal ? paid - grandTotal : 0
 
   // Hitung Subtotal Kotor & Total Diskon dari Item Details jika tersedia
   let subtotalGross = 0
@@ -163,7 +165,10 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   let statusText = "BELUM BAYAR"
   let badgeVariant: "danger" | "success" | "info" = "danger"
 
-  if (paid >= grandTotal && grandTotal > 0) {
+  if (overpaid > 0) {
+    statusText = `LEBIH BAYAR (${formatRupiah(overpaid)})`
+    badgeVariant = "info"
+  } else if (paid >= grandTotal && grandTotal > 0) {
     statusText = "LUNAS"
     badgeVariant = "success"
   } else if (paid > 0 || b.status === "PAYMENT") {
@@ -178,6 +183,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     grandTotal,
     paidAmount: paid,
     balanceAmount: balance,
+    overpaidAmount: overpaid,
     halfDpAmount: halfDp,
     statusText,
     badgeVariant,
@@ -256,6 +262,7 @@ export default function PembayaranPage() {
     { id: "1", payment_method_id: "", amount: "", reference_number: "" },
     { id: "2", payment_method_id: "", amount: "", reference_number: "" },
   ])
+  const [editAutoRefundOverpaid, setEditAutoRefundOverpaid] = useState<boolean>(true)
 
   // Master Rates
   const [jetskiRates, setJetskiRates] = useState<JetskiRate[]>([])
@@ -346,8 +353,10 @@ export default function PembayaranPage() {
       const grandTotal = b.grand_total || 0
       const balance = Math.max(0, grandTotal - paid)
 
-      let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" = "BELUM_BAYAR"
-      if (paid >= grandTotal && grandTotal > 0) {
+      let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" = "BELUM_BAYAR"
+      if (paid > grandTotal && grandTotal > 0) {
+        status_payment = "LEBIH_BAYAR"
+      } else if (paid >= grandTotal && grandTotal > 0) {
         status_payment = "LUNAS"
       } else if (paid > 0 || b.status === "PAYMENT") {
         status_payment = "DP"
@@ -594,9 +603,10 @@ export default function PembayaranPage() {
     setEditAdditionalFeeNote(booking.additional_fee_note || "")
     setEditNotes(booking.notes?.replace("[EDIT_UNLOCKED]", "").trim() || "")
 
-    // Reset Koreksi Pembayaran
+    // Reset Koreksi Pembayaran & Auto-Refund Overpaid
     setEditUpdatePaymentInfo(false)
     setEditIsSplitPayment(false)
+    setEditAutoRefundOverpaid(true)
     const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
     const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
     if (validPayments.length > 0) {
@@ -1087,6 +1097,10 @@ export default function PembayaranPage() {
             payment_reference: editPaymentRefNumber.trim() || undefined,
             payment_notes: editPaymentNotes.trim() || undefined,
           }
+        }
+      } else if (editPreviewCalculation.overpaid > 0 && editAutoRefundOverpaid) {
+        updatePaymentPayload = {
+          auto_refund_overpaid: true,
         }
       }
 
@@ -1638,6 +1652,9 @@ export default function PembayaranPage() {
       header: "Status Pembayaran",
       align: "center",
       cell: (item) => {
+        if (item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total) {
+          return <Badge variant="info">LEBIH BAYAR</Badge>
+        }
         if (item.status_payment === "LUNAS") {
           return <Badge variant="success">LUNAS</Badge>
         }
@@ -1666,7 +1683,11 @@ export default function PembayaranPage() {
           <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
             {formatRupiah(item.paid_amount)}
           </span>
-          {item.balance_amount > 0 ? (
+          {item.paid_amount > item.grand_total ? (
+            <p className="font-mono text-[10px] text-sky-600 dark:text-sky-400 font-bold">
+              Lebih: {formatRupiah(item.paid_amount - item.grand_total)}
+            </p>
+          ) : item.balance_amount > 0 ? (
             <p className="font-mono text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
               Sisa: {formatRupiah(item.balance_amount)}
             </p>
@@ -1904,8 +1925,9 @@ export default function PembayaranPage() {
         defaultViewMode="grid"
         className="border-orange-500/40"
         renderCard={(item) => {
-          const isLunas = item.status_payment === "LUNAS"
-          const isDp = item.status_payment === "DP"
+          const isOverpaid = item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total
+          const isLunas = item.status_payment === "LUNAS" && !isOverpaid
+          const isDp = item.status_payment === "DP" && !isOverpaid
           const hasPaid = item.paid_amount > 0
 
           return (
@@ -1925,8 +1947,8 @@ export default function PembayaranPage() {
                       {item.payment_number || item.booking_number}
                     </p>
                   </div>
-                  <Badge variant={isLunas ? "success" : isDp ? "info" : "danger"}>
-                    {isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
+                  <Badge variant={isOverpaid ? "info" : isLunas ? "success" : isDp ? "info" : "danger"}>
+                    {isOverpaid ? "LEBIH BAYAR" : isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
                   </Badge>
                 </div>
 
@@ -1999,6 +2021,14 @@ export default function PembayaranPage() {
                       {formatRupiah(item.paid_amount)}
                     </span>
                   </div>
+                  {item.paid_amount > item.grand_total ? (
+                    <div className="flex justify-between text-sky-600 dark:text-sky-400 font-bold border-t border-dashed border-sky-500/30 pt-1">
+                      <span>Kelebihan Bayar:</span>
+                      <span className="font-mono">
+                        {formatRupiah(item.paid_amount - item.grand_total)}
+                      </span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between border-t border-border/60 pt-1 font-bold">
                     <span>Sisa Tagihan:</span>
                     <span
@@ -2951,6 +2981,28 @@ export default function PembayaranPage() {
                   />
                 </div>
               </div>
+
+              {/* Notifikasi & Opsi Penanganan Otomatis Kelebihan Bayar */}
+              {editPreviewCalculation.overpaid > 0 && !editUpdatePaymentInfo ? (
+                <div className="rounded-xl border border-sky-500/40 bg-sky-50/70 dark:bg-sky-950/40 p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300 font-bold text-xs">
+                    <Info className="size-4 shrink-0" />
+                    <span>Terdeteksi Kelebihan Bayar: {formatRupiah(editPreviewCalculation.overpaid)}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Total tagihan baru (<strong>{formatRupiah(editPreviewCalculation.grandTotal)}</strong>) lebih kecil dari pembayaran yang telah tercatat masuk (<strong>{formatRupiah(editPreviewCalculation.alreadyPaid)}</strong>) karena pengurangan/penghapusan paket.
+                  </p>
+                  <div className="pt-1 flex items-center justify-between border-t border-sky-500/20">
+                    <label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
+                      <span>Sesuaikan kwitansi ke tagihan baru & kembalikan selisih (Refund)</span>
+                    </label>
+                    <Switch
+                      checked={editAutoRefundOverpaid}
+                      onCheckedChange={setEditAutoRefundOverpaid}
+                    />
+                  </div>
+                </div>
+              ) : null}
 
               {/* 6. Koreksi Informasi Pembayaran (Opsional via Switch) */}
               <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-3">

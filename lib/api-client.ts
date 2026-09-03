@@ -812,6 +812,7 @@ export type UpdateBookingInput = Partial<CreateBookingInput> & {
   payment_reference?: string
   payment_notes?: string
   split_payments?: SplitPaymentInput[]
+  auto_refund_overpaid?: boolean
 }
 
 export function updateBooking(id: number, input: UpdateBookingInput) {
