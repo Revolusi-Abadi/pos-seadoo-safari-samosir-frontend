@@ -4,6 +4,7 @@ import {
   ArrowClockwise,
   Eye,
   FileText,
+  FileXls,
   Printer,
   WarningCircle,
 } from "@phosphor-icons/react"
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getBookingReport, type Booking, type BookingReportResponse } from "@/lib/api-client"
+import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDate, formatWibTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
@@ -70,6 +72,54 @@ export default function LaporanReservasiPage() {
     loadData(start, end, false)
   }
 
+  function handleExportExcel() {
+    if (!report) {
+      toast.error("Data laporan belum dimuat.")
+      return
+    }
+
+    exportReportToExcel({
+      filename: `Laporan_Reservasi_${startDate}_sd_${endDate}`,
+      title: "LAPORAN RESERVASI & BOOKING SEWA",
+      subtitle: "Rekapitulasi seluruh pemesanan sewa jetski dan durasi bermain",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        { label: "Total Reservasi", value: `${report.total_bookings || 0} Booking` },
+        { label: "Total Nilai Booking", value: formatRupiah(report.total_revenue || 0) },
+        { label: "Selesai (Completed)", value: `${report.completed_count || 0} Booking` },
+        { label: "Dibatalkan (Cancelled)", value: `${report.cancelled_count || 0} Booking` },
+      ],
+      sheetName: "Data Reservasi",
+      headers: [
+        "No. Booking",
+        "Nama Pelanggan",
+        "No. Telepon",
+        "Tanggal Main",
+        "Jam Mulai",
+        "Jam Selesai",
+        "Status",
+        "Subtotal (Rp)",
+        "Diskon (Rp)",
+        "Biaya Tambahan (Rp)",
+        "Total Tagihan (Rp)",
+      ],
+      rows: (report.bookings || []).map((b) => [
+        b.booking_number || "-",
+        b.customer?.customer_name || "Tamu Walk-in",
+        b.customer?.phone_number || "-",
+        formatWibDate(b.start_time || b.booking_date),
+        formatWibTime(b.start_time),
+        formatWibTime(b.end_time),
+        b.status,
+        b.subtotal,
+        b.discount_amount,
+        b.additional_fee,
+        b.grand_total,
+      ]),
+    })
+    toast.success("File Excel berhasil diunduh.")
+  }
+
   const columns: ColumnDef<Booking>[] = [
     {
       key: "booking_number",
@@ -98,42 +148,48 @@ export default function LaporanReservasiPage() {
         </span>
       ),
     },
-
     {
-      key: "grand_total",
-      header: "Total Nilai",
+      key: "schedule",
+      header: "Jadwal",
       sortable: true,
-      align: "right",
-      className: "font-mono font-medium text-foreground",
-      cell: (item) => formatRupiah(item.grand_total),
+      cell: (item) => (
+        <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+          {formatWibTime(item.start_time)} - {formatWibTime(item.end_time)} WIB
+        </span>
+      ),
     },
     {
       key: "status",
       header: "Status",
-      align: "center",
+      accessorKey: "status",
       sortable: true,
       cell: (item) => <StatusBadge status={item.status} />,
     },
     {
-      key: "action",
-      header: "Aksi",
-      align: "right",
+      key: "grand_total",
+      header: "Total Tagihan",
+      accessorKey: "grand_total",
+      sortable: true,
+      className: "text-right font-mono font-bold text-foreground",
+      cell: (item) => formatRupiah(item.grand_total),
+    },
+    {
+      key: "actions",
+      header: "",
+      className: "text-right w-12",
       cell: (item) => (
-        <div className="flex items-center justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setSelectedBookingForDetail(item)
-              setDetailModalOpen(true)
-            }}
-            className="border-border text-foreground hover:bg-muted font-semibold gap-1 text-xs h-8"
-            title="Lihat detail lengkap reservasi"
-          >
-            <Eye className="size-3.5 text-muted-foreground" />
-            <span>Detail</span>
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setSelectedBookingForDetail(item)
+            setDetailModalOpen(true)
+          }}
+          className="gap-1 text-xs h-7 px-2"
+        >
+          <Eye className="size-3.5" />
+          <span>Detail</span>
+        </Button>
       ),
     },
   ]
@@ -146,7 +202,7 @@ export default function LaporanReservasiPage() {
 
     printReportDocument({
       title: "Laporan Reservasi & Booking",
-      subtitle: "Rekapitulasi seluruh pemesanan sewa jetski, parasailing, dan drone",
+      subtitle: "Rekapitulasi seluruh transaksi pemesanan sewa armada jetski",
       period: { start: startDate, end: endDate },
       kpis: [
         {
@@ -210,6 +266,15 @@ export default function LaporanReservasiPage() {
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan
+            </Button>
+            <Button
+              onClick={handleExportExcel}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || !report}
+              className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <FileXls className="size-4" /> Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}

@@ -3,6 +3,7 @@
 import {
   ArrowClockwise,
   Drop,
+  FileXls,
   Printer,
   WarningCircle,
   Waves,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getFuelReport, type FuelJetskiSummary } from "@/lib/api-client"
+import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
@@ -69,6 +71,44 @@ export default function LaporanBBMPage() {
   const totalFuelAdded = data.reduce((acc, curr) => acc + (curr.total_fuel_added || 0), 0)
   const totalFuelUsed = data.reduce((acc, curr) => acc + (curr.total_fuel_used || 0), 0)
   const totalFuelCost = data.reduce((acc, curr) => acc + (curr.total_fuel_cost || 0), 0)
+
+  function handleExportExcel() {
+    if (data.length === 0) {
+      toast.error("Data laporan belum tersedia.")
+      return
+    }
+
+    exportReportToExcel({
+      filename: `Laporan_Konsumsi_BBM_${startDate}_sd_${endDate}`,
+      title: "LAPORAN KONSUMSI BBM & BAHAN BAKAR",
+      subtitle: "Pemantauan pengisian bensin, total liter yang terpakai, dan estimasi biaya bahan bakar",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        { label: "Total Unit Terdata", value: `${data.length} Jetski` },
+        { label: "Total BBM Diisi", value: `${totalFuelAdded.toFixed(1)} Liter` },
+        { label: "Total BBM Terpakai", value: `${totalFuelUsed.toFixed(1)} Liter` },
+        { label: "Total Biaya BBM", value: formatRupiah(totalFuelCost) },
+      ],
+      sheetName: "Konsumsi BBM",
+      headers: [
+        "Kode Unit",
+        "Nama Armada",
+        "Total BBM Diisi (Liter)",
+        "BBM Terpakai Operasi (Liter)",
+        "Konsumsi Operasi (Liter)",
+        "Estimasi Biaya BBM (Rp)",
+      ],
+      rows: data.map((j) => [
+        j.jetski_code,
+        j.jetski_name,
+        Number((j.total_fuel_added || 0).toFixed(1)),
+        Number((j.total_fuel_used || 0).toFixed(1)),
+        Number((j.operation_total_consumption || 0).toFixed(1)),
+        j.total_fuel_cost || 0,
+      ]),
+    })
+    toast.success("File Excel berhasil diunduh.")
+  }
 
   const columns: ColumnDef<FuelJetskiSummary>[] = [
     {
@@ -159,41 +199,32 @@ export default function LaporanBBMPage() {
         {
           label: "Total BBM Diisi",
           value: `${totalAdded.toFixed(1)} Liter`,
-          description: "Akumulasi pengisian bensin",
+          description: "Bensin masuk ke tangki",
         },
         {
           label: "Total BBM Terpakai",
           value: `${totalUsed.toFixed(1)} Liter`,
-          description: "BBM terpakai saat sewa",
+          description: "Konsumsi mesin jetski",
         },
         {
-          label: "Total Estimasi Biaya",
+          label: "Estimasi Biaya BBM",
           value: formatRupiah(totalCost),
-          description: "Biaya pembelian bahan bakar",
+          description: "Akumulasi biaya bensin",
         },
       ],
       sections: [
         {
-          title: "Rincian Konsumsi BBM per Unit Jetski",
-          headers: [
-            "Kode Unit",
-            "Nama Armada",
-            "BBM Diisi (L)",
-            "BBM Terpakai (L)",
-            "Awal Operasi (L)",
-            "Akhir Operasi (L)",
-            "Estimasi Biaya",
-          ],
+          title: "Ringkasan Konsumsi BBM per Unit Jetski",
+          headers: ["Kode Unit", "Nama Armada", "Total Diisi", "Terpakai (Rental)", "Total Konsumsi", "Estimasi Biaya"],
           rows: data.map((j) => [
             j.jetski_code,
             j.jetski_name,
             `${(j.total_fuel_added || 0).toFixed(1)} L`,
-            `${(j.total_fuel_used || j.operation_total_consumption || 0).toFixed(1)} L`,
-            `${(j.operation_fuel_start || 0).toFixed(1)} L`,
-            `${(j.operation_fuel_end || 0).toFixed(1)} L`,
+            `${(j.total_fuel_used || 0).toFixed(1)} L`,
+            `${(j.operation_total_consumption || 0).toFixed(1)} L`,
             formatRupiah(j.total_fuel_cost || 0),
           ]),
-          alignments: ["left", "left", "right", "right", "right", "right", "right"],
+          alignments: ["left", "left", "right", "right", "right", "right"],
         },
       ],
     })
@@ -221,6 +252,15 @@ export default function LaporanBBMPage() {
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan
+            </Button>
+            <Button
+              onClick={handleExportExcel}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || data.length === 0}
+              className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <FileXls className="size-4" /> Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}

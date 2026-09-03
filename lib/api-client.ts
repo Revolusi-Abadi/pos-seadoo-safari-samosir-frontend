@@ -260,6 +260,7 @@ export type DashboardReport = {
   revenue_today: number
   revenue_mtd: number
   revenue_ytd: number
+  unearned_revenue?: number
   booking_today: number
   active_rental: number
   available_jetski: number
