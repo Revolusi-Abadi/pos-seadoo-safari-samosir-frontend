@@ -5,7 +5,9 @@ import {
   CalendarCheck,
   CheckCircle,
   Clock,
+  CreditCard,
   CurrencyCircleDollar,
+  Info,
   Minus,
   Parachute,
   Percent,
@@ -16,6 +18,7 @@ import {
   Tag,
   Trash,
   User,
+  WarningCircle,
   Waves,
   X,
 } from "@phosphor-icons/react"
@@ -26,6 +29,14 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { RupiahInput } from "@/components/ui/rupiah-input"
@@ -59,7 +70,7 @@ import {
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn, formatRupiah } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDateFull } from "@/lib/utils"
 
 // Types untuk baris item paket multi-selection
 export type JetskiRowItem = {
@@ -182,6 +193,7 @@ export default function ReservasiPage() {
   ])
 
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
   // Helper split recalculation
   function recalculateSplitList(
@@ -615,7 +627,7 @@ export default function ReservasiPage() {
     }
   }, [selectedDate, startTime, durationMinutes, isFlexibleSchedule])
 
-  async function handleCreateBooking(event: FormEvent<HTMLFormElement>) {
+  function handleCreateBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const hasJetski = enableJetski && jetskiBreakdown.items.length > 0
@@ -691,8 +703,6 @@ export default function ReservasiPage() {
       }
     }
 
-    let finalCustomerId: number | null = null
-
     if (customerMode === "NEW") {
       if (!newCustomerName.trim()) {
         toast.error("Nama customer baru wajib diisi.")
@@ -707,7 +717,6 @@ export default function ReservasiPage() {
         toast.error("Pilih customer terlebih dahulu.")
         return
       }
-      finalCustomerId = Number(selectedCustomerId)
     }
 
     // Validasi DP
@@ -754,8 +763,15 @@ export default function ReservasiPage() {
       }
     }
 
+    // Buka pop-up konfirmasi untuk re-check kasir
+    setIsConfirmOpen(true)
+  }
+
+  async function handleExecuteCreateBooking() {
     setIsSubmitting(true)
     try {
+      let finalCustomerId: number | null = null
+
       // 1. Buat Customer Baru jika perlu
       if (customerMode === "NEW") {
         const createdCust = await createCustomer({
@@ -765,6 +781,8 @@ export default function ReservasiPage() {
         finalCustomerId = createdCust.customer_id
         setCustomers((prev) => [createdCust, ...prev])
         setSelectedCustomerId(String(createdCust.customer_id))
+      } else {
+        finalCustomerId = Number(selectedCustomerId)
       }
 
       if (!finalCustomerId) {
@@ -774,7 +792,7 @@ export default function ReservasiPage() {
 
       // 2. Siapkan Details Multi-Item (Jetski, Parasailing, Drone Jetski, Drone Parasailing)
       const details = []
-      if (hasJetski) {
+      if (enableJetski && jetskiBreakdown.items.length > 0) {
         for (const item of jetskiBreakdown.items) {
           if (item.rate) {
             details.push({
@@ -790,7 +808,7 @@ export default function ReservasiPage() {
         }
       }
 
-      if (hasParasailing) {
+      if (enableParasailing && parasailingBreakdown.items.length > 0) {
         for (const item of parasailingBreakdown.items) {
           if (item.rate) {
             details.push({
@@ -806,7 +824,7 @@ export default function ReservasiPage() {
         }
       }
 
-      if (hasDroneJetski) {
+      if (enableDroneJetski && droneJetskiBreakdown.items.length > 0) {
         for (const item of droneJetskiBreakdown.items) {
           if (item.rate) {
             details.push({
@@ -822,7 +840,7 @@ export default function ReservasiPage() {
         }
       }
 
-      if (hasDroneParasailing) {
+      if (enableDroneParasailing && droneParasailingBreakdown.items.length > 0) {
         for (const item of droneParasailingBreakdown.items) {
           if (item.rate) {
             details.push({
@@ -885,6 +903,7 @@ export default function ReservasiPage() {
             : `Reservasi Berhasil Dibuat! (Belum Bayar)`
       )
 
+      setIsConfirmOpen(false)
       // Arahkan langsung ke halaman Pembayaran
       router.push("/pembayaran")
     } catch (err) {
@@ -2044,7 +2063,7 @@ export default function ReservasiPage() {
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-11 bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-md gap-2"
+              className="w-full h-11 bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-md gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <Spinner className="size-5" />
@@ -2061,6 +2080,269 @@ export default function ReservasiPage() {
             </Button>
           </div>
         </form>
+
+        {/* POP-UP MODAL KONFIRMASI RESERVASI & PEMBAYARAN */}
+        <Dialog open={isConfirmOpen} onOpenChange={(open) => !isSubmitting && setIsConfirmOpen(open)}>
+          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-5 pb-3.5 border-b border-border bg-muted/20">
+              <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400">
+                <Receipt className="size-6" weight="duotone" />
+                <DialogTitle className="text-lg font-bold">
+                  Konfirmasi & Periksa Ulang Reservasi
+                </DialogTitle>
+              </div>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Mohon re-check kembali seluruh rincian pemesanan tamu sebelum disimpan ke sistem kasir.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="p-5 space-y-4 text-xs">
+              {/* 1. DATA TAMU & JADWAL */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-1.5">
+                  <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase tracking-wider">
+                    <User className="size-3.5 text-orange-500" />
+                    <span>Data Pelanggan</span>
+                  </span>
+                  <div className="pt-0.5 space-y-0.5">
+                    <p className="font-bold text-foreground text-sm">
+                      {customerMode === "NEW"
+                        ? newCustomerName || "-"
+                        : customers.find((c) => String(c.customer_id) === selectedCustomerId)?.customer_name || "-"}
+                    </p>
+                    <p className="font-mono text-muted-foreground text-xs">
+                      {customerMode === "NEW"
+                        ? newCustomerPhone || "-"
+                        : customers.find((c) => String(c.customer_id) === selectedCustomerId)?.phone_number || "-"}
+                    </p>
+                    <Badge variant={customerMode === "NEW" ? "warning" : "outline"} className="text-[10px] mt-1">
+                      {customerMode === "NEW" ? "Pelanggan Baru" : "Pelanggan Terdaftar"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-1.5">
+                  <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase tracking-wider">
+                    <Clock className="size-3.5 text-orange-500" />
+                    <span>Jadwal & Waktu Wisata</span>
+                  </span>
+                  <div className="pt-0.5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-foreground font-semibold">
+                      <CalendarCheck className="size-3.5 text-primary" />
+                      <span>{formatWibDateFull(selectedDate)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-muted-foreground font-mono">
+                      <Clock className="size-3.5" />
+                      <span>
+                        {isFlexibleSchedule
+                          ? "Jadwal Fleksibel (Kapan Saja)"
+                          : `${startTime} - ${calculatedTimes.endTimeStr} WIB (${durationMinutes} Menit)`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. RINCIAN PAKET & LAYANAN */}
+              <div className="rounded-xl border border-border/80 bg-card p-3.5 space-y-2.5">
+                <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase tracking-wider">
+                  <Waves className="size-3.5 text-orange-500" />
+                  <span>Rincian Paket & Layanan Dipilih</span>
+                </span>
+
+                <div className="space-y-1.5 divide-y divide-border/50 text-xs">
+                  {enableJetski &&
+                    jetskiBreakdown.items.map((item, idx) => (
+                      <div key={`j-${idx}`} className="pt-1.5 first:pt-0 flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-foreground">{item.rate?.rate_name}</span>
+                          <span className="text-muted-foreground font-mono ml-1.5">x{item.qty}</span>
+                          {item.row.discount_percent || item.row.discount_amount ? (
+                            <span className="text-[10px] text-rose-500 ml-1.5">
+                              (Diskon: {item.row.discount_percent ? `${item.row.discount_percent}%` : ""}{" "}
+                              {item.row.discount_amount ? formatRupiah(Number(item.row.discount_amount)) : ""})
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="font-mono font-bold text-foreground">{formatRupiah(item.net)}</span>
+                      </div>
+                    ))}
+
+                  {enableParasailing &&
+                    parasailingBreakdown.items.map((item, idx) => (
+                      <div key={`p-${idx}`} className="pt-1.5 first:pt-0 flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-foreground">{item.rate?.rate_name}</span>
+                          <span className="text-muted-foreground font-mono ml-1.5">x{item.qty}</span>
+                          {item.row.discount_percent || item.row.discount_amount ? (
+                            <span className="text-[10px] text-rose-500 ml-1.5">
+                              (Diskon: {item.row.discount_percent ? `${item.row.discount_percent}%` : ""}{" "}
+                              {item.row.discount_amount ? formatRupiah(Number(item.row.discount_amount)) : ""})
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="font-mono font-bold text-foreground">{formatRupiah(item.net)}</span>
+                      </div>
+                    ))}
+
+                  {enableDroneJetski &&
+                    droneJetskiBreakdown.items.map((item, idx) => (
+                      <div key={`dj-${idx}`} className="pt-1.5 first:pt-0 flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-foreground">{item.rate?.rate_name} (Drone Jetski)</span>
+                          <span className="text-muted-foreground font-mono ml-1.5">x{item.qty}</span>
+                        </div>
+                        <span className="font-mono font-bold text-foreground">{formatRupiah(item.net)}</span>
+                      </div>
+                    ))}
+
+                  {enableDroneParasailing &&
+                    droneParasailingBreakdown.items.map((item, idx) => (
+                      <div key={`dp-${idx}`} className="pt-1.5 first:pt-0 flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-foreground">{item.rate?.rate_name} (Drone Parasailing)</span>
+                          <span className="text-muted-foreground font-mono ml-1.5">x{item.qty}</span>
+                        </div>
+                        <span className="font-mono font-bold text-foreground">{formatRupiah(item.net)}</span>
+                      </div>
+                    ))}
+
+                  {parsedAdditionalFee > 0 ? (
+                    <div className="pt-1.5 flex justify-between items-center text-muted-foreground">
+                      <span>Biaya Tambahan ({additionalFeeNote || "Lainnya"})</span>
+                      <span className="font-mono font-semibold">{formatRupiah(parsedAdditionalFee)}</span>
+                    </div>
+                  ) : null}
+
+                  {totalItemDiscounts > 0 ? (
+                    <div className="pt-1.5 flex justify-between items-center text-rose-600 dark:text-rose-400">
+                      <span>Total Potongan Diskon</span>
+                      <span className="font-mono font-semibold">-{formatRupiah(totalItemDiscounts)}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="border-t border-border pt-2 flex justify-between items-center text-sm font-bold">
+                  <span>Total Tagihan (Grand Total):</span>
+                  <span className="font-mono font-extrabold text-orange-600 dark:text-orange-400 text-base">
+                    {formatRupiah(grandTotal)}
+                  </span>
+                </div>
+              </div>
+
+              {/* 3. INFORMASI PEMBAYARAN */}
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px] text-muted-foreground uppercase tracking-wider">
+                    <CreditCard className="size-3.5 text-orange-500" />
+                    <span>Status & Rencana Pembayaran</span>
+                  </span>
+                  <Badge
+                    variant={
+                      paymentOption === "FULL"
+                        ? "success"
+                        : paymentOption === "DP"
+                        ? "info"
+                        : "danger"
+                    }
+                  >
+                    {paymentOption === "FULL"
+                      ? "LUNAS 100%"
+                      : paymentOption === "DP"
+                      ? "DP (UANG MUKA)"
+                      : "BAYAR NANTI (BELUM BAYAR)"}
+                  </Badge>
+                </div>
+
+                {paymentOption !== "NONE" ? (
+                  <div className="space-y-2 pt-1 border-t border-border/50 text-xs">
+                    <div className="flex justify-between items-center">
+                      <span className="text-muted-foreground">Nominal yang Dibayar Sekarang:</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                        {formatRupiah(targetPaymentAmount)}
+                      </span>
+                    </div>
+
+                    {paymentOption === "DP" ? (
+                      <div className="flex justify-between items-center text-amber-600 dark:text-amber-400 font-semibold">
+                        <span>Sisa Pelunasan di Lokasi:</span>
+                        <span className="font-mono font-bold">{formatRupiah(remainingBill)}</span>
+                      </div>
+                    ) : null}
+
+                    {/* Metode Bayar */}
+                    <div className="p-2.5 rounded-lg bg-background border border-border/70 space-y-1.5">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Format Bayar:</span>
+                        <span className="font-semibold text-foreground">
+                          {isSplitPayment ? "Split Payment (Metode Terpisah)" : "Pembayaran Tunggal"}
+                        </span>
+                      </div>
+
+                      {!isSplitPayment ? (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Metode Bayar:</span>
+                          <span className="font-medium text-foreground">
+                            {paymentMethods.find((m) => String(m.payment_method_id) === selectedPaymentMethodId)?.payment_method_name || "-"}
+                            {paymentRefNumber ? ` (Ref: ${paymentRefNumber})` : ""}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="space-y-1 pt-1 border-t border-border/50">
+                          {splitItems.map((sp, idx) => (
+                            <div key={sp.id} className="flex justify-between text-[11px]">
+                              <span className="text-muted-foreground">
+                                Split #{idx + 1}: {paymentMethods.find((m) => String(m.payment_method_id) === sp.payment_method_id)?.payment_method_name || "-"}
+                              </span>
+                              <span className="font-mono font-bold text-foreground">
+                                {formatRupiah(Number(sp.amount) || 0)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground italic pt-1 border-t border-border/50">
+                    Tagihan sebesar {formatRupiah(grandTotal)} akan dicatat sebagai belum bayar dan dilunasi kemudian hari.
+                  </p>
+                )}
+              </div>
+
+              {/* 4. CATATAN KHUSUS (JIKA ADA) */}
+              {notes.trim() ? (
+                <div className="rounded-lg border border-border/60 bg-muted/30 p-2.5 space-y-1">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase">Catatan Tamu:</span>
+                  <p className="text-xs text-foreground italic">{notes}</p>
+                </div>
+              ) : null}
+            </div>
+
+            <DialogFooter className="p-4 border-t border-border bg-muted/20 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsConfirmOpen(false)}
+                disabled={isSubmitting}
+                className="cursor-pointer"
+              >
+                Cek Kembali / Ubah
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleExecuteCreateBooking}
+                disabled={isSubmitting}
+                className="bg-orange-500 hover:bg-orange-600 text-white font-bold gap-1.5 cursor-pointer"
+              >
+                {isSubmitting ? <Spinner className="size-4" /> : <CheckCircle className="size-4" weight="bold" />}
+                <span>{isSubmitting ? "Menyimpan..." : "Ya, Simpan & Terbitkan Reservasi"}</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PermissionGate>
     </div>
   )
