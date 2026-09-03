@@ -22,7 +22,7 @@ import {
   Waves,
   X,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
@@ -212,7 +212,11 @@ export default function ReservasiPage() {
     return updated
   }
 
+  const didMountRef = useRef(false)
   useEffect(() => {
+    if (didMountRef.current) return
+    didMountRef.current = true
+
     setIsLoading(true)
     Promise.all([
       getCustomers(),

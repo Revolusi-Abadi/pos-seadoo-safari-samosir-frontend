@@ -750,21 +750,40 @@ export function BookingDetailModal({
           ) : null}
 
           {/* Riwayat Pembuatan & Pembaruan Booking */}
-          <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-1.5 text-xs">
-            <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px]">
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2 text-xs">
+            <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
               <Clock className="size-3.5 text-orange-500" />
-              <span>Riwayat Sistem & Audit</span>
+              <span>Riwayat Sistem & Jejak Audit</span>
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5 text-muted-foreground text-[11px]">
-              <div>
-                <span className="block text-[10px] text-muted-foreground/80">Dibuat / Dirilis (Release):</span>
-                <span className="font-semibold text-foreground">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5 text-muted-foreground text-[11px]">
+              <div className="rounded-lg bg-background/60 border border-border/50 p-2.5 space-y-1">
+                <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                  Dibuat / Dirilis Oleh:
+                </span>
+                <p className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                  <User className="size-3.5 text-orange-500" />
+                  <span>{booking.creator?.user_name || booking.creator?.username || "Sistem POS"}</span>
+                </p>
+                <span className="block text-[11px] font-mono text-muted-foreground">
                   {formatWibDateTimeFull(booking.created_at)}
                 </span>
               </div>
-              <div>
-                <span className="block text-[10px] text-muted-foreground/80">Terakhir Diedit / Diperbarui:</span>
-                <span className="font-semibold text-foreground">
+
+              <div className="rounded-lg bg-background/60 border border-border/50 p-2.5 space-y-1">
+                <span className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                  Terakhir Diedit / Diperbarui:
+                </span>
+                <p className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                  <User className="size-3.5 text-blue-500" />
+                  <span>
+                    {booking.updater?.user_name ||
+                      booking.updater?.username ||
+                      (booking.updated_at && booking.updated_at !== booking.created_at
+                        ? "Operator POS"
+                        : booking.creator?.user_name || booking.creator?.username || "-")}
+                  </span>
+                </p>
+                <span className="block text-[11px] font-mono text-muted-foreground">
                   {formatWibDateTimeFull(booking.updated_at || booking.created_at)}
                 </span>
               </div>

@@ -32,7 +32,7 @@ import {
   Waves,
   X,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -304,45 +304,71 @@ export default function PembayaranPage() {
     }
   }
 
-  function loadData() {
+  // 1. Muat Master Data Rates Paket (hanya 1 kali, digunakan saat kasir membuka modal edit)
+  const isRatesLoadingRef = useRef(false)
+  async function ensureMasterRatesLoaded() {
+    if (jetskiRates.length > 0 && parasailingRates.length > 0 && droneRates.length > 0) {
+      return
+    }
+    if (isRatesLoadingRef.current) return
+    isRatesLoadingRef.current = true
+
+    try {
+      const [jRates, pRates, dRates] = await Promise.all([
+        getJetskiRates().catch(() => [] as JetskiRate[]),
+        getParasailingRates().catch(() => [] as ParasailingRate[]),
+        getDroneRates().catch(() => [] as DroneRate[]),
+      ])
+      if (jRates && jRates.length > 0) setJetskiRates(jRates)
+      if (pRates && pRates.length > 0) setParasailingRates(pRates)
+      if (dRates && dRates.length > 0) setDroneRates(dRates)
+    } catch {
+      // ignore
+    } finally {
+      isRatesLoadingRef.current = false
+    }
+  }
+
+  // 2. Muat Data Transaksi Kasir Dinamis (hanya Payments & Bookings, serta PaymentMethods jika belum ada)
+  async function loadData() {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([
-      getPayments(),
-      getBookings(),
-      getPaymentMethods(),
-      getJetskiRates().catch(() => [] as JetskiRate[]),
-      getParasailingRates().catch(() => [] as ParasailingRate[]),
-      getDroneRates().catch(() => [] as DroneRate[]),
-    ])
-      .then(([paymentList, bookingList, methodList, jRates, pRates, dRates]) => {
-        setPayments(paymentList)
-        setJetskiRates(jRates || [])
-        setParasailingRates(pRates || [])
-        setDroneRates(dRates || [])
+    try {
+      const needMethods = paymentMethods.length === 0
+      const [paymentList, bookingList, methodList] = await Promise.all([
+        getPayments(),
+        getBookings(),
+        needMethods ? getPaymentMethods().catch(() => [] as PaymentMethod[]) : Promise.resolve(paymentMethods),
+      ])
 
-        const openBookings = bookingList.filter((b) => b.status !== "CANCELLED")
-        setPendingBookings(openBookings)
+      setPayments(paymentList || [])
+      const openBookings = (bookingList || []).filter((b) => b.status !== "CANCELLED")
+      setPendingBookings(openBookings)
+
+      if (needMethods && methodList && methodList.length > 0) {
         setPaymentMethods(methodList)
-
-        if (methodList.length > 0 && !selectedMethodId) {
+        if (!selectedMethodId) {
           const activeMethod = methodList.find((m) => m.is_active) ?? methodList[0]
           setSelectedMethodId(String(activeMethod.payment_method_id))
         }
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data pembayaran."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+      }
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal memuat data pembayaran."
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
+  // Mount Guard untuk mencegah React Strict Mode double-fetching saat inisialisasi awal
+  const didMountRef = useRef(false)
   useEffect(() => {
-    loadData()
+    if (!didMountRef.current) {
+      didMountRef.current = true
+      loadData()
+    }
   }, [])
 
   // Bentuk baris data untuk table
@@ -498,7 +524,8 @@ export default function PembayaranPage() {
   }
 
   // Open Modal Edit Multi-Item
-  function handleOpenEditModal(booking: Booking) {
+  async function handleOpenEditModal(booking: Booking) {
+    await ensureMasterRatesLoaded()
     setBookingForEdit(booking)
 
     let initialDate = new Date().toISOString().split("T")[0]

@@ -145,15 +145,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set("Authorization", `Bearer ${token}`)
   }
 
-  console.log("API request")
-  console.log("  path:", path)
-  console.log("  method:", options.method ?? "awkoakwo")
-  console.log("  headers:", Object.fromEntries(headers.entries()))
-  console.log("  body:", options.body)
-  console.log("  options:", options)
-  console.log("  URL Front-End:", window.location.href)
-
-
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
@@ -162,11 +153,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null
-
-  console.log("API response")
-  console.log("  status:", response.status)
-  console.log("  headers:", Object.fromEntries(response.headers.entries()))
-  console.log("  body:", envelope)
 
   if (!response.ok || !envelope || envelope.status === "error") {
     throw new ApiError(
@@ -331,6 +317,8 @@ export type BackofficeUser = {
   updated_at?: string | null
   updated_by?: number | null
 }
+
+export type User = BackofficeUser
 
 export type CreateUserInput = {
   username: string
@@ -751,7 +739,11 @@ export type Booking = {
   jetski_operations?: JetskiOperation[]
   parasailing_operations?: ParasailingOperation[]
   created_at?: string
+  created_by?: number | null
+  creator?: User | null
   updated_at?: string
+  updated_by?: number | null
+  updater?: User | null
 }
 
 export type CreateBookingDetailInput = {
