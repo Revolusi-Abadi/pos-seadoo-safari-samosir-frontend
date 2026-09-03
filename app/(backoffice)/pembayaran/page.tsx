@@ -1628,9 +1628,9 @@ export default function PembayaranPage() {
               </PermissionGate>
             ) : null}
 
-            {/* 1.8.2 Tombol Ubah (Hanya jika belum Check-In, Selesai, atau Dibatalkan) */}
-            {item.rawBooking.status !== "CHECKED_IN" && item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "CANCELLED" ? (
-              item.status_payment === "BELUM_BAYAR" || item.isUnlocked ? (
+            {/* 1.8.2 Tombol Ubah / Request Edit */}
+            {item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "CANCELLED" ? (
+              item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.status_payment === "BELUM_BAYAR") ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1640,7 +1640,7 @@ export default function PembayaranPage() {
                   <NotePencil className="size-3.5" />
                   <span>Ubah</span>
                 </Button>
-              ) : isPaid ? (
+              ) : isPaid || item.rawBooking.status === "CHECKED_IN" ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1917,10 +1917,9 @@ export default function PembayaranPage() {
 
                 {(() => {
                   const canEdit =
-                    item.rawBooking.status !== "CHECKED_IN" &&
                     item.rawBooking.status !== "COMPLETED" &&
                     item.rawBooking.status !== "CANCELLED"
-                  const isDirectEdit = item.status_payment === "BELUM_BAYAR" || item.isUnlocked
+                  const isDirectEdit = item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.status_payment === "BELUM_BAYAR")
 
                   if (hasPaid && canEdit) {
                     return (
