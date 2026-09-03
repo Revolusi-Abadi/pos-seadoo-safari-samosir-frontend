@@ -574,6 +574,7 @@ export default function AntreanPage() {
         onOpenChange={setDetailModalOpen}
         booking={selectedBookingForDetail}
         onDeleted={() => loadData(true)}
+        onUpdated={() => loadData(true)}
       />
 
       {/* Alert / Dialog Konfirmasi Hapus Booking Langsung Khusus Admin */}

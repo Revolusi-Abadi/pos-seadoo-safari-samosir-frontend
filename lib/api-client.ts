@@ -798,7 +798,23 @@ export function createBooking(input: CreateBookingInput) {
   return apiPost<Booking>("/backoffice/bookings", input)
 }
 
-export function updateBooking(id: number, input: Partial<CreateBookingInput>) {
+export type SplitPaymentInput = {
+  payment_method_id: number
+  amount: number
+  reference_number?: string
+}
+
+export type UpdateBookingInput = Partial<CreateBookingInput> & {
+  update_payment_info?: boolean
+  payment_method_id?: number
+  payment_type?: "FULL" | "DP" | "CUSTOM"
+  payment_amount?: number
+  payment_reference?: string
+  payment_notes?: string
+  split_payments?: SplitPaymentInput[]
+}
+
+export function updateBooking(id: number, input: UpdateBookingInput) {
   return apiPut<Booking>(`/backoffice/bookings/${id}`, input)
 }
 
@@ -1053,6 +1069,7 @@ export type Payment = {
   booking?: Booking | null
   payment_method_id: number
   payment_method?: PaymentMethod | null
+  payment_type?: string | null
   payment_date: string
   amount: number
   reference_number?: string | null

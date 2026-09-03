@@ -244,6 +244,19 @@ export default function PembayaranPage() {
   const [editAdditionalFeeNote, setEditAdditionalFeeNote] = useState<string>("")
   const [editNotes, setEditNotes] = useState<string>("")
 
+  // State Koreksi Pembayaran pada Edit Modal
+  const [editUpdatePaymentInfo, setEditUpdatePaymentInfo] = useState<boolean>(false)
+  const [editIsSplitPayment, setEditIsSplitPayment] = useState<boolean>(false)
+  const [editSelectedPaymentMethodId, setEditSelectedPaymentMethodId] = useState<string>("")
+  const [editPaymentType, setEditPaymentType] = useState<"FULL" | "DP" | "CUSTOM">("FULL")
+  const [editPaymentAmount, setEditPaymentAmount] = useState<string>("")
+  const [editPaymentRefNumber, setEditPaymentRefNumber] = useState<string>("")
+  const [editPaymentNotes, setEditPaymentNotes] = useState<string>("")
+  const [editSplitItems, setEditSplitItems] = useState<Array<{ id: string; payment_method_id: string; amount: string; reference_number: string }>>([
+    { id: "1", payment_method_id: "", amount: "", reference_number: "" },
+    { id: "2", payment_method_id: "", amount: "", reference_number: "" },
+  ])
+
   // Master Rates
   const [jetskiRates, setJetskiRates] = useState<JetskiRate[]>([])
   const [parasailingRates, setParasailingRates] = useState<ParasailingRate[]>([])
@@ -581,7 +594,63 @@ export default function PembayaranPage() {
     setEditAdditionalFeeNote(booking.additional_fee_note || "")
     setEditNotes(booking.notes?.replace("[EDIT_UNLOCKED]", "").trim() || "")
 
+    // Reset Koreksi Pembayaran
+    setEditUpdatePaymentInfo(false)
+    setEditIsSplitPayment(false)
+    const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+    const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+    if (validPayments.length > 0) {
+      const latestPayment = validPayments[validPayments.length - 1]
+      setEditSelectedPaymentMethodId(String(latestPayment.payment_method_id || defaultMethod || ""))
+      setEditPaymentRefNumber(latestPayment.reference_number || "")
+      setEditPaymentNotes(latestPayment.notes?.replace(/^\[Split \d+\/\d+\]\s*/, "") || "")
+      if (validPayments.length > 1) {
+        setEditIsSplitPayment(true)
+        setEditSplitItems(validPayments.map((p, idx) => ({
+          id: String(p.payment_id || idx + 1),
+          payment_method_id: String(p.payment_method_id || defaultMethod),
+          amount: String(p.amount || ""),
+          reference_number: p.reference_number || "",
+        })))
+      } else {
+        setEditSplitItems([
+          { id: "1", payment_method_id: String(latestPayment.payment_method_id || defaultMethod), amount: String(latestPayment.amount || ""), reference_number: latestPayment.reference_number || "" },
+          { id: "2", payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+        ])
+      }
+    } else {
+      setEditSelectedPaymentMethodId(String(defaultMethod || ""))
+      setEditPaymentRefNumber("")
+      setEditPaymentNotes("")
+      setEditSplitItems([
+        { id: "1", payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+        { id: "2", payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+      ])
+    }
+
     setEditModalOpen(true)
+  }
+
+  function addEditSplitItem() {
+    if (editSplitItems.length >= 5) return
+    const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+    setEditSplitItems((prev) => [
+      ...prev,
+      { id: String(Date.now()), payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+    ])
+  }
+
+  function removeEditSplitItem(index: number) {
+    if (editSplitItems.length <= 2) return
+    setEditSplitItems((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  function updateEditSplitItem(index: number, field: string, value: string) {
+    setEditSplitItems((prev) => {
+      const next = [...prev]
+      next[index] = { ...next[index], [field]: value }
+      return next
+    })
   }
 
   // Handlers untuk Edit Multi-Item
@@ -975,6 +1044,52 @@ export default function PembayaranPage() {
       const droneJetskiTotalQty = editPreviewCalculation.djItems.reduce((s, it) => s + it.qty, 0)
       const droneParasailingTotalQty = editPreviewCalculation.dpItems.reduce((s, it) => s + it.qty, 0)
 
+      let updatePaymentPayload: any = {}
+      if (editUpdatePaymentInfo) {
+        if (editIsSplitPayment) {
+          const validSplits = editSplitItems.filter((it) => it.payment_method_id && Number(it.amount) > 0)
+          if (validSplits.length === 0) {
+            toast.error("Masukkan minimal satu rincian split payment dengan nominal yang valid.")
+            setIsSavingEdit(false)
+            return
+          }
+          updatePaymentPayload = {
+            update_payment_info: true,
+            split_payments: validSplits.map((sp) => ({
+              payment_method_id: Number(sp.payment_method_id),
+              amount: Number(sp.amount),
+              reference_number: sp.reference_number || undefined,
+            })),
+          }
+        } else {
+          if (!editSelectedPaymentMethodId) {
+            toast.error("Pilih metode pembayaran.")
+            setIsSavingEdit(false)
+            return
+          }
+          const pAmount =
+            editPaymentType === "CUSTOM"
+              ? Number(editPaymentAmount)
+              : editPaymentType === "DP"
+              ? editPreviewCalculation.grandTotal * 0.5
+              : editPreviewCalculation.grandTotal
+
+          if (pAmount <= 0) {
+            toast.error("Nominal pembayaran yang dikoreksi harus lebih dari 0.")
+            setIsSavingEdit(false)
+            return
+          }
+          updatePaymentPayload = {
+            update_payment_info: true,
+            payment_method_id: Number(editSelectedPaymentMethodId),
+            payment_type: editPaymentType,
+            payment_amount: pAmount,
+            payment_reference: editPaymentRefNumber.trim() || undefined,
+            payment_notes: editPaymentNotes.trim() || undefined,
+          }
+        }
+      }
+
       await updateBooking(bookingForEdit.booking_id, {
         booking_date: editBookingDate || bookingForEdit.booking_date,
         start_time: editPreviewCalculation.startIso,
@@ -984,6 +1099,7 @@ export default function PembayaranPage() {
         discount_amount: editPreviewCalculation.totalDiscount > 0 ? editPreviewCalculation.totalDiscount : undefined,
         notes: editNotes.trim() || undefined,
         details,
+        ...updatePaymentPayload,
       })
 
       toast.success(
@@ -2836,6 +2952,219 @@ export default function PembayaranPage() {
                 </div>
               </div>
 
+              {/* 6. Koreksi Informasi Pembayaran (Opsional via Switch) */}
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5 cursor-pointer">
+                      <CreditCard className="size-4 text-orange-500" />
+                      <span>Koreksi Informasi Pembayaran Kasir</span>
+                    </label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Aktifkan switch jika kasir ingin mengubah metode bayar, memperbaiki split payment, atau nomor referensi kwitansi.
+                    </p>
+                  </div>
+                  <Switch
+                    id="edit-update-payment"
+                    checked={editUpdatePaymentInfo}
+                    onCheckedChange={setEditUpdatePaymentInfo}
+                    aria-label="Koreksi Informasi Pembayaran"
+                  />
+                </div>
+
+                {editUpdatePaymentInfo ? (
+                  <div className="space-y-3 pt-2.5 border-t border-border">
+                    {/* Mode Pembayaran: Tunggal atau Split */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">Format Pembayaran:</span>
+                      <div className="grid grid-cols-2 gap-1 p-0.5 bg-muted rounded-lg border border-border text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setEditIsSplitPayment(false)}
+                          className={cn(
+                            "py-1 px-3 rounded-md font-semibold transition-all cursor-pointer",
+                            !editIsSplitPayment
+                              ? "bg-primary text-primary-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          Tunggal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditIsSplitPayment(true)}
+                          className={cn(
+                            "py-1 px-3 rounded-md font-semibold transition-all cursor-pointer",
+                            editIsSplitPayment
+                              ? "bg-orange-600 text-white shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          Split Payment
+                        </button>
+                      </div>
+                    </div>
+
+                    {!editIsSplitPayment ? (
+                      /* Form Pembayaran Tunggal */
+                      <div className="space-y-2.5 bg-background p-3 rounded-lg border border-border text-xs">
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                            <Select
+                              value={editSelectedPaymentMethodId}
+                              onValueChange={(val) => setEditSelectedPaymentMethodId(val ?? "")}
+                            >
+                              <SelectTrigger className="mt-1 bg-background">
+                                <SelectValue placeholder="Pilih Metode" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                  <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                    {m.payment_method_name} ({m.payment_method_code})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Tipe Pembayaran</label>
+                            <Select
+                              value={editPaymentType}
+                              onValueChange={(val: any) => setEditPaymentType(val)}
+                            >
+                              <SelectTrigger className="mt-1 bg-background">
+                                <SelectValue placeholder="Pilih Tipe" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="FULL">LUNAS (100% — {formatRupiah(editPreviewCalculation.grandTotal)})</SelectItem>
+                                <SelectItem value="DP">DP 50% ({formatRupiah(editPreviewCalculation.grandTotal * 0.5)})</SelectItem>
+                                <SelectItem value="CUSTOM">Nominal Kustom</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {editPaymentType === "CUSTOM" ? (
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Nominal Pembayaran (Rp) *</label>
+                            <div className="mt-1">
+                              <RupiahInput
+                                placeholder="0"
+                                value={editPaymentAmount}
+                                onChange={(e) => setEditPaymentAmount(e.target.value)}
+                                className="font-mono bg-background"
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">No. Referensi / Bukti Transfer</label>
+                            <Input
+                              placeholder="No. Ref / Approval Code"
+                              value={editPaymentRefNumber}
+                              onChange={(e) => setEditPaymentRefNumber(e.target.value)}
+                              className="mt-1 bg-background"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Catatan Pembayaran</label>
+                            <Input
+                              placeholder="Catatan kwitansi"
+                              value={editPaymentNotes}
+                              onChange={(e) => setEditPaymentNotes(e.target.value)}
+                              className="mt-1 bg-background"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* Form Split Payment */
+                      <div className="space-y-2.5 bg-background p-3 rounded-lg border border-border text-xs">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-semibold text-foreground">Rincian Split Payment</label>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={addEditSplitItem}
+                            disabled={editSplitItems.length >= 5}
+                            className="h-7 text-[11px] gap-1 text-orange-600 dark:text-orange-400 border-orange-500/40"
+                          >
+                            <Plus className="size-3" /> Tambah Split
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2">
+                          {editSplitItems.map((item, idx) => (
+                            <div key={item.id} className="p-2.5 rounded-lg border border-border/80 bg-muted/20 space-y-2 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-orange-600 dark:text-orange-400">
+                                  Split #{idx + 1}
+                                </span>
+                                {editSplitItems.length > 2 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeEditSplitItem(idx)}
+                                    className="text-rose-500 hover:text-rose-700"
+                                  >
+                                    <Trash className="size-3.5" />
+                                  </button>
+                                ) : null}
+                              </div>
+
+                              <div className="grid gap-2.5 sm:grid-cols-2">
+                                <div>
+                                  <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                                  <Select
+                                    value={item.payment_method_id}
+                                    onValueChange={(val) => updateEditSplitItem(idx, "payment_method_id", val ?? "")}
+                                  >
+                                    <SelectTrigger className="mt-1 bg-background">
+                                      <SelectValue placeholder="Pilih Metode" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                        <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                          {m.payment_method_name} ({m.payment_method_code})
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div>
+                                  <label className="text-xs font-semibold text-muted-foreground">Nominal (Rp) *</label>
+                                  <div className="mt-1">
+                                    <RupiahInput
+                                      placeholder="0"
+                                      value={item.amount}
+                                      onChange={(e) => updateEditSplitItem(idx, "amount", e.target.value)}
+                                      className="font-mono bg-background"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="text-xs font-semibold text-muted-foreground">No. Referensi (Opsional)</label>
+                                <Input
+                                  placeholder="No. Ref / Approval Code"
+                                  value={item.reference_number}
+                                  onChange={(e) => updateEditSplitItem(idx, "reference_number", e.target.value)}
+                                  className="mt-1 bg-background"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
               {/* Live Preview Kalkulasi Tagihan Baru & Rekonsiliasi Kas */}
               <div className="rounded-xl border border-orange-500/40 bg-orange-50/50 dark:bg-orange-950/30 p-3.5 text-xs space-y-2">
                 <span className="font-bold text-foreground text-[11px] uppercase tracking-wider block text-orange-600 dark:text-orange-400">
@@ -2923,6 +3252,7 @@ export default function PembayaranPage() {
         booking={selectedBookingForDetail}
         onOpenEdit={handleOpenEditModal}
         onDeleted={() => loadData()}
+        onUpdated={() => loadData()}
       />
 
       {/* POP-UP MODAL 5: CETAK STRUK BLUETOOTH / THERMAL */}
