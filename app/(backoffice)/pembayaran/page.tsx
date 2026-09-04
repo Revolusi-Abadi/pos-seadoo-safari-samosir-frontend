@@ -87,7 +87,7 @@ import {
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibTime, isFlyboardRate, isPaddleBoardRate, isDroneFORate } from "@/lib/utils"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { ReceiptModal } from "@/components/receipt-modal"
 import { type ReceiptData, type ReceiptItem, type ReceiptPaymentHistoryItem } from "@/lib/receipt-printer"
@@ -278,6 +278,74 @@ export default function PembayaranPage() {
     () => droneRates.filter((r) => r.service_type === "PARASAILING"),
     [droneRates]
   )
+
+  const editDroneRateFO = useMemo(() => {
+    return droneJetskiRates.find((r) => isDroneFORate(r.rate_name)) || droneJetskiRates[0]
+  }, [droneJetskiRates])
+
+  // Deteksi Paket Khusus Flyboard & Paddle Board pada Modal Edit Booking
+  const editHasFlyboardSelected = useMemo(() => {
+    return editJetskiRows.some((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isFlyboardRate(r?.rate_name)
+    })
+  }, [editJetskiRows, jetskiRates])
+
+  const editIsOnlyPaddleBoard = useMemo(() => {
+    if (editJetskiRows.length === 0 || editParasailingRows.length > 0) return false
+    return editJetskiRows.every((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isPaddleBoardRate(r?.rate_name)
+    })
+  }, [editJetskiRows, jetskiRates, editParasailingRows])
+
+  const editSelectableDroneJetskiRates = useMemo(() => {
+    if (editIsOnlyPaddleBoard) {
+      const fo = droneJetskiRates.filter((r) => isDroneFORate(r.rate_name))
+      return fo.length > 0 ? fo : droneJetskiRates
+    }
+    return droneJetskiRates
+  }, [editIsOnlyPaddleBoard, droneJetskiRates])
+
+  // Auto-include Drone FO jika memilih Flyboard pada modal Edit
+  useEffect(() => {
+    if (editHasFlyboardSelected && editDroneRateFO) {
+      setEditDroneJetskiRows((prev) => {
+        const hasFO = prev.some((r) => {
+          const rate = droneRates.find((dr) => String(dr.drone_rate_id) === r.drone_rate_id)
+          return isDroneFORate(rate?.rate_name)
+        })
+        if (!hasFO) {
+          return [
+            ...prev,
+            {
+              id: String(Date.now()),
+              drone_rate_id: String(editDroneRateFO.drone_rate_id),
+              quantity: 1,
+              discount_amount: "",
+              discount_percent: "",
+            },
+          ]
+        }
+        return prev
+      })
+    }
+  }, [editHasFlyboardSelected, editDroneRateFO, droneRates])
+
+  // Normalisasi opsi drone ke FO jika hanya memesan Paddle Board pada modal Edit
+  useEffect(() => {
+    if (editIsOnlyPaddleBoard && editDroneRateFO) {
+      setEditDroneJetskiRows((prev) =>
+        prev.map((r) => {
+          const rate = droneRates.find((dr) => String(dr.drone_rate_id) === r.drone_rate_id)
+          if (rate && !isDroneFORate(rate.rate_name)) {
+            return { ...r, drone_rate_id: String(editDroneRateFO.drone_rate_id) }
+          }
+          return r
+        })
+      )
+    }
+  }, [editIsOnlyPaddleBoard, editDroneRateFO, droneRates])
 
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -833,11 +901,24 @@ export default function PembayaranPage() {
 
     const djItems = editDroneJetskiRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
-      const price = rate?.price || 0
+      const isFO = isDroneFORate(rate?.rate_name)
+      
+      let price = rate?.price || 0
+      let isFreeIncluded = false
+      let isSpecialPaddleBoard = false
+
+      if (editHasFlyboardSelected && isFO) {
+        price = 0
+        isFreeIncluded = true
+      } else if (editIsOnlyPaddleBoard && isFO) {
+        price = 200000
+        isSpecialPaddleBoard = true
+      }
+
       const qty = Math.max(1, Number(row.quantity) || 1)
       const gross = price * qty
-      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
-      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pct = isFreeIncluded ? 0 : Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = isFreeIncluded ? 0 : Math.max(0, Number(row.discount_amount) || 0)
       const pctVal = (gross * pct) / 100
       const disc = Math.min(gross, pctVal + amt)
       const net = Math.max(0, gross - disc)
@@ -846,7 +927,7 @@ export default function PembayaranPage() {
       droneJetskiDisc += disc
       droneJetskiNet += net
 
-      return { row, rate, price, qty, gross, disc, net }
+      return { row, rate, price, qty, gross, disc, net, isFreeIncluded, isSpecialPaddleBoard }
     })
 
     let droneParasailingGross = 0
@@ -2701,11 +2782,22 @@ export default function PembayaranPage() {
 
                 {/* Sub-Panel Add-on: Dokumentasi Drone Jetski */}
                 <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 space-y-2.5 mt-2">
-                  <div className="flex items-center justify-between border-b border-orange-500/20 pb-2">
-                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <AirplaneTilt className="size-3.5 text-orange-500" />
-                      <span>Dokumentasi Drone Jetski (Add-on)</span>
-                    </span>
+                  <div className="flex items-center justify-between border-b border-orange-500/20 pb-2 flex-wrap gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                        <AirplaneTilt className="size-3.5 text-orange-500" />
+                        <span>Dokumentasi Drone Jetski (Add-on)</span>
+                      </span>
+                      {editHasFlyboardSelected ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5">
+                          Include Flyboard (FO Rp 0)
+                        </Badge>
+                      ) : editIsOnlyPaddleBoard ? (
+                        <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold px-2 py-0.5">
+                          Khusus Paddle Board (FO Rp 200k)
+                        </Badge>
+                      ) : null}
+                    </div>
                     <Button
                       type="button"
                       size="sm"
@@ -2720,37 +2812,70 @@ export default function PembayaranPage() {
 
                   {editDroneJetskiRows.length > 0 ? (
                     <div className="space-y-2">
-                      {editDroneJetskiRows.map((row, idx) => (
-                        <div key={row.id} className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-orange-600 dark:text-orange-400">Drone Jetski #{idx + 1}</span>
-                            <button
-                              type="button"
-                              onClick={() => removeEditDroneJetskiRow(row.id)}
-                              className="text-rose-500 hover:text-rose-700"
-                              title="Hapus paket drone jetski ini"
-                            >
-                              <Trash className="size-3.5" />
-                            </button>
-                          </div>
-                          <div className="grid gap-2 sm:grid-cols-12">
-                            <div className="sm:col-span-8">
-                              <Select
-                                value={row.drone_rate_id}
-                                onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                      {editDroneJetskiRows.map((row, idx) => {
+                        const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
+                        const isFO = isDroneFORate(selectedRate?.rate_name)
+                        let effectivePrice = selectedRate?.price || 0
+                        let isFree = false
+                        let isSpecial = false
+
+                        if (editHasFlyboardSelected && isFO) {
+                          effectivePrice = 0
+                          isFree = true
+                        } else if (editIsOnlyPaddleBoard && isFO) {
+                          effectivePrice = 200000
+                          isSpecial = true
+                        }
+
+                        return (
+                          <div key={row.id} className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs">
+                            <div className="flex items-center justify-between flex-wrap gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-orange-600 dark:text-orange-400">Drone Jetski #{idx + 1}</span>
+                                {isFree ? (
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                    Termasuk (Gratis)
+                                  </Badge>
+                                ) : isSpecial ? (
+                                  <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold">
+                                    Tarif Khusus
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeEditDroneJetskiRow(row.id)}
+                                className="text-rose-500 hover:text-rose-700"
+                                title="Hapus paket drone jetski ini"
                               >
-                                <SelectTrigger className="text-xs bg-card">
-                                  <SelectValue placeholder="Pilih Tarif Drone" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {droneJetskiRates.map((dr) => (
-                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                      {dr.rate_name} — {formatRupiah(dr.price)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                                <Trash className="size-3.5" />
+                              </button>
                             </div>
+                            <div className="grid gap-2 sm:grid-cols-12">
+                              <div className="sm:col-span-8">
+                                <Select
+                                  value={row.drone_rate_id}
+                                  onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                                >
+                                  <SelectTrigger className="text-xs bg-card">
+                                    <SelectValue placeholder="Pilih Tarif Drone" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {editSelectableDroneJetskiRates.map((dr) => {
+                                      const isDrFO = isDroneFORate(dr.rate_name)
+                                      let displayPrice = dr.price
+                                      if (editHasFlyboardSelected && isDrFO) displayPrice = 0
+                                      else if (editIsOnlyPaddleBoard && isDrFO) displayPrice = 200000
+
+                                      return (
+                                        <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                          {dr.rate_name} — {displayPrice === 0 ? "Gratis (Include)" : formatRupiah(displayPrice)}
+                                        </SelectItem>
+                                      )
+                                    })}
+                                  </SelectContent>
+                                </Select>
+                              </div>
                             <div className="sm:col-span-4">
                               <div className="flex items-center gap-1">
                                 <Input
@@ -2784,7 +2909,8 @@ export default function PembayaranPage() {
                             />
                           </div>
                         </div>
-                      ))}
+                      )
+                    })}
                     </div>
                   ) : (
                     <p className="text-center text-[11px] text-muted-foreground py-1">

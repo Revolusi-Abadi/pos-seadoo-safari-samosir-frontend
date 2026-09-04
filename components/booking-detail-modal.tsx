@@ -37,7 +37,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { PermissionGate } from "@/components/permission-gate"
 import { deleteBooking, type Booking, type Payment } from "@/lib/api-client"
-import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull, isDroneFORate } from "@/lib/utils"
 import { computeBookingPaymentBreakdown } from "@/app/(backoffice)/pembayaran/page"
 
 interface BookingDetailModalProps {
@@ -446,17 +446,28 @@ export function BookingDetailModal({
                               className="rounded-lg border border-border/80 bg-background p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                             >
                               <div className="space-y-1 flex-1 min-w-0">
-                                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                                <div className="font-semibold text-foreground flex items-center gap-1.5 flex-wrap">
                                   <span className="text-emerald-600 dark:text-emerald-400 font-bold">#{idx + 1}</span>
                                   <span>{d.rate_name_snapshot || d.drone_rate?.rate_name || "Dokumentasi Drone Jetski"}</span>
                                   <Badge variant="drone" size="sm" className="font-mono">
                                     {d.quantity} Sesi
                                   </Badge>
+                                  {(d.unit_price_snapshot === 0 || d.unit_price === 0) && isDroneFORate(d.rate_name_snapshot || d.drone_rate?.rate_name) ? (
+                                    <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                      Termasuk (Gratis / Flyboard)
+                                    </Badge>
+                                  ) : (d.unit_price_snapshot === 200000 || d.unit_price === 200000) && isDroneFORate(d.rate_name_snapshot || d.drone_rate?.rate_name) ? (
+                                    <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold">
+                                      Tarif Khusus Paddle Board
+                                    </Badge>
+                                  ) : null}
                                 </div>
 
                                 {!hidePricing ? (
                                   <p className="text-[11px] text-muted-foreground">
-                                    {formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/sesi
+                                    {(d.unit_price_snapshot === 0 || d.unit_price === 0) && isDroneFORate(d.rate_name_snapshot || d.drone_rate?.rate_name)
+                                      ? "Rp 0 (Gratis)"
+                                      : `${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/sesi`}
                                   </p>
                                 ) : null}
 

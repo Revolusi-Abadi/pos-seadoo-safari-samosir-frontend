@@ -70,7 +70,7 @@ import {
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn, formatRupiah, formatWibDateFull } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDateFull, isFlyboardRate, isPaddleBoardRate, isDroneFORate } from "@/lib/utils"
 
 // Types untuk baris item paket multi-selection
 export type JetskiRowItem = {
@@ -140,6 +140,10 @@ export default function ReservasiPage() {
     [droneRates]
   )
 
+  const droneRateFO = useMemo(() => {
+    return droneJetskiRates.find((r) => isDroneFORate(r.rate_name)) || droneJetskiRates[0]
+  }, [droneJetskiRates])
+
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -168,6 +172,81 @@ export default function ReservasiPage() {
 
   const [enableDroneParasailing, setEnableDroneParasailing] = useState<boolean>(false)
   const [droneParasailingRows, setDroneParasailingRows] = useState<DroneRowItem[]>([])
+
+  // Deteksi Paket Khusus: Flyboard & Paddle Board
+  const hasFlyboardSelected = useMemo(() => {
+    if (!enableJetski) return false
+    return jetskiRows.some((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isFlyboardRate(r?.rate_name)
+    })
+  }, [enableJetski, jetskiRows, jetskiRates])
+
+  const hasPaddleBoardSelected = useMemo(() => {
+    if (!enableJetski) return false
+    return jetskiRows.some((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isPaddleBoardRate(r?.rate_name)
+    })
+  }, [enableJetski, jetskiRows, jetskiRates])
+
+  const isOnlyPaddleBoard = useMemo(() => {
+    if (!enableJetski || jetskiRows.length === 0 || enableParasailing) return false
+    return jetskiRows.every((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isPaddleBoardRate(r?.rate_name)
+    })
+  }, [enableJetski, jetskiRows, jetskiRates, enableParasailing])
+
+  // Opsi pilihan paket drone yang dapat dipilih
+  const selectableDroneJetskiRates = useMemo(() => {
+    if (isOnlyPaddleBoard) {
+      const fo = droneJetskiRates.filter((r) => isDroneFORate(r.rate_name))
+      return fo.length > 0 ? fo : droneJetskiRates
+    }
+    return droneJetskiRates
+  }, [isOnlyPaddleBoard, droneJetskiRates])
+
+  // Auto-include Drone FO jika memilih Flyboard
+  useEffect(() => {
+    if (hasFlyboardSelected && droneRateFO) {
+      setEnableDroneJetski(true)
+      setDroneJetskiRows((prev) => {
+        const hasFO = prev.some((r) => {
+          const rate = droneRates.find((dr) => String(dr.drone_rate_id) === r.drone_rate_id)
+          return isDroneFORate(rate?.rate_name)
+        })
+        if (!hasFO) {
+          return [
+            ...prev,
+            {
+              id: String(Date.now()),
+              drone_rate_id: String(droneRateFO.drone_rate_id),
+              quantity: 1,
+              discount_amount: "",
+              discount_percent: "",
+            },
+          ]
+        }
+        return prev
+      })
+    }
+  }, [hasFlyboardSelected, droneRateFO, droneRates])
+
+  // Normalisasi pilihan drone ke FO jika hanya memesan Paddle Board
+  useEffect(() => {
+    if (isOnlyPaddleBoard && droneRateFO) {
+      setDroneJetskiRows((prev) =>
+        prev.map((r) => {
+          const rate = droneRates.find((dr) => String(dr.drone_rate_id) === r.drone_rate_id)
+          if (rate && !isDroneFORate(rate.rate_name)) {
+            return { ...r, drone_rate_id: String(droneRateFO.drone_rate_id) }
+          }
+          return r
+        })
+      )
+    }
+  }, [isOnlyPaddleBoard, droneRateFO, droneRates])
 
   // Biaya Tambahan Kustom & Diskon Global (Opsional)
   const [additionalFee, setAdditionalFee] = useState<string>("")
@@ -479,12 +558,25 @@ export default function ReservasiPage() {
 
     const items = droneJetskiRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
-      const price = rate?.price || 0
+      const isFO = isDroneFORate(rate?.rate_name)
+      
+      let price = rate?.price || 0
+      let isFreeIncluded = false
+      let isSpecialPaddleBoard = false
+
+      if (hasFlyboardSelected && isFO) {
+        price = 0
+        isFreeIncluded = true
+      } else if (isOnlyPaddleBoard && isFO) {
+        price = 200000
+        isSpecialPaddleBoard = true
+      }
+
       const qty = Math.max(1, Number(row.quantity) || 1)
       totalQty += qty
       const gross = price * qty
-      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
-      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pct = isFreeIncluded ? 0 : Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = isFreeIncluded ? 0 : Math.max(0, Number(row.discount_amount) || 0)
       const pctVal = (gross * pct) / 100
       const disc = Math.min(gross, pctVal + amt)
       const net = Math.max(0, gross - disc)
@@ -501,11 +593,13 @@ export default function ReservasiPage() {
         gross,
         disc,
         net,
+        isFreeIncluded,
+        isSpecialPaddleBoard,
       }
     })
 
     return { items, totalGross, totalDisc, totalNet, totalQty }
-  }, [enableDroneJetski, droneJetskiRows, droneRates])
+  }, [enableDroneJetski, droneJetskiRows, droneRates, hasFlyboardSelected, isOnlyPaddleBoard])
 
   const droneParasailingBreakdown = useMemo(() => {
     if (!enableDroneParasailing || droneParasailingRows.length === 0) {
@@ -1275,6 +1369,15 @@ export default function ReservasiPage() {
                         {droneJetskiBreakdown.totalQty} Sesi
                       </Badge>
                     ) : null}
+                    {hasFlyboardSelected ? (
+                      <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5">
+                        Include Flyboard (FO Rp 0)
+                      </Badge>
+                    ) : isOnlyPaddleBoard ? (
+                      <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold px-2 py-0.5">
+                        Khusus Paddle Board (FO Rp 200k)
+                      </Badge>
+                    ) : null}
                   </div>
                   <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                     {droneJetskiBreakdown.totalNet > 0 ? (
@@ -1299,7 +1402,20 @@ export default function ReservasiPage() {
                   <div className="space-y-2 pt-0.5">
                     {droneJetskiRows.map((row, idx) => {
                       const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
-                      const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
+                      const isFO = isDroneFORate(selectedRate?.rate_name)
+                      let effectiveUnitPrice = selectedRate?.price || 0
+                      let isFreeFlyboard = false
+                      let isSpecialPaddle = false
+
+                      if (hasFlyboardSelected && isFO) {
+                        effectiveUnitPrice = 0
+                        isFreeFlyboard = true
+                      } else if (isOnlyPaddleBoard && isFO) {
+                        effectiveUnitPrice = 200000
+                        isSpecialPaddle = true
+                      }
+
+                      const linePrice = effectiveUnitPrice * (row.quantity || 1)
                       const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
                       const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
                       const lineNet = Math.max(0, linePrice - disc)
@@ -1310,12 +1426,21 @@ export default function ReservasiPage() {
                           className="rounded-lg border border-orange-500/20 bg-background p-3 space-y-3 text-xs shadow-xs"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-orange-600 dark:text-orange-400 flex items-center gap-1.5">
+                            <span className="font-semibold text-orange-600 dark:text-orange-400 flex items-center gap-1.5 flex-wrap">
                               <span>Drone Jetski #{idx + 1}</span>
                               {selectedRate ? (
                                 <span className="text-muted-foreground text-[11px] font-normal">
-                                  ({formatRupiah(selectedRate.price)}/sesi)
+                                  ({formatRupiah(effectiveUnitPrice)}/sesi)
                                 </span>
+                              ) : null}
+                              {isFreeFlyboard ? (
+                                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                  Termasuk (Gratis)
+                                </Badge>
+                              ) : isSpecialPaddle ? (
+                                <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold">
+                                  Tarif Khusus
+                                </Badge>
                               ) : null}
                             </span>
                             <div className="flex items-center gap-2">
@@ -1345,11 +1470,18 @@ export default function ReservasiPage() {
                                   <SelectValue placeholder="Pilih Paket Drone" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {droneJetskiRates.map((dr) => (
-                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                      {dr.rate_name} — {formatRupiah(dr.price)}
-                                    </SelectItem>
-                                  ))}
+                                  {selectableDroneJetskiRates.map((dr) => {
+                                    const isDrFO = isDroneFORate(dr.rate_name)
+                                    let displayPrice = dr.price
+                                    if (hasFlyboardSelected && isDrFO) displayPrice = 0
+                                    else if (isOnlyPaddleBoard && isDrFO) displayPrice = 200000
+
+                                    return (
+                                      <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                        {dr.rate_name} — {displayPrice === 0 ? "Gratis (Include)" : formatRupiah(displayPrice)}
+                                      </SelectItem>
+                                    )
+                                  })}
                                 </SelectContent>
                               </Select>
                             </div>
