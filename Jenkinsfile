@@ -4,32 +4,26 @@ pipeline {
     environment {
         // Node.js environment & Build variables
         NODE_ENV = 'production'
-        // NEXT_PUBLIC_API_URL dapat disesuaikan dengan domain backend production
-        // NEXT_PUBLIC_API_URL = 'http://api.pos-seadoo-safari-samosir.zulfiansyah404.cloud/api'
     }
 
     stages {
         stage('Checkout') {
             steps {
-                // Tarik kode dari repositori GitHub frontend
-                // Pastikan branch (main/master) dan credentialsId sudah sesuai dengan konfigurasi Jenkins Anda
-                git branch: 'main', credentialsId: 'git', url: 'git@github.com:Revolusi-Abadi/pos-seadoo-safari-samosir-frontend.git'
+                // Mengambil URL HTTPS dan kredensial otomatis dari konfigurasi Jenkins UI
+                checkout scm
             }
         }
 
         stage('Install Dependencies') {
             steps {
-                // Menginstall dependensi menggunakan npm ci (clean install) atau npm install
+                // Menginstall dependensi (npm ci lebih disarankan untuk pipeline CI/CD)
                 sh 'npm ci'
             }
         }
 
-        stage('Type Check & Lint') {
-            steps {
-                // Validasi TypeScript compiler untuk memastikan tidak ada type error sebelum build
-                sh 'npm run typecheck'
-            }
-        }
+        // Catatan: Tahap Type Check & Lint saya hapus karena secara default
+        // perintah `npm run build` pada Next.js sudah otomatis melakukan 
+        // type checking dan linting sebelum proses kompilasi selesai.
 
         stage('Build Next.js') {
             steps {
@@ -38,24 +32,34 @@ pipeline {
             }
         }
 
-        // (Opsional) Tahap Deployment menggunakan PM2 / Systemd service
-        // stage('Deploy / Reload Service') {
-        //     steps {
-        //         // Contoh reload process Next.js menggunakan PM2
-        //         // sh 'pm2 restart pos-frontend || pm2 start npm --name "pos-frontend" -- run start'
-        //     }
-        // }
+        stage('Deploy to Server') {
+            steps {
+                // 1. Menyalin seluruh file hasil build ke folder deployment permanen.
+                // exclude .git agar folder riwayat git tidak ikut tersalin dan membebani server
+                sh 'rsync -a --delete --exclude=".git" ./ /opt/pos-frontend/'
+
+                // 2. Pindah ke direktori deployment dan jalankan/restart aplikasi menggunakan PM2
+                dir('/opt/pos-frontend') {
+                    sh 'pm2 restart pos-frontend || pm2 start npm --name "pos-frontend" -- start'
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Build Frontend Next.js berhasil!'
+            echo '========================================='
+            echo ' SUCCESS: Build Frontend Next.js Berhasil!'
+            echo '========================================='
         }
         failure {
-            echo 'Build Frontend Next.js gagal. Silakan cek log Jenkins.'
+            echo '========================================='
+            echo ' FAILED: Build Frontend Next.js Gagal.   '
+            echo ' Silakan periksa console log di atas.    '
+            echo '========================================='
         }
         cleanup {
-            // Membersihkan temporary file jika diperlukan
+            // Membersihkan temporary file di workspace Jenkins
             cleanWs notFailBuild: true
         }
     }
