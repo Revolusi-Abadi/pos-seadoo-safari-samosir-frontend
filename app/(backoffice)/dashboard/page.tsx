@@ -418,15 +418,20 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Row 3: Financial Overview Summary (YTD & MTD) */}
+      {/* Row 3: Financial Overview Summary (YTD & MTD & Unearned Revenue) */}
       <Card className={cn(panelCardClass, "border-dashed")}>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <TrendUp className="size-4 text-orange-500" />
             <span>
-              Akumulasi Pendapatan Tahun Berjalan (YTD):{" "}
+              Pendapatan Terealisasi Tahun Berjalan (YTD):{" "}
               <strong className="text-foreground">{formatRupiah(data?.revenue_ytd ?? 0)}</strong>
             </span>
+            {data?.unearned_revenue && data.unearned_revenue > 0 ? (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                Uang Muka Belum Check-In: {formatRupiah(data.unearned_revenue)}
+              </span>
+            ) : null}
           </div>
           <div className="flex items-center gap-4">
             <span>

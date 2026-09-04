@@ -107,3 +107,22 @@ export function getFirstDayOfCurrentMonthWibDateString(): string {
   const [year, month] = todayWib.split("-")
   return `${year}-${month}-01`
 }
+
+/**
+ * Helper deteksi jenis paket khusus (Flyboard, Paddle Board, Drone FO)
+ */
+export function isFlyboardRate(rateName?: string | null): boolean {
+  if (!rateName) return false
+  return rateName.toLowerCase().includes("flyboard")
+}
+
+export function isPaddleBoardRate(rateName?: string | null): boolean {
+  if (!rateName) return false
+  return rateName.toLowerCase().includes("paddle")
+}
+
+export function isDroneFORate(rateName?: string | null): boolean {
+  if (!rateName) return false
+  const upper = rateName.toUpperCase()
+  return upper.includes("FO") || upper.includes("FILE ONLY")
+}

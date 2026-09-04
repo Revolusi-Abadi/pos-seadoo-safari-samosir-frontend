@@ -12,6 +12,7 @@ import {
   CurrencyCircleDollar,
   Eye,
   HandCoins,
+  Info,
   LockKeyOpen,
   MagnifyingGlass,
   Minus,
@@ -31,7 +32,7 @@ import {
   Waves,
   X,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -86,7 +87,7 @@ import {
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibTime, isFlyboardRate, isPaddleBoardRate, isDroneFORate } from "@/lib/utils"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { ReceiptModal } from "@/components/receipt-modal"
 import { type ReceiptData, type ReceiptItem, type ReceiptPaymentHistoryItem } from "@/lib/receipt-printer"
@@ -102,7 +103,7 @@ export type BookingPaymentRow = {
   grand_total: number
   paid_amount: number
   balance_amount: number
-  status_payment: "LUNAS" | "DP" | "BELUM_BAYAR"
+  status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR"
   payment_number?: string | null
   isUnlocked: boolean
   rawBooking: Booking
@@ -138,6 +139,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   const grandTotal = b.grand_total || 0
   const balance = Math.max(0, grandTotal - paid)
   const halfDp = Math.round(grandTotal * 0.5)
+  const overpaid = paid > grandTotal ? paid - grandTotal : 0
 
   // Hitung Subtotal Kotor & Total Diskon dari Item Details jika tersedia
   let subtotalGross = 0
@@ -163,7 +165,10 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   let statusText = "BELUM BAYAR"
   let badgeVariant: "danger" | "success" | "info" = "danger"
 
-  if (paid >= grandTotal && grandTotal > 0) {
+  if (overpaid > 0) {
+    statusText = `LEBIH BAYAR (${formatRupiah(overpaid)})`
+    badgeVariant = "info"
+  } else if (paid >= grandTotal && grandTotal > 0) {
     statusText = "LUNAS"
     badgeVariant = "success"
   } else if (paid > 0 || b.status === "PAYMENT") {
@@ -178,6 +183,7 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     grandTotal,
     paidAmount: paid,
     balanceAmount: balance,
+    overpaidAmount: overpaid,
     halfDpAmount: halfDp,
     statusText,
     badgeVariant,
@@ -244,6 +250,20 @@ export default function PembayaranPage() {
   const [editAdditionalFeeNote, setEditAdditionalFeeNote] = useState<string>("")
   const [editNotes, setEditNotes] = useState<string>("")
 
+  // State Koreksi Pembayaran pada Edit Modal
+  const [editUpdatePaymentInfo, setEditUpdatePaymentInfo] = useState<boolean>(false)
+  const [editIsSplitPayment, setEditIsSplitPayment] = useState<boolean>(false)
+  const [editSelectedPaymentMethodId, setEditSelectedPaymentMethodId] = useState<string>("")
+  const [editPaymentType, setEditPaymentType] = useState<"FULL" | "DP" | "CUSTOM">("FULL")
+  const [editPaymentAmount, setEditPaymentAmount] = useState<string>("")
+  const [editPaymentRefNumber, setEditPaymentRefNumber] = useState<string>("")
+  const [editPaymentNotes, setEditPaymentNotes] = useState<string>("")
+  const [editSplitItems, setEditSplitItems] = useState<Array<{ id: string; payment_method_id: string; amount: string; reference_number: string }>>([
+    { id: "1", payment_method_id: "", amount: "", reference_number: "" },
+    { id: "2", payment_method_id: "", amount: "", reference_number: "" },
+  ])
+  const [editAutoRefundOverpaid, setEditAutoRefundOverpaid] = useState<boolean>(true)
+
   // Master Rates
   const [jetskiRates, setJetskiRates] = useState<JetskiRate[]>([])
   const [parasailingRates, setParasailingRates] = useState<ParasailingRate[]>([])
@@ -258,6 +278,74 @@ export default function PembayaranPage() {
     () => droneRates.filter((r) => r.service_type === "PARASAILING"),
     [droneRates]
   )
+
+  const editDroneRateFO = useMemo(() => {
+    return droneJetskiRates.find((r) => isDroneFORate(r.rate_name)) || droneJetskiRates[0]
+  }, [droneJetskiRates])
+
+  // Deteksi Paket Khusus Flyboard & Paddle Board pada Modal Edit Booking
+  const editHasFlyboardSelected = useMemo(() => {
+    return editJetskiRows.some((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isFlyboardRate(r?.rate_name)
+    })
+  }, [editJetskiRows, jetskiRates])
+
+  const editIsOnlyPaddleBoard = useMemo(() => {
+    if (editJetskiRows.length === 0 || editParasailingRows.length > 0) return false
+    return editJetskiRows.every((row) => {
+      const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
+      return isPaddleBoardRate(r?.rate_name)
+    })
+  }, [editJetskiRows, jetskiRates, editParasailingRows])
+
+  const editSelectableDroneJetskiRates = useMemo(() => {
+    if (editIsOnlyPaddleBoard) {
+      const fo = droneJetskiRates.filter((r) => isDroneFORate(r.rate_name))
+      return fo.length > 0 ? fo : droneJetskiRates
+    }
+    return droneJetskiRates
+  }, [editIsOnlyPaddleBoard, droneJetskiRates])
+
+  // Auto-include Drone FO jika memilih Flyboard pada modal Edit
+  useEffect(() => {
+    if (editHasFlyboardSelected && editDroneRateFO) {
+      setEditDroneJetskiRows((prev) => {
+        const hasFO = prev.some((r) => {
+          const rate = droneRates.find((dr) => String(dr.drone_rate_id) === r.drone_rate_id)
+          return isDroneFORate(rate?.rate_name)
+        })
+        if (!hasFO) {
+          return [
+            ...prev,
+            {
+              id: String(Date.now()),
+              drone_rate_id: String(editDroneRateFO.drone_rate_id),
+              quantity: 1,
+              discount_amount: "",
+              discount_percent: "",
+            },
+          ]
+        }
+        return prev
+      })
+    }
+  }, [editHasFlyboardSelected, editDroneRateFO, droneRates])
+
+  // Normalisasi opsi drone ke FO jika hanya memesan Paddle Board pada modal Edit
+  useEffect(() => {
+    if (editIsOnlyPaddleBoard && editDroneRateFO) {
+      setEditDroneJetskiRows((prev) =>
+        prev.map((r) => {
+          const rate = droneRates.find((dr) => String(dr.drone_rate_id) === r.drone_rate_id)
+          if (rate && !isDroneFORate(rate.rate_name)) {
+            return { ...r, drone_rate_id: String(editDroneRateFO.drone_rate_id) }
+          }
+          return r
+        })
+      )
+    }
+  }, [editIsOnlyPaddleBoard, editDroneRateFO, droneRates])
 
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -284,45 +372,71 @@ export default function PembayaranPage() {
     }
   }
 
-  function loadData() {
+  // 1. Muat Master Data Rates Paket (hanya 1 kali, digunakan saat kasir membuka modal edit)
+  const isRatesLoadingRef = useRef(false)
+  async function ensureMasterRatesLoaded() {
+    if (jetskiRates.length > 0 && parasailingRates.length > 0 && droneRates.length > 0) {
+      return
+    }
+    if (isRatesLoadingRef.current) return
+    isRatesLoadingRef.current = true
+
+    try {
+      const [jRates, pRates, dRates] = await Promise.all([
+        getJetskiRates().catch(() => [] as JetskiRate[]),
+        getParasailingRates().catch(() => [] as ParasailingRate[]),
+        getDroneRates().catch(() => [] as DroneRate[]),
+      ])
+      if (jRates && jRates.length > 0) setJetskiRates(jRates)
+      if (pRates && pRates.length > 0) setParasailingRates(pRates)
+      if (dRates && dRates.length > 0) setDroneRates(dRates)
+    } catch {
+      // ignore
+    } finally {
+      isRatesLoadingRef.current = false
+    }
+  }
+
+  // 2. Muat Data Transaksi Kasir Dinamis (hanya Payments & Bookings, serta PaymentMethods jika belum ada)
+  async function loadData() {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([
-      getPayments(),
-      getBookings(),
-      getPaymentMethods(),
-      getJetskiRates().catch(() => [] as JetskiRate[]),
-      getParasailingRates().catch(() => [] as ParasailingRate[]),
-      getDroneRates().catch(() => [] as DroneRate[]),
-    ])
-      .then(([paymentList, bookingList, methodList, jRates, pRates, dRates]) => {
-        setPayments(paymentList)
-        setJetskiRates(jRates || [])
-        setParasailingRates(pRates || [])
-        setDroneRates(dRates || [])
+    try {
+      const needMethods = paymentMethods.length === 0
+      const [paymentList, bookingList, methodList] = await Promise.all([
+        getPayments(),
+        getBookings(),
+        needMethods ? getPaymentMethods().catch(() => [] as PaymentMethod[]) : Promise.resolve(paymentMethods),
+      ])
 
-        const openBookings = bookingList.filter((b) => b.status !== "CANCELLED")
-        setPendingBookings(openBookings)
+      setPayments(paymentList || [])
+      const openBookings = (bookingList || []).filter((b) => b.status !== "CANCELLED")
+      setPendingBookings(openBookings)
+
+      if (needMethods && methodList && methodList.length > 0) {
         setPaymentMethods(methodList)
-
-        if (methodList.length > 0 && !selectedMethodId) {
+        if (!selectedMethodId) {
           const activeMethod = methodList.find((m) => m.is_active) ?? methodList[0]
           setSelectedMethodId(String(activeMethod.payment_method_id))
         }
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data pembayaran."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+      }
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal memuat data pembayaran."
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
+  // Mount Guard untuk mencegah React Strict Mode double-fetching saat inisialisasi awal
+  const didMountRef = useRef(false)
   useEffect(() => {
-    loadData()
+    if (!didMountRef.current) {
+      didMountRef.current = true
+      loadData()
+    }
   }, [])
 
   // Bentuk baris data untuk table
@@ -333,8 +447,10 @@ export default function PembayaranPage() {
       const grandTotal = b.grand_total || 0
       const balance = Math.max(0, grandTotal - paid)
 
-      let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" = "BELUM_BAYAR"
-      if (paid >= grandTotal && grandTotal > 0) {
+      let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" = "BELUM_BAYAR"
+      if (paid > grandTotal && grandTotal > 0) {
+        status_payment = "LEBIH_BAYAR"
+      } else if (paid >= grandTotal && grandTotal > 0) {
         status_payment = "LUNAS"
       } else if (paid > 0 || b.status === "PAYMENT") {
         status_payment = "DP"
@@ -476,7 +592,8 @@ export default function PembayaranPage() {
   }
 
   // Open Modal Edit Multi-Item
-  function handleOpenEditModal(booking: Booking) {
+  async function handleOpenEditModal(booking: Booking) {
+    await ensureMasterRatesLoaded()
     setBookingForEdit(booking)
 
     let initialDate = new Date().toISOString().split("T")[0]
@@ -581,7 +698,64 @@ export default function PembayaranPage() {
     setEditAdditionalFeeNote(booking.additional_fee_note || "")
     setEditNotes(booking.notes?.replace("[EDIT_UNLOCKED]", "").trim() || "")
 
+    // Reset Koreksi Pembayaran & Auto-Refund Overpaid
+    setEditUpdatePaymentInfo(false)
+    setEditIsSplitPayment(false)
+    setEditAutoRefundOverpaid(true)
+    const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+    const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+    if (validPayments.length > 0) {
+      const latestPayment = validPayments[validPayments.length - 1]
+      setEditSelectedPaymentMethodId(String(latestPayment.payment_method_id || defaultMethod || ""))
+      setEditPaymentRefNumber(latestPayment.reference_number || "")
+      setEditPaymentNotes(latestPayment.notes?.replace(/^\[Split \d+\/\d+\]\s*/, "") || "")
+      if (validPayments.length > 1) {
+        setEditIsSplitPayment(true)
+        setEditSplitItems(validPayments.map((p, idx) => ({
+          id: String(p.payment_id || idx + 1),
+          payment_method_id: String(p.payment_method_id || defaultMethod),
+          amount: String(p.amount || ""),
+          reference_number: p.reference_number || "",
+        })))
+      } else {
+        setEditSplitItems([
+          { id: "1", payment_method_id: String(latestPayment.payment_method_id || defaultMethod), amount: String(latestPayment.amount || ""), reference_number: latestPayment.reference_number || "" },
+          { id: "2", payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+        ])
+      }
+    } else {
+      setEditSelectedPaymentMethodId(String(defaultMethod || ""))
+      setEditPaymentRefNumber("")
+      setEditPaymentNotes("")
+      setEditSplitItems([
+        { id: "1", payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+        { id: "2", payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+      ])
+    }
+
     setEditModalOpen(true)
+  }
+
+  function addEditSplitItem() {
+    if (editSplitItems.length >= 5) return
+    const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+    setEditSplitItems((prev) => [
+      ...prev,
+      { id: String(Date.now()), payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+    ])
+  }
+
+  function removeEditSplitItem(index: number) {
+    if (editSplitItems.length <= 2) return
+    setEditSplitItems((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  function updateEditSplitItem(index: number, field: string, value: string) {
+    setEditSplitItems((prev) => {
+      const next = [...prev]
+      next[index] = { ...next[index], [field]: value }
+      return next
+    })
   }
 
   // Handlers untuk Edit Multi-Item
@@ -727,11 +901,24 @@ export default function PembayaranPage() {
 
     const djItems = editDroneJetskiRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
-      const price = rate?.price || 0
+      const isFO = isDroneFORate(rate?.rate_name)
+      
+      let price = rate?.price || 0
+      let isFreeIncluded = false
+      let isSpecialPaddleBoard = false
+
+      if (editHasFlyboardSelected && isFO) {
+        price = 0
+        isFreeIncluded = true
+      } else if (editIsOnlyPaddleBoard && isFO) {
+        price = 200000
+        isSpecialPaddleBoard = true
+      }
+
       const qty = Math.max(1, Number(row.quantity) || 1)
       const gross = price * qty
-      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
-      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pct = isFreeIncluded ? 0 : Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = isFreeIncluded ? 0 : Math.max(0, Number(row.discount_amount) || 0)
       const pctVal = (gross * pct) / 100
       const disc = Math.min(gross, pctVal + amt)
       const net = Math.max(0, gross - disc)
@@ -740,7 +927,7 @@ export default function PembayaranPage() {
       droneJetskiDisc += disc
       droneJetskiNet += net
 
-      return { row, rate, price, qty, gross, disc, net }
+      return { row, rate, price, qty, gross, disc, net, isFreeIncluded, isSpecialPaddleBoard }
     })
 
     let droneParasailingGross = 0
@@ -975,6 +1162,56 @@ export default function PembayaranPage() {
       const droneJetskiTotalQty = editPreviewCalculation.djItems.reduce((s, it) => s + it.qty, 0)
       const droneParasailingTotalQty = editPreviewCalculation.dpItems.reduce((s, it) => s + it.qty, 0)
 
+      let updatePaymentPayload: any = {}
+      if (editUpdatePaymentInfo) {
+        if (editIsSplitPayment) {
+          const validSplits = editSplitItems.filter((it) => it.payment_method_id && Number(it.amount) > 0)
+          if (validSplits.length === 0) {
+            toast.error("Masukkan minimal satu rincian split payment dengan nominal yang valid.")
+            setIsSavingEdit(false)
+            return
+          }
+          updatePaymentPayload = {
+            update_payment_info: true,
+            split_payments: validSplits.map((sp) => ({
+              payment_method_id: Number(sp.payment_method_id),
+              amount: Number(sp.amount),
+              reference_number: sp.reference_number || undefined,
+            })),
+          }
+        } else {
+          if (!editSelectedPaymentMethodId) {
+            toast.error("Pilih metode pembayaran.")
+            setIsSavingEdit(false)
+            return
+          }
+          const pAmount =
+            editPaymentType === "CUSTOM"
+              ? Number(editPaymentAmount)
+              : editPaymentType === "DP"
+              ? editPreviewCalculation.grandTotal * 0.5
+              : editPreviewCalculation.grandTotal
+
+          if (pAmount <= 0) {
+            toast.error("Nominal pembayaran yang dikoreksi harus lebih dari 0.")
+            setIsSavingEdit(false)
+            return
+          }
+          updatePaymentPayload = {
+            update_payment_info: true,
+            payment_method_id: Number(editSelectedPaymentMethodId),
+            payment_type: editPaymentType,
+            payment_amount: pAmount,
+            payment_reference: editPaymentRefNumber.trim() || undefined,
+            payment_notes: editPaymentNotes.trim() || undefined,
+          }
+        }
+      } else if (editPreviewCalculation.overpaid > 0 && editAutoRefundOverpaid) {
+        updatePaymentPayload = {
+          auto_refund_overpaid: true,
+        }
+      }
+
       await updateBooking(bookingForEdit.booking_id, {
         booking_date: editBookingDate || bookingForEdit.booking_date,
         start_time: editPreviewCalculation.startIso,
@@ -984,6 +1221,7 @@ export default function PembayaranPage() {
         discount_amount: editPreviewCalculation.totalDiscount > 0 ? editPreviewCalculation.totalDiscount : undefined,
         notes: editNotes.trim() || undefined,
         details,
+        ...updatePaymentPayload,
       })
 
       toast.success(
@@ -1522,6 +1760,9 @@ export default function PembayaranPage() {
       header: "Status Pembayaran",
       align: "center",
       cell: (item) => {
+        if (item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total) {
+          return <Badge variant="info">LEBIH BAYAR</Badge>
+        }
         if (item.status_payment === "LUNAS") {
           return <Badge variant="success">LUNAS</Badge>
         }
@@ -1550,7 +1791,11 @@ export default function PembayaranPage() {
           <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
             {formatRupiah(item.paid_amount)}
           </span>
-          {item.balance_amount > 0 ? (
+          {item.paid_amount > item.grand_total ? (
+            <p className="font-mono text-[10px] text-sky-600 dark:text-sky-400 font-bold">
+              Lebih: {formatRupiah(item.paid_amount - item.grand_total)}
+            </p>
+          ) : item.balance_amount > 0 ? (
             <p className="font-mono text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
               Sisa: {formatRupiah(item.balance_amount)}
             </p>
@@ -1628,9 +1873,9 @@ export default function PembayaranPage() {
               </PermissionGate>
             ) : null}
 
-            {/* 1.8.2 Tombol Ubah (Hanya jika belum Check-In, Selesai, atau Dibatalkan) */}
-            {item.rawBooking.status !== "CHECKED_IN" && item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "CANCELLED" ? (
-              item.status_payment === "BELUM_BAYAR" || item.isUnlocked ? (
+            {/* 1.8.2 Tombol Ubah / Request Edit */}
+            {item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "CANCELLED" ? (
+              item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.status_payment === "BELUM_BAYAR") ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1640,7 +1885,7 @@ export default function PembayaranPage() {
                   <NotePencil className="size-3.5" />
                   <span>Ubah</span>
                 </Button>
-              ) : isPaid ? (
+              ) : isPaid || item.rawBooking.status === "CHECKED_IN" ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1788,8 +2033,9 @@ export default function PembayaranPage() {
         defaultViewMode="grid"
         className="border-orange-500/40"
         renderCard={(item) => {
-          const isLunas = item.status_payment === "LUNAS"
-          const isDp = item.status_payment === "DP"
+          const isOverpaid = item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total
+          const isLunas = item.status_payment === "LUNAS" && !isOverpaid
+          const isDp = item.status_payment === "DP" && !isOverpaid
           const hasPaid = item.paid_amount > 0
 
           return (
@@ -1809,8 +2055,8 @@ export default function PembayaranPage() {
                       {item.payment_number || item.booking_number}
                     </p>
                   </div>
-                  <Badge variant={isLunas ? "success" : isDp ? "info" : "danger"}>
-                    {isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
+                  <Badge variant={isOverpaid ? "info" : isLunas ? "success" : isDp ? "info" : "danger"}>
+                    {isOverpaid ? "LEBIH BAYAR" : isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
                   </Badge>
                 </div>
 
@@ -1883,6 +2129,14 @@ export default function PembayaranPage() {
                       {formatRupiah(item.paid_amount)}
                     </span>
                   </div>
+                  {item.paid_amount > item.grand_total ? (
+                    <div className="flex justify-between text-sky-600 dark:text-sky-400 font-bold border-t border-dashed border-sky-500/30 pt-1">
+                      <span>Kelebihan Bayar:</span>
+                      <span className="font-mono">
+                        {formatRupiah(item.paid_amount - item.grand_total)}
+                      </span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between border-t border-border/60 pt-1 font-bold">
                     <span>Sisa Tagihan:</span>
                     <span
@@ -1917,10 +2171,9 @@ export default function PembayaranPage() {
 
                 {(() => {
                   const canEdit =
-                    item.rawBooking.status !== "CHECKED_IN" &&
                     item.rawBooking.status !== "COMPLETED" &&
                     item.rawBooking.status !== "CANCELLED"
-                  const isDirectEdit = item.status_payment === "BELUM_BAYAR" || item.isUnlocked
+                  const isDirectEdit = item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.status_payment === "BELUM_BAYAR")
 
                   if (hasPaid && canEdit) {
                     return (
@@ -2529,11 +2782,22 @@ export default function PembayaranPage() {
 
                 {/* Sub-Panel Add-on: Dokumentasi Drone Jetski */}
                 <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 space-y-2.5 mt-2">
-                  <div className="flex items-center justify-between border-b border-orange-500/20 pb-2">
-                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <AirplaneTilt className="size-3.5 text-orange-500" />
-                      <span>Dokumentasi Drone Jetski (Add-on)</span>
-                    </span>
+                  <div className="flex items-center justify-between border-b border-orange-500/20 pb-2 flex-wrap gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                        <AirplaneTilt className="size-3.5 text-orange-500" />
+                        <span>Dokumentasi Drone Jetski (Add-on)</span>
+                      </span>
+                      {editHasFlyboardSelected ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5">
+                          Include Flyboard (FO Rp 0)
+                        </Badge>
+                      ) : editIsOnlyPaddleBoard ? (
+                        <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold px-2 py-0.5">
+                          Khusus Paddle Board (FO Rp 200k)
+                        </Badge>
+                      ) : null}
+                    </div>
                     <Button
                       type="button"
                       size="sm"
@@ -2548,37 +2812,70 @@ export default function PembayaranPage() {
 
                   {editDroneJetskiRows.length > 0 ? (
                     <div className="space-y-2">
-                      {editDroneJetskiRows.map((row, idx) => (
-                        <div key={row.id} className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-orange-600 dark:text-orange-400">Drone Jetski #{idx + 1}</span>
-                            <button
-                              type="button"
-                              onClick={() => removeEditDroneJetskiRow(row.id)}
-                              className="text-rose-500 hover:text-rose-700"
-                              title="Hapus paket drone jetski ini"
-                            >
-                              <Trash className="size-3.5" />
-                            </button>
-                          </div>
-                          <div className="grid gap-2 sm:grid-cols-12">
-                            <div className="sm:col-span-8">
-                              <Select
-                                value={row.drone_rate_id}
-                                onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                      {editDroneJetskiRows.map((row, idx) => {
+                        const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
+                        const isFO = isDroneFORate(selectedRate?.rate_name)
+                        let effectivePrice = selectedRate?.price || 0
+                        let isFree = false
+                        let isSpecial = false
+
+                        if (editHasFlyboardSelected && isFO) {
+                          effectivePrice = 0
+                          isFree = true
+                        } else if (editIsOnlyPaddleBoard && isFO) {
+                          effectivePrice = 200000
+                          isSpecial = true
+                        }
+
+                        return (
+                          <div key={row.id} className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs">
+                            <div className="flex items-center justify-between flex-wrap gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-orange-600 dark:text-orange-400">Drone Jetski #{idx + 1}</span>
+                                {isFree ? (
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                    Termasuk (Gratis)
+                                  </Badge>
+                                ) : isSpecial ? (
+                                  <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-[10px] font-bold">
+                                    Tarif Khusus
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeEditDroneJetskiRow(row.id)}
+                                className="text-rose-500 hover:text-rose-700"
+                                title="Hapus paket drone jetski ini"
                               >
-                                <SelectTrigger className="text-xs bg-card">
-                                  <SelectValue placeholder="Pilih Tarif Drone" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {droneJetskiRates.map((dr) => (
-                                    <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
-                                      {dr.rate_name} — {formatRupiah(dr.price)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                                <Trash className="size-3.5" />
+                              </button>
                             </div>
+                            <div className="grid gap-2 sm:grid-cols-12">
+                              <div className="sm:col-span-8">
+                                <Select
+                                  value={row.drone_rate_id}
+                                  onValueChange={(val) => updateEditDroneJetskiRow(row.id, "drone_rate_id", val ?? "")}
+                                >
+                                  <SelectTrigger className="text-xs bg-card">
+                                    <SelectValue placeholder="Pilih Tarif Drone" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {editSelectableDroneJetskiRates.map((dr) => {
+                                      const isDrFO = isDroneFORate(dr.rate_name)
+                                      let displayPrice = dr.price
+                                      if (editHasFlyboardSelected && isDrFO) displayPrice = 0
+                                      else if (editIsOnlyPaddleBoard && isDrFO) displayPrice = 200000
+
+                                      return (
+                                        <SelectItem key={dr.drone_rate_id} value={String(dr.drone_rate_id)}>
+                                          {dr.rate_name} — {displayPrice === 0 ? "Gratis (Include)" : formatRupiah(displayPrice)}
+                                        </SelectItem>
+                                      )
+                                    })}
+                                  </SelectContent>
+                                </Select>
+                              </div>
                             <div className="sm:col-span-4">
                               <div className="flex items-center gap-1">
                                 <Input
@@ -2612,7 +2909,8 @@ export default function PembayaranPage() {
                             />
                           </div>
                         </div>
-                      ))}
+                      )
+                    })}
                     </div>
                   ) : (
                     <p className="text-center text-[11px] text-muted-foreground py-1">
@@ -2837,6 +3135,241 @@ export default function PembayaranPage() {
                 </div>
               </div>
 
+              {/* Notifikasi & Opsi Penanganan Otomatis Kelebihan Bayar */}
+              {editPreviewCalculation.overpaid > 0 && !editUpdatePaymentInfo ? (
+                <div className="rounded-xl border border-sky-500/40 bg-sky-50/70 dark:bg-sky-950/40 p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300 font-bold text-xs">
+                    <Info className="size-4 shrink-0" />
+                    <span>Terdeteksi Kelebihan Bayar: {formatRupiah(editPreviewCalculation.overpaid)}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Total tagihan baru (<strong>{formatRupiah(editPreviewCalculation.grandTotal)}</strong>) lebih kecil dari pembayaran yang telah tercatat masuk (<strong>{formatRupiah(editPreviewCalculation.alreadyPaid)}</strong>) karena pengurangan/penghapusan paket.
+                  </p>
+                  <div className="pt-1 flex items-center justify-between border-t border-sky-500/20">
+                    <label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5 cursor-pointer">
+                      <span>Sesuaikan kwitansi ke tagihan baru & kembalikan selisih (Refund)</span>
+                    </label>
+                    <Switch
+                      checked={editAutoRefundOverpaid}
+                      onCheckedChange={setEditAutoRefundOverpaid}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {/* 6. Koreksi Informasi Pembayaran (Opsional via Switch) */}
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5 cursor-pointer">
+                      <CreditCard className="size-4 text-orange-500" />
+                      <span>Koreksi Informasi Pembayaran Kasir</span>
+                    </label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Aktifkan switch jika kasir ingin mengubah metode bayar, memperbaiki split payment, atau nomor referensi kwitansi.
+                    </p>
+                  </div>
+                  <Switch
+                    id="edit-update-payment"
+                    checked={editUpdatePaymentInfo}
+                    onCheckedChange={setEditUpdatePaymentInfo}
+                    aria-label="Koreksi Informasi Pembayaran"
+                  />
+                </div>
+
+                {editUpdatePaymentInfo ? (
+                  <div className="space-y-3 pt-2.5 border-t border-border">
+                    {/* Mode Pembayaran: Tunggal atau Split */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">Format Pembayaran:</span>
+                      <div className="grid grid-cols-2 gap-1 p-0.5 bg-muted rounded-lg border border-border text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setEditIsSplitPayment(false)}
+                          className={cn(
+                            "py-1 px-3 rounded-md font-semibold transition-all cursor-pointer",
+                            !editIsSplitPayment
+                              ? "bg-primary text-primary-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          Tunggal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditIsSplitPayment(true)}
+                          className={cn(
+                            "py-1 px-3 rounded-md font-semibold transition-all cursor-pointer",
+                            editIsSplitPayment
+                              ? "bg-orange-600 text-white shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          Split Payment
+                        </button>
+                      </div>
+                    </div>
+
+                    {!editIsSplitPayment ? (
+                      /* Form Pembayaran Tunggal */
+                      <div className="space-y-2.5 bg-background p-3 rounded-lg border border-border text-xs">
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                            <Select
+                              value={editSelectedPaymentMethodId}
+                              onValueChange={(val) => setEditSelectedPaymentMethodId(val ?? "")}
+                            >
+                              <SelectTrigger className="mt-1 bg-background">
+                                <SelectValue placeholder="Pilih Metode" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                  <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                    {m.payment_method_name} ({m.payment_method_code})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Tipe Pembayaran</label>
+                            <Select
+                              value={editPaymentType}
+                              onValueChange={(val: any) => setEditPaymentType(val)}
+                            >
+                              <SelectTrigger className="mt-1 bg-background">
+                                <SelectValue placeholder="Pilih Tipe" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="FULL">LUNAS (100% — {formatRupiah(editPreviewCalculation.grandTotal)})</SelectItem>
+                                <SelectItem value="DP">DP 50% ({formatRupiah(editPreviewCalculation.grandTotal * 0.5)})</SelectItem>
+                                <SelectItem value="CUSTOM">Nominal Kustom</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {editPaymentType === "CUSTOM" ? (
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Nominal Pembayaran (Rp) *</label>
+                            <div className="mt-1">
+                              <RupiahInput
+                                placeholder="0"
+                                value={editPaymentAmount}
+                                onChange={(e) => setEditPaymentAmount(e.target.value)}
+                                className="font-mono bg-background"
+                              />
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">No. Referensi / Bukti Transfer</label>
+                            <Input
+                              placeholder="No. Ref / Approval Code"
+                              value={editPaymentRefNumber}
+                              onChange={(e) => setEditPaymentRefNumber(e.target.value)}
+                              className="mt-1 bg-background"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground">Catatan Pembayaran</label>
+                            <Input
+                              placeholder="Catatan kwitansi"
+                              value={editPaymentNotes}
+                              onChange={(e) => setEditPaymentNotes(e.target.value)}
+                              className="mt-1 bg-background"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* Form Split Payment */
+                      <div className="space-y-2.5 bg-background p-3 rounded-lg border border-border text-xs">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-semibold text-foreground">Rincian Split Payment</label>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={addEditSplitItem}
+                            disabled={editSplitItems.length >= 5}
+                            className="h-7 text-[11px] gap-1 text-orange-600 dark:text-orange-400 border-orange-500/40"
+                          >
+                            <Plus className="size-3" /> Tambah Split
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2">
+                          {editSplitItems.map((item, idx) => (
+                            <div key={item.id} className="p-2.5 rounded-lg border border-border/80 bg-muted/20 space-y-2 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-orange-600 dark:text-orange-400">
+                                  Split #{idx + 1}
+                                </span>
+                                {editSplitItems.length > 2 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeEditSplitItem(idx)}
+                                    className="text-rose-500 hover:text-rose-700"
+                                  >
+                                    <Trash className="size-3.5" />
+                                  </button>
+                                ) : null}
+                              </div>
+
+                              <div className="grid gap-2.5 sm:grid-cols-2">
+                                <div>
+                                  <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                                  <Select
+                                    value={item.payment_method_id}
+                                    onValueChange={(val) => updateEditSplitItem(idx, "payment_method_id", val ?? "")}
+                                  >
+                                    <SelectTrigger className="mt-1 bg-background">
+                                      <SelectValue placeholder="Pilih Metode" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                        <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                          {m.payment_method_name} ({m.payment_method_code})
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div>
+                                  <label className="text-xs font-semibold text-muted-foreground">Nominal (Rp) *</label>
+                                  <div className="mt-1">
+                                    <RupiahInput
+                                      placeholder="0"
+                                      value={item.amount}
+                                      onChange={(e) => updateEditSplitItem(idx, "amount", e.target.value)}
+                                      className="font-mono bg-background"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="text-xs font-semibold text-muted-foreground">No. Referensi (Opsional)</label>
+                                <Input
+                                  placeholder="No. Ref / Approval Code"
+                                  value={item.reference_number}
+                                  onChange={(e) => updateEditSplitItem(idx, "reference_number", e.target.value)}
+                                  className="mt-1 bg-background"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
               {/* Live Preview Kalkulasi Tagihan Baru & Rekonsiliasi Kas */}
               <div className="rounded-xl border border-orange-500/40 bg-orange-50/50 dark:bg-orange-950/30 p-3.5 text-xs space-y-2">
                 <span className="font-bold text-foreground text-[11px] uppercase tracking-wider block text-orange-600 dark:text-orange-400">
@@ -2924,6 +3457,7 @@ export default function PembayaranPage() {
         booking={selectedBookingForDetail}
         onOpenEdit={handleOpenEditModal}
         onDeleted={() => loadData()}
+        onUpdated={() => loadData()}
       />
 
       {/* POP-UP MODAL 5: CETAK STRUK BLUETOOTH / THERMAL */}

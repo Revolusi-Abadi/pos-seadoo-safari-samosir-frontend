@@ -3,6 +3,7 @@
 import {
   ArrowClockwise,
   CurrencyCircleDollar,
+  FileXls,
   Printer,
   WarningCircle,
 } from "@phosphor-icons/react"
@@ -23,6 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ApiError, getRevenueReport, type RevenueReportResponse } from "@/lib/api-client"
+import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
@@ -66,6 +68,56 @@ export default function LaporanPendapatanPage() {
     loadData(start, end, false)
   }
 
+  function handleExportExcel() {
+    if (!report) {
+      toast.error("Data laporan belum dimuat.")
+      return
+    }
+
+    exportReportToExcel({
+      filename: `Laporan_Pendapatan_${startDate}_sd_${endDate}`,
+      title: "LAPORAN PENDAPATAN & KASIR",
+      subtitle: "Rekapitulasi penerimaan kasir dan breakdown metode pembayaran",
+      period: { start: startDate, end: endDate },
+      sheets: [
+        {
+          sheetName: "Ringkasan & Metode",
+          title: "RINGKASAN PENDAPATAN & METODE BAYAR",
+          kpis: [
+            { label: "Pendapatan Terkumpul", value: formatRupiah(report.total_collected_revenue || 0) },
+            { label: "Total Void / Batal", value: formatRupiah(report.total_void_amount || 0) },
+            { label: "Jumlah Transaksi", value: `${report.payments?.length || 0} Transaksi` },
+          ],
+          headers: ["Metode Pembayaran", "Jumlah Transaksi", "Total Penerimaan (Rp)"],
+          rows: (report.method_breakdowns || []).map((m) => [
+            m.payment_method_name,
+            m.transaction_count,
+            m.total_amount,
+          ]),
+        },
+        {
+          sheetName: "Rincian Transaksi",
+          title: "RINCIAN SELURUH TRANSAKSI PEMBAYARAN",
+          headers: ["No. Transaksi", "No. Booking", "Waktu Check-In", "Tanggal Bayar", "Metode Pembayaran", "Status", "Nominal (Rp)"],
+          rows: (report.payments || []).map((p) => [
+            p.payment_number || "-",
+            p.booking?.booking_number || "-",
+            p.booking?.checked_in_at
+              ? formatWibDateTime(p.booking.checked_in_at)
+              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
+                ? formatWibDateTime(p.booking.start_time)
+                : "Belum Check-In",
+            formatWibDateTime(p.payment_date),
+            p.payment_method?.payment_method_name || "-",
+            p.status,
+            p.amount,
+          ]),
+        },
+      ],
+    })
+    toast.success("File Excel berhasil diunduh.")
+  }
+
   function handlePrintReport() {
     if (!report) {
       toast.error("Data laporan belum dimuat.")
@@ -99,23 +151,28 @@ export default function LaporanPendapatanPage() {
           headers: ["Metode Pembayaran", "Jumlah Transaksi", "Total Penerimaan"],
           rows: (report.method_breakdowns || []).map((m) => [
             m.payment_method_name,
-            `${m.transaction_count} Transaksi`,
+            m.transaction_count,
             formatRupiah(m.total_amount),
           ]),
           alignments: ["left", "center", "right"],
         },
         {
           title: "Rincian Transaksi Pembayaran",
-          headers: ["No. Transaksi", "No. Booking", "Tanggal & Waktu", "Metode", "Status", "Nominal"],
+          headers: ["No. Transaksi", "No. Booking", "Waktu Check-In", "Tanggal Bayar", "Metode", "Status", "Nominal"],
           rows: (report.payments || []).map((p) => [
             p.payment_number || "-",
             p.booking?.booking_number || "-",
+            p.booking?.checked_in_at
+              ? formatWibDateTime(p.booking.checked_in_at)
+              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
+                ? formatWibDateTime(p.booking.start_time)
+                : "Belum Check-In",
             formatWibDateTime(p.payment_date),
             p.payment_method?.payment_method_name || "-",
             p.status,
             formatRupiah(p.amount),
           ]),
-          alignments: ["left", "left", "left", "left", "center", "right"],
+          alignments: ["left", "left", "left", "left", "left", "center", "right"],
         },
       ],
     })
@@ -143,6 +200,15 @@ export default function LaporanPendapatanPage() {
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan
+            </Button>
+            <Button
+              onClick={handleExportExcel}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || !report}
+              className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <FileXls className="size-4" /> Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}
@@ -241,6 +307,20 @@ export default function LaporanPendapatanPage() {
                 className: "font-mono font-semibold text-xs text-orange-600 dark:text-orange-400",
               },
               {
+                key: "check_in_time",
+                header: "Waktu Check-In",
+                sortable: true,
+                cell: (item) => (
+                  <span className="text-xs font-medium text-foreground whitespace-nowrap">
+                    {item.booking?.checked_in_at
+                      ? formatWibDateTime(item.booking.checked_in_at)
+                      : item.booking?.status === "CHECKED_IN" || item.booking?.status === "COMPLETED"
+                        ? formatWibDateTime(item.booking.start_time)
+                        : <span className="text-amber-600 dark:text-amber-400">Belum Check-In</span>}
+                  </span>
+                ),
+              },
+              {
                 key: "method",
                 header: "Metode",
                 sortable: true,
@@ -256,8 +336,8 @@ export default function LaporanPendapatanPage() {
                 accessorKey: "payment_date",
                 sortable: true,
                 cell: (item) => (
-                  <span className="text-xs text-muted-foreground">
-                    {item.payment_date ? new Date(item.payment_date).toLocaleString("id-ID") : "-"}
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {formatWibDateTime(item.payment_date)}
                   </span>
                 ),
               },

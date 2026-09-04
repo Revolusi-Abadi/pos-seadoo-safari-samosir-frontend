@@ -2,6 +2,7 @@
 
 import {
   ArrowClockwise,
+  FileXls,
   Gauge,
   Printer,
   WarningCircle,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getUtilizationReport, type JetskiUtilizationDTO } from "@/lib/api-client"
+import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
@@ -68,8 +70,50 @@ export default function LaporanUtilisasiPage() {
   }
 
   const totalRentals = data.reduce((acc, curr) => acc + (curr.total_rentals || 0), 0)
-
   const totalEngineHours = data.reduce((acc, curr) => acc + (curr.total_engine_hours_used || 0), 0)
+  const totalFuel = data.reduce((acc, curr) => acc + (curr.total_fuel_consumed || 0), 0)
+
+  function handleExportExcel() {
+    if (data.length === 0) {
+      toast.error("Data laporan belum tersedia.")
+      return
+    }
+
+    exportReportToExcel({
+      filename: `Laporan_Utilisasi_Armada_${startDate}_sd_${endDate}`,
+      title: "LAPORAN UTILISASI ARMADA JETSKI",
+      subtitle: "Evaluasi produktivitas unit armada, total sewa, durasi operasional, dan jam mesin",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        { label: "Total Unit Armada", value: `${data.length} Jetski` },
+        { label: "Total Sesi Rental", value: `${totalRentals} Sesi` },
+        { label: "Total Jam Mesin", value: `${totalEngineHours.toFixed(1)} Jam` },
+        { label: "Total Konsumsi BBM", value: `${totalFuel.toFixed(1)} Liter` },
+      ],
+      sheetName: "Utilisasi Armada",
+      headers: [
+        "Kode Unit",
+        "Nama Armada",
+        "Status Saat Ini",
+        "Hour Meter Saat Ini (Jam)",
+        "Total Rental (Sesi)",
+        "Jam Mesin Terpakai (Jam)",
+        "Jarak Tempuh (KM)",
+        "Konsumsi BBM (Liter)",
+      ],
+      rows: data.map((j) => [
+        j.jetski_code,
+        j.jetski_name,
+        j.current_status,
+        j.current_hour_meter || 0,
+        j.total_rentals || 0,
+        Number((j.total_engine_hours_used || 0).toFixed(1)),
+        Number((j.total_kilometer_used || 0).toFixed(1)),
+        Number((j.total_fuel_consumed || 0).toFixed(1)),
+      ]),
+    })
+    toast.success("File Excel berhasil diunduh.")
+  }
 
   const columns: ColumnDef<JetskiUtilizationDTO>[] = [
     {
@@ -112,7 +156,6 @@ export default function LaporanUtilisasiPage() {
       sortable: true,
       cell: (item) => <span className="font-semibold text-foreground">{item.total_rentals}x</span>,
     },
-
     {
       key: "total_engine_hours_used",
       header: "Jam Mesin Terpakai",
@@ -213,6 +256,15 @@ export default function LaporanUtilisasiPage() {
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan
+            </Button>
+            <Button
+              onClick={handleExportExcel}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || data.length === 0}
+              className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <FileXls className="size-4" /> Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}

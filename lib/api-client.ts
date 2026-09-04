@@ -145,15 +145,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set("Authorization", `Bearer ${token}`)
   }
 
-  console.log("API request")
-  console.log("  path:", path)
-  console.log("  method:", options.method ?? "awkoakwo")
-  console.log("  headers:", Object.fromEntries(headers.entries()))
-  console.log("  body:", options.body)
-  console.log("  options:", options)
-  console.log("  URL Front-End:", window.location.href)
-
-
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
@@ -162,11 +153,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null
-
-  console.log("API response")
-  console.log("  status:", response.status)
-  console.log("  headers:", Object.fromEntries(response.headers.entries()))
-  console.log("  body:", envelope)
 
   if (!response.ok || !envelope || envelope.status === "error") {
     throw new ApiError(
@@ -260,6 +246,7 @@ export type DashboardReport = {
   revenue_today: number
   revenue_mtd: number
   revenue_ytd: number
+  unearned_revenue?: number
   booking_today: number
   active_rental: number
   available_jetski: number
@@ -330,6 +317,8 @@ export type BackofficeUser = {
   updated_at?: string | null
   updated_by?: number | null
 }
+
+export type User = BackofficeUser
 
 export type CreateUserInput = {
   username: string
@@ -740,6 +729,7 @@ export type Booking = {
   discount_amount?: number
   tax_amount?: number
   status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
+  checked_in_at?: string | null
   grand_total: number
   notes?: string | null
   details?: BookingDetail[]
@@ -749,7 +739,11 @@ export type Booking = {
   jetski_operations?: JetskiOperation[]
   parasailing_operations?: ParasailingOperation[]
   created_at?: string
+  created_by?: number | null
+  creator?: User | null
   updated_at?: string
+  updated_by?: number | null
+  updater?: User | null
 }
 
 export type CreateBookingDetailInput = {
@@ -796,7 +790,24 @@ export function createBooking(input: CreateBookingInput) {
   return apiPost<Booking>("/backoffice/bookings", input)
 }
 
-export function updateBooking(id: number, input: Partial<CreateBookingInput>) {
+export type SplitPaymentInput = {
+  payment_method_id: number
+  amount: number
+  reference_number?: string
+}
+
+export type UpdateBookingInput = Partial<CreateBookingInput> & {
+  update_payment_info?: boolean
+  payment_method_id?: number
+  payment_type?: "FULL" | "DP" | "CUSTOM"
+  payment_amount?: number
+  payment_reference?: string
+  payment_notes?: string
+  split_payments?: SplitPaymentInput[]
+  auto_refund_overpaid?: boolean
+}
+
+export function updateBooking(id: number, input: UpdateBookingInput) {
   return apiPut<Booking>(`/backoffice/bookings/${id}`, input)
 }
 
@@ -1051,6 +1062,7 @@ export type Payment = {
   booking?: Booking | null
   payment_method_id: number
   payment_method?: PaymentMethod | null
+  payment_type?: string | null
   payment_date: string
   amount: number
   reference_number?: string | null
@@ -1241,11 +1253,11 @@ export function getFuelReport(dateFrom?: string, dateTo?: string) {
   return apiGet<FuelJetskiSummary[]>(`/backoffice/reports/fuel${qs ? `?${qs}` : ""}`)
 }
 
-export function getAuditLogs(dateFrom?: string, dateTo?: string, limit = 100) {
+export function getAuditLogs(dateFrom?: string, dateTo?: string, limit?: number) {
   const search = new URLSearchParams()
   if (dateFrom) search.set("date_from", dateFrom)
   if (dateTo) search.set("date_to", dateTo)
-  search.set("limit", String(limit))
+  if (limit) search.set("limit", String(limit))
   const qs = search.toString()
   return apiGet<SystemActivityLog[]>(`/backoffice/reports/audit-logs${qs ? `?${qs}` : ""}`)
 }

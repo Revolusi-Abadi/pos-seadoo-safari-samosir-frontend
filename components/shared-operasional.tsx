@@ -20,7 +20,7 @@ import {
   Wrench,
   X,
 } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -255,54 +255,66 @@ export default function OperasionalPage({
   const [extendAmount, setExtendAmount] = useState<number>(750000)
   const [extendReason, setExtendReason] = useState<string>("Permintaan perpanjangan oleh customer")
 
-  function loadAllData() {
+  // 1. Muat Data Operasional Dinamis (Operations & Bookings) dan Master Data jika belum ada
+  async function loadAllData(forceMaster = false) {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([
-      getJetskis(),
-      getJetskiOperations(),
-      getParasailingOperations(),
-      getBookings(),
-      getCaptains(),
-      getPilotDroneJetskis(),
-      getPilotDroneParasailings(),
-    ])
-      .then(([jetskiList, jetskiOps, parasailingOps, bookingList, capList, pdjList, pdpList]) => {
-        setJetskis(jetskiList)
+    try {
+      const needMaster = forceMaster || jetskis.length === 0
+      const [jetskiOps, parasailingOps, bookingList, masterData] = await Promise.all([
+        getJetskiOperations(),
+        getParasailingOperations(),
+        getBookings(),
+        needMaster
+          ? Promise.all([
+              getJetskis().catch(() => [] as Jetski[]),
+              getCaptains().catch(() => [] as Captain[]),
+              getPilotDroneJetskis().catch(() => [] as PilotDroneJetski[]),
+              getPilotDroneParasailings().catch(() => [] as PilotDroneParasailing[]),
+            ])
+          : Promise.resolve(null),
+      ])
 
-        const combinedOps = [
-          ...(jetskiOps || []).map(o => ({ ...o, service_type: "JETSKI" })),
-          ...(parasailingOps || []).map(o => ({ ...o, service_type: "PARASAILING" }))
-        ] as any[]
+      const combinedOps = [
+        ...(jetskiOps || []).map((o) => ({ ...o, service_type: "JETSKI" })),
+        ...(parasailingOps || []).map((o) => ({ ...o, service_type: "PARASAILING" })),
+      ] as any[]
 
-        // Simpan seluruh operasi (IN_USE dan COMPLETED) untuk perhitungan akurat sisa wahana
-        setOperations(combinedOps)
+      setOperations(combinedOps)
+      setActiveBookings(bookingList || [])
 
-        setActiveBookings(bookingList)
-        setCaptains(capList || [])
-        setPilotDroneJetskis(pdjList || [])
-        setPilotDroneParasailings(pdpList || [])
-        setLastUpdated(
-          new Date().toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          })
-        )
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data operasional dari API."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+      if (masterData) {
+        const [jetskiList, capList, pdjList, pdpList] = masterData
+        if (jetskiList && jetskiList.length > 0) setJetskis(jetskiList)
+        if (capList && capList.length > 0) setCaptains(capList)
+        if (pdjList && pdjList.length > 0) setPilotDroneJetskis(pdjList)
+        if (pdpList && pdpList.length > 0) setPilotDroneParasailings(pdpList)
+      }
+
+      setLastUpdated(
+        new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      )
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal memuat data operasional dari API."
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
+  // Mount Guard untuk mencegah React Strict Mode double-fetching saat inisialisasi awal
+  const didMountRef = useRef(false)
   useEffect(() => {
-    loadAllData()
+    if (!didMountRef.current) {
+      didMountRef.current = true
+      loadAllData()
+    }
   }, [])
 
   const [checkInServiceFilter, setCheckInServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING">(type)
@@ -1680,9 +1692,9 @@ export default function OperasionalPage({
             <Button
               variant="outline"
               size="sm"
-              onClick={loadAllData}
+              onClick={() => loadAllData()}
               disabled={isLoading}
-              className="gap-1.5"
+              className="gap-1.5 cursor-pointer"
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan Status

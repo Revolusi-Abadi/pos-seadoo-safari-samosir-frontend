@@ -2,6 +2,7 @@
 
 import {
   ArrowClockwise,
+  FileXls,
   Printer,
   ShieldCheck,
   WarningCircle,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getAuditLogs, type SystemActivityLog } from "@/lib/api-client"
+import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
@@ -64,6 +66,43 @@ export default function LaporanAuditPage() {
     setStartDate(start)
     setEndDate(end)
     loadData(start, end, false)
+  }
+
+  function handleExportExcel() {
+    if (data.length === 0) {
+      toast.error("Data log audit belum tersedia.")
+      return
+    }
+
+    exportReportToExcel({
+      filename: `Laporan_Audit_Log_${startDate}_sd_${endDate}`,
+      title: "AUDIT ACTIVITY LOG SISTEM",
+      subtitle: "Rekam jejak seluruh aktivitas sistem, perubahan data, dan aksi pengguna",
+      period: { start: startDate, end: endDate },
+      kpis: [
+        { label: "Total Aktivitas", value: `${data.length} Log Tercatat` },
+      ],
+      sheetName: "Audit Trail Log",
+      headers: [
+        "Waktu & Tanggal",
+        "Pengguna / User",
+        "Kode Aktivitas",
+        "Entitas / Modul",
+        "ID Entitas",
+        "IP Address",
+        "Keterangan / Rincian",
+      ],
+      rows: data.map((log) => [
+        formatWibDateTime(log.created_at),
+        log.user?.user_name || log.user?.username || `User #${log.user_id || "System"}`,
+        log.activity_code,
+        log.entity_type,
+        log.entity_id || "-",
+        log.ip_address || "-",
+        log.details || "-",
+      ]),
+    })
+    toast.success("File Excel berhasil diunduh.")
   }
 
   const columns: ColumnDef<SystemActivityLog>[] = [
@@ -167,7 +206,7 @@ export default function LaporanAuditPage() {
             <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">LAPORAN & AUDIT</p>
             <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Audit Activity Log</h1>
             <p className="text-muted-foreground">
-              Rekam jejak seluruh aktivitas sistem, perubahan data, aksi pengguna, dan audit keamanan operasional.
+              Rekam jejak seluruh aktivitas sistem, perubahan data, transaksi, dan aksi pengguna backoffice.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -180,6 +219,15 @@ export default function LaporanAuditPage() {
             >
               <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
               Segarkan
+            </Button>
+            <Button
+              onClick={handleExportExcel}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || data.length === 0}
+              className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <FileXls className="size-4" /> Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}

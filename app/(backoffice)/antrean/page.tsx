@@ -17,7 +17,7 @@ import {
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
@@ -139,8 +139,12 @@ export default function AntreanPage() {
       })
   }
 
+  const didMountRef = useRef(false)
   useEffect(() => {
-    loadData()
+    if (!didMountRef.current) {
+      didMountRef.current = true
+      loadData()
+    }
   }, [])
 
   // Filter out completed, cancelled, or draft bookings, and those already in use
@@ -574,6 +578,7 @@ export default function AntreanPage() {
         onOpenChange={setDetailModalOpen}
         booking={selectedBookingForDetail}
         onDeleted={() => loadData(true)}
+        onUpdated={() => loadData(true)}
       />
 
       {/* Alert / Dialog Konfirmasi Hapus Booking Langsung Khusus Admin */}
