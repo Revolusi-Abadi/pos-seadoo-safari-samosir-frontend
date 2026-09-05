@@ -1,10 +1,10 @@
 pipeline {
     agent any
 
-    environment {
-        // Node.js environment & Build variables
-        NODE_ENV = 'production'
-    }
+    // environment {
+    //     // Node.js environment & Build variables
+    //     NODE_ENV = 'production'
+    // }
 
     stages {
         stage('Checkout') {
