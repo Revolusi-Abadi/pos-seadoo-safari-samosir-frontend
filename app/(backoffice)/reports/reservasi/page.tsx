@@ -5,6 +5,7 @@ import {
   Eye,
   FileText,
   FileXls,
+  Funnel,
   Printer,
   WarningCircle,
 } from "@phosphor-icons/react"
@@ -26,6 +27,7 @@ import { cn, formatRupiah, formatWibDate, formatWibTime, getFirstDayOfCurrentMon
 export default function LaporanReservasiPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
   const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
+  const [selectedStatus, setSelectedStatus] = useState<string>("ALL")
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -34,11 +36,13 @@ export default function LaporanReservasiPage() {
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<Booking | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
 
-  function loadData(sDate: string, eDate: string, isManual = false) {
+  function loadData(sDate: string, eDate: string, status = selectedStatus, isManual = false) {
     setIsLoading(true)
     setError(null)
 
-    getBookingReport(sDate, eDate)
+    const statusParam = status === "ALL" ? undefined : status
+
+    getBookingReport(sDate, eDate, statusParam)
       .then((res) => {
         setReport(res)
         setLastUpdated(
@@ -63,13 +67,28 @@ export default function LaporanReservasiPage() {
   }
 
   useEffect(() => {
-    loadData(startDate, endDate)
+    loadData(startDate, endDate, selectedStatus)
   }, [])
 
   function handleDateRangeChange(start: string, end: string) {
     setStartDate(start)
     setEndDate(end)
-    loadData(start, end, false)
+    loadData(start, end, selectedStatus, false)
+  }
+
+  function handleStatusChange(newStatus: string) {
+    setSelectedStatus(newStatus)
+    loadData(startDate, endDate, newStatus, false)
+  }
+
+  const STATUS_LABELS: Record<string, string> = {
+    ALL: "Semua Status",
+    UNPAID: "Belum Bayar (Draft)",
+    DP: "Sudah DP (Uang Muka)",
+    PAID_UNCHECKED: "Lunas (Belum Check-In)",
+    CHECKED_IN: "Sedang Check-In",
+    COMPLETED: "Selesai",
+    CANCELLED: "Dibatalkan",
   }
 
   function handleExportExcel() {
@@ -78,10 +97,13 @@ export default function LaporanReservasiPage() {
       return
     }
 
+    const statusSuffix = selectedStatus !== "ALL" ? `_${selectedStatus}` : ""
+    const statusSubtitle = selectedStatus !== "ALL" ? ` - Status: ${STATUS_LABELS[selectedStatus] || selectedStatus}` : ""
+
     exportReportToExcel({
-      filename: `Laporan_Reservasi_${startDate}_sd_${endDate}`,
+      filename: `Laporan_Reservasi_${startDate}_sd_${endDate}${statusSuffix}`,
       title: "LAPORAN RESERVASI & BOOKING SEWA",
-      subtitle: "Rekapitulasi seluruh pemesanan sewa jetski dan durasi bermain",
+      subtitle: `Rekapitulasi seluruh pemesanan sewa jetski dan durasi bermain${statusSubtitle}`,
       period: { start: startDate, end: endDate },
       kpis: [
         { label: "Total Reservasi", value: `${report.total_bookings || 0} Booking` },
@@ -227,9 +249,11 @@ export default function LaporanReservasiPage() {
       return
     }
 
+    const statusSubtitle = selectedStatus !== "ALL" ? ` - Status: ${STATUS_LABELS[selectedStatus] || selectedStatus}` : ""
+
     printReportDocument({
       title: "Laporan Reservasi & Booking",
-      subtitle: "Rekapitulasi seluruh transaksi pemesanan sewa armada jetski",
+      subtitle: `Rekapitulasi seluruh transaksi pemesanan sewa armada jetski${statusSubtitle}`,
       period: { start: startDate, end: endDate },
       kpis: [
         {
@@ -287,7 +311,7 @@ export default function LaporanReservasiPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadData(startDate, endDate, true)}
+              onClick={() => loadData(startDate, endDate, selectedStatus, true)}
               disabled={isLoading}
               className="gap-1.5"
             >
@@ -344,7 +368,7 @@ export default function LaporanReservasiPage() {
         />
       </MetricCardGrid>
 
-      {/* Data Table dengan Built-in Date Range Filter */}
+      {/* Data Table dengan Built-in Date Range Filter & Status Filter */}
       <DataTable
         title="Daftar Reservasi & Booking Sewa"
         lastUpdated={lastUpdated}
@@ -356,10 +380,33 @@ export default function LaporanReservasiPage() {
         startDate={startDate}
         endDate={endDate}
         onDateRangeChange={handleDateRangeChange}
+        filters={[
+          {
+            key: "status",
+            label: "Status Booking",
+            icon: <Funnel className="size-3.5 text-orange-500" />,
+            value: selectedStatus,
+            onChange: handleStatusChange,
+            width: "w-56",
+            options: [
+              { label: "Semua Status", value: "ALL" },
+              { label: "Belum Bayar (Draft)", value: "UNPAID" },
+              { label: "Sudah DP (Uang Muka)", value: "DP" },
+              { label: "Lunas (Belum Check-In)", value: "PAID_UNCHECKED" },
+              { label: "Sedang Check-In", value: "CHECKED_IN" },
+              { label: "Selesai (Completed)", value: "COMPLETED" },
+              { label: "Dibatalkan (Cancelled)", value: "CANCELLED" },
+            ],
+          },
+        ]}
+        onResetFilters={() => {
+          setSelectedStatus("ALL")
+          loadData(startDate, endDate, "ALL", false)
+        }}
         searchPlaceholder="Cari nomor booking atau nama pelanggan..."
         searchableKey={(item) => `${item.booking_number} ${item.customer?.customer_name || ""}`}
         emptyTitle="Tidak Ada Transaksi Reservasi"
-        emptyDescription="Tidak ada data reservasi tercatat pada rentang tanggal yang dipilih."
+        emptyDescription="Tidak ada data reservasi tercatat pada rentang tanggal atau status yang dipilih."
       />
 
       {/* MODAL POP-UP: DETAIL LENGKAP RESERVASI */}
