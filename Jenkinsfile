@@ -37,10 +37,10 @@ pipeline {
                 // 1. Menyalin file ke folder deployment
                 sh 'rsync -a --delete --exclude=".git" ./ /opt/pos-frontend/'
                 
-                // 2. Pindah direktori menggunakan 'cd' di dalam 'sh', BUKAN dengan dir()
+                // 2. Gunakan npx untuk memanggil pm2
                 sh '''
                     cd /opt/pos-frontend
-                    pm2 restart pos-frontend || pm2 start npm --name "pos-frontend" -- start
+                    npx -y pm2 restart pos-frontend || npx -y pm2 start npm --name "pos-frontend" -- start
                 '''
             }
         }
