@@ -34,14 +34,14 @@ pipeline {
 
         stage('Deploy to Server') {
             steps {
-                // 1. Menyalin seluruh file hasil build ke folder deployment permanen.
-                // exclude .git agar folder riwayat git tidak ikut tersalin dan membebani server
+                // 1. Menyalin file ke folder deployment
                 sh 'rsync -a --delete --exclude=".git" ./ /opt/pos-frontend/'
-
-                // 2. Pindah ke direktori deployment dan jalankan/restart aplikasi menggunakan PM2
-                dir('/opt/pos-frontend') {
-                    sh 'pm2 restart pos-frontend || pm2 start npm --name "pos-frontend" -- start'
-                }
+                
+                // 2. Pindah direktori menggunakan 'cd' di dalam 'sh', BUKAN dengan dir()
+                sh '''
+                    cd /opt/pos-frontend
+                    pm2 restart pos-frontend || pm2 start npm --name "pos-frontend" -- start
+                '''
             }
         }
     }
