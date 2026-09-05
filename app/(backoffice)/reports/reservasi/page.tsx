@@ -102,6 +102,8 @@ export default function LaporanReservasiPage() {
         "Diskon (Rp)",
         "Biaya Tambahan (Rp)",
         "Total Tagihan (Rp)",
+        "Dibuat Oleh",
+        "Terakhir Diedit",
       ],
       rows: (report.bookings || []).map((b) => [
         b.booking_number || "-",
@@ -115,6 +117,8 @@ export default function LaporanReservasiPage() {
         b.discount_amount,
         b.additional_fee,
         b.grand_total,
+        b.creator?.user_name || b.creator?.username || (b.created_by ? `User #${b.created_by}` : "-"),
+        b.updater?.user_name || b.updater?.username || (b.updated_by ? `User #${b.updated_by}` : "-"),
       ]),
     })
     toast.success("File Excel berhasil diunduh.")
@@ -157,6 +161,29 @@ export default function LaporanReservasiPage() {
           {formatWibTime(item.start_time)} - {formatWibTime(item.end_time)} WIB
         </span>
       ),
+    },
+    {
+      key: "creator",
+      header: "Petugas",
+      sortable: true,
+      cell: (item) => {
+        const creatorName = item.creator?.user_name || item.creator?.username || (item.created_by ? `User #${item.created_by}` : "-")
+        const updaterName = item.updater?.user_name || item.updater?.username || (item.updated_by ? `User #${item.updated_by}` : null)
+        const isEdited = updaterName && item.updated_by && item.created_by !== item.updated_by
+
+        return (
+          <div className="space-y-0.5 min-w-[100px]">
+            <span className="font-medium text-foreground text-xs block">
+              {creatorName}
+            </span>
+            {isEdited ? (
+              <span className="text-[10px] text-muted-foreground block">
+                Edit: {updaterName}
+              </span>
+            ) : null}
+          </div>
+        )
+      },
     },
     {
       key: "status",
