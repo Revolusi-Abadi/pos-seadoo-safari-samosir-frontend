@@ -1304,13 +1304,24 @@ export default function ReservasiPage() {
                               </SelectContent>
                             </Select>
                           </div>
+
+                          {/* bagian fix quantity form */}
                           <div className="sm:col-span-4">
-                            <label className="text-xs font-semibold text-muted-foreground">Quantity (Unit) *</label>
+                            <label className="text-xs font-semibold text-muted-foreground">
+                              Quantity (Unit) *
+                            </label>
+
                             <Input
                               type="number"
-                              min="1"
+                              min="0"
                               value={row.quantity}
-                              onChange={(e) => updateJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                              onChange={(e) =>
+                                updateJetskiRow(
+                                  row.id,
+                                  "quantity",
+                                  e.target.value === "" ? "" : parseInt(e.target.value, 10)
+                                )
+                              }
                               className="mt-1 font-mono font-bold bg-card"
                             />
                           </div>
@@ -1485,13 +1496,25 @@ export default function ReservasiPage() {
                                 </SelectContent>
                               </Select>
                             </div>
+                            {/* fix droneJetski */}
                             <div className="sm:col-span-4">
-                              <label className="text-xs font-semibold text-muted-foreground">Quantity (Sesi) *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">
+                                Quantity (Sesi) *
+                              </label>
+
                               <Input
                                 type="number"
-                                min="1"
+                                min="0"
                                 value={row.quantity}
-                                onChange={(e) => updateDroneJetskiRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                onChange={(e) =>
+                                  updateDroneJetskiRow(
+                                    row.id,
+                                    "quantity",
+                                    e.target.value === ""
+                                      ? ""
+                                      : parseInt(e.target.value, 10)
+                                  )
+                                }
                                 className="mt-1 font-mono font-bold bg-card"
                               />
                             </div>
@@ -1634,9 +1657,9 @@ export default function ReservasiPage() {
                             <label className="text-xs font-semibold text-muted-foreground">Quantity (Tiket) *</label>
                             <Input
                               type="number"
-                              min="1"
+                              min="0"
                               value={row.quantity}
-                              onChange={(e) => updateParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                              onChange={(e) => updateParasailingRow(row.id, "quantity", e.target.value === "" ? "" : parseInt(e.target.value, 10))}
                               className="mt-1 h-9 font-mono font-bold bg-card"
                             />
                           </div>
@@ -1773,12 +1796,21 @@ export default function ReservasiPage() {
                               </Select>
                             </div>
                             <div className="sm:col-span-4">
-                              <label className="text-xs font-semibold text-muted-foreground">Quantity (Sesi) *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">
+                                Quantity (Sesi) *
+                              </label>
+
                               <Input
                                 type="number"
-                                min="1"
+                                min="0"
                                 value={row.quantity}
-                                onChange={(e) => updateDroneParasailingRow(row.id, "quantity", Math.max(1, parseInt(e.target.value) || 1))}
+                                onChange={(e) =>
+                                  updateDroneParasailingRow(
+                                    row.id,
+                                    "quantity",
+                                    e.target.value === "" ? "" : Number(e.target.value)
+                                  )
+                                }
                                 className="mt-1 h-9 font-mono font-bold bg-card"
                               />
                             </div>
