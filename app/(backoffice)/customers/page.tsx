@@ -7,7 +7,7 @@ import {
   Users,
   WarningCircle,
 } from "@phosphor-icons/react"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
@@ -15,15 +15,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { PermissionGate } from "@/components/permission-gate"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { ApiError, getCustomers, type Customer } from "@/lib/api-client"
+import { useCustomersQuery } from "@/hooks/use-queries"
+import { ApiError, type Customer } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
@@ -34,33 +28,34 @@ const statusFilterOptions = [
 ] as const
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const {
+    data: customers = [],
+    isLoading,
+    isFetching,
+    error: queryError,
+    refetch,
+  } = useCustomersQuery()
+
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
 
-  function loadData(isManual = false) {
-    setIsLoading(true)
-    setError(null)
+  const error = queryError instanceof ApiError
+    ? queryError.message
+    : queryError
+    ? "Gagal memuat data pelanggan."
+    : null
 
-    getCustomers()
-      .then((data) => {
-        setCustomers(data)
-        if (isManual) {
-          toast.success("Data pelanggan berhasil diperbarui.")
-        }
-      })
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data pelanggan."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => setIsLoading(false))
+  async function handleRefresh() {
+    try {
+      const res = await refetch()
+      if (res.isSuccess) {
+        toast.success("Data pelanggan berhasil diperbarui.")
+      } else {
+        toast.error("Gagal memuat data pelanggan.")
+      }
+    } catch {
+      toast.error("Gagal memuat data pelanggan.")
+    }
   }
-
-  useEffect(() => {
-    loadData()
-  }, [])
 
   const filteredCustomers = useMemo(() => {
     if (statusFilter === "ALL") return customers
@@ -156,11 +151,11 @@ export default function CustomersPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadData(true)}
-              disabled={isLoading}
+              onClick={handleRefresh}
+              disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
               Segarkan Data
             </Button>
           </div>

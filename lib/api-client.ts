@@ -72,7 +72,13 @@ export function isTokenExpired(exp: number) {
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null
-  const token = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  let token = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+  if (!token) {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${TOKEN_STORAGE_KEY}=([^;]*)`))
+    if (match) {
+      token = decodeURIComponent(match[1])
+    }
+  }
   if (!token) return null
   const user = getSessionUser()
   if (user && isTokenExpired(user.exp)) {
@@ -100,6 +106,7 @@ export function setSession(token: string, outletId: number | null) {
   }
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token)
   window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
+  document.cookie = `${TOKEN_STORAGE_KEY}=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`
   window.dispatchEvent(new Event(SESSION_EVENT))
 }
 
@@ -124,6 +131,7 @@ export function clearSession() {
   if (typeof window === "undefined") return
   window.localStorage.removeItem(TOKEN_STORAGE_KEY)
   window.localStorage.removeItem(USER_STORAGE_KEY)
+  document.cookie = `${TOKEN_STORAGE_KEY}=; path=/; max-age=0; SameSite=Lax`
   window.dispatchEvent(new Event(SESSION_EVENT))
 }
 
