@@ -1215,6 +1215,8 @@ export type SystemActivityLog = {
   activity_code: string
   entity_type: string
   entity_id: number
+  before_data?: Record<string, unknown> | string | null
+  after_data?: Record<string, unknown> | string | null
   ip_address?: string | null
   details?: string | null
   created_at: string
