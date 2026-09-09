@@ -270,6 +270,7 @@ export default function LaporanAuditPage() {
         "Pengguna / User",
         "Kode Aktivitas",
         "Entitas / Modul",
+        "Nomor Dokumen",
         "ID Entitas",
         "Data Sebelum (Before)",
         "Data Sesudah (After)",
@@ -284,6 +285,7 @@ export default function LaporanAuditPage() {
           log.user?.user_name || log.user?.username || `User #${log.user_id || "System"}`,
           log.activity_code,
           log.entity_type,
+          log.entity_code || "-",
           log.entity_id || "-",
           before ? JSON.stringify(before) : "-",
           after ? JSON.stringify(after) : "-",
@@ -362,13 +364,20 @@ export default function LaporanAuditPage() {
     },
     {
       key: "entity_type",
-      header: "Entitas Terkait",
+      header: "Entitas / Dokumen",
       accessorKey: "entity_type",
       sortable: true,
       cell: (item) => (
-        <span className="font-mono text-xs text-foreground">
-          {item.entity_type} #{item.entity_id}
-        </span>
+        <div className="flex flex-col">
+          <span className="font-mono text-xs font-semibold text-foreground">
+            {item.entity_code || `${item.entity_type} #${item.entity_id}`}
+          </span>
+          {item.entity_code ? (
+            <span className="font-mono text-[10px] text-muted-foreground">
+              {item.entity_type} #{item.entity_id}
+            </span>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -435,7 +444,7 @@ export default function LaporanAuditPage() {
       sections: [
         {
           title: "Daftar Aktivitas Audit",
-          headers: ["Waktu", "Pengguna (User)", "Aktivitas", "Modul / Entitas", "Data Sebelum", "Data Sesudah", "Keterangan"],
+          headers: ["Waktu", "Pengguna (User)", "Aktivitas", "Modul / Entitas", "No. Dokumen", "Data Sebelum", "Data Sesudah", "Keterangan"],
           rows: filteredData.map((log) => {
             const before = parseAuditPayload(log.before_data)
             const after = parseAuditPayload(log.after_data)
@@ -447,12 +456,13 @@ export default function LaporanAuditPage() {
               log.user?.user_name || log.user?.username || `User #${log.user_id || "System"}`,
               log.activity_code,
               `${log.entity_type} #${log.entity_id}`,
+              log.entity_code || "-",
               beforeText,
               afterText,
               log.details || "-",
             ]
           }),
-          alignments: ["left", "left", "left", "left", "left", "left", "left"],
+          alignments: ["left", "left", "left", "left", "left", "left", "left", "left"],
         },
       ],
     })
@@ -555,11 +565,11 @@ export default function LaporanAuditPage() {
           setSelectedEntityType("ALL")
         }}
         onRowClick={(item) => setSelectedLog(item)}
-        searchPlaceholder="Cari kode aktivitas, entitas, user, isi data, atau keterangan..."
+        searchPlaceholder="Cari nomor booking/dokumen, aktivitas, modul, user, isi data..."
         searchableKey={(item) => {
           const b = typeof item.before_data === "string" ? item.before_data : JSON.stringify(item.before_data || "")
           const a = typeof item.after_data === "string" ? item.after_data : JSON.stringify(item.after_data || "")
-          return `${item.activity_code} ${item.entity_type} ${item.entity_id} ${item.details || ""} ${item.user?.username || ""} ${item.user?.user_name || ""} ${b} ${a}`
+          return `${item.activity_code} ${item.entity_type} ${item.entity_id} ${item.entity_code || ""} ${item.details || ""} ${item.user?.username || ""} ${item.user?.user_name || ""} ${b} ${a}`
         }}
         emptyTitle="Belum Ada Log Aktivitas"
         emptyDescription="Tidak ditemukan rekam jejak aktivitas sistem yang sesuai dengan filter atau periode tanggal ini."

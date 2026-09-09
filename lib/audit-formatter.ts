@@ -21,6 +21,7 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   // Booking Fields
   booking_id: "ID Booking",
   booking_number: "Nomor Booking",
+  entity_code: "Nomor Dokumen / Kode Entitas",
   customer_id: "ID Pelanggan",
   customer_name: "Nama Pelanggan",
   booking_date: "Tanggal Reservasi",
@@ -339,10 +340,11 @@ export function generateAuditNarrativeStory(
   entityType: string,
   entityId: number | string,
   createdAt: string,
-  diffs: HumanReadableDiff[]
+  diffs: HumanReadableDiff[],
+  entityCode?: string | null
 ): string {
   const actor = userName || "Petugas Sistem"
-  const target = `${entityType} #${entityId || "-"}`
+  const target = entityCode ? `${entityType} #${entityCode}` : `${entityType} #${entityId || "-"}`
   const timeStr = formatWibDateTime(createdAt)
 
   if (activityCode === "BOOKING_UPDATE" || (entityType === "BOOKING" && diffs.length > 0)) {
