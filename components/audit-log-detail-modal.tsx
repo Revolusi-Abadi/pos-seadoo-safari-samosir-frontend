@@ -507,4 +507,3 @@ export function AuditLogDetailModal({
     </Dialog>
   )
 }
-
