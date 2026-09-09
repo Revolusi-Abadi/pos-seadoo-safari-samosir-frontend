@@ -1215,6 +1215,7 @@ export type SystemActivityLog = {
   activity_code: string
   entity_type: string
   entity_id: number
+  entity_code?: string | null
   before_data?: Record<string, unknown> | string | null
   after_data?: Record<string, unknown> | string | null
   ip_address?: string | null
@@ -1255,11 +1256,21 @@ export function getFuelReport(dateFrom?: string, dateTo?: string) {
   return apiGet<FuelJetskiSummary[]>(`/backoffice/reports/fuel${qs ? `?${qs}` : ""}`)
 }
 
-export function getAuditLogs(dateFrom?: string, dateTo?: string, limit?: number) {
+export function getAuditLogs(
+  dateFrom?: string,
+  dateTo?: string,
+  limit?: number,
+  activityCode?: string,
+  entityType?: string,
+  entityCode?: string
+) {
   const search = new URLSearchParams()
   if (dateFrom) search.set("date_from", dateFrom)
   if (dateTo) search.set("date_to", dateTo)
   if (limit) search.set("limit", String(limit))
+  if (activityCode && activityCode !== "ALL") search.set("activity_code", activityCode)
+  if (entityType && entityType !== "ALL") search.set("entity_type", entityType)
+  if (entityCode && entityCode.trim() !== "") search.set("entity_code", entityCode.trim())
   const qs = search.toString()
   return apiGet<SystemActivityLog[]>(`/backoffice/reports/audit-logs${qs ? `?${qs}` : ""}`)
 }

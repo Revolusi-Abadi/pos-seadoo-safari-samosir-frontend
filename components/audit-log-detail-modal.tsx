@@ -98,7 +98,8 @@ export function AuditLogDetailModal({
       log.entity_type,
       log.entity_id,
       log.created_at,
-      readableDiffs
+      readableDiffs,
+      log.entity_code
     )
   }, [log, readableDiffs])
 
@@ -130,6 +131,11 @@ export function AuditLogDetailModal({
             >
               {log.activity_code}
             </Badge>
+            {log.entity_code ? (
+              <Badge variant="secondary" className="font-mono text-xs px-2.5 py-0.5">
+                {log.entity_code}
+              </Badge>
+            ) : null}
             <span className="text-xs text-muted-foreground font-mono">
               Log ID #{log.log_id}
             </span>
@@ -138,7 +144,7 @@ export function AuditLogDetailModal({
             Detail Snapshot Perubahan Data
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Rekam jejak mutasi data pada modul {log.entity_type} (ID: #{log.entity_id})
+            Rekam jejak mutasi data pada modul {log.entity_type} {log.entity_code ? `(${log.entity_code})` : `(ID: #${log.entity_id})`}
           </DialogDescription>
         </DialogHeader>
 
@@ -160,9 +166,9 @@ export function AuditLogDetailModal({
             </p>
           </div>
           <div>
-            <p className="text-muted-foreground font-medium">Entitas & Target ID</p>
-            <p className="font-mono font-semibold text-foreground mt-0.5">
-              {log.entity_type} #{log.entity_id}
+            <p className="text-muted-foreground font-medium">Entitas & Nomor Dokumen</p>
+            <p className="font-mono font-semibold text-foreground mt-0.5 truncate" title={log.entity_code || `${log.entity_type} #${log.entity_id}`}>
+              {log.entity_code ? `${log.entity_code}` : `${log.entity_type} #${log.entity_id}`}
             </p>
           </div>
           <div>
@@ -185,14 +191,14 @@ export function AuditLogDetailModal({
               className="text-xs gap-1.5 font-semibold transition-all data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs data-active:font-bold"
             >
               <FileText className="size-3.5" />
-              <span>Ringkasan Visual (User-Friendly)</span>
+              <span>Ringkasan Visual</span>
             </TabsTrigger>
             <TabsTrigger
               value="json"
               className="text-xs gap-1.5 font-semibold transition-all data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs data-active:font-bold"
             >
               <Code className="size-3.5" />
-              <span>Mode JSON (Developer)</span>
+              <span>Mode JSON</span>
             </TabsTrigger>
           </TabsList>
 

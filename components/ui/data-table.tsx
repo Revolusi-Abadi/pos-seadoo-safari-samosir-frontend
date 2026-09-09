@@ -102,14 +102,17 @@ export type DataTableProps<T> = {
   // Built-in Date Range Filter
   showDateFilter?: boolean
   dateFilterLabel?: string
+  startDateLabel?: string
+  endDateLabel?: string
   dateKey?: keyof T | ((item: T) => string | Date | undefined | null)
   startDate?: string
   endDate?: string
   onDateRangeChange?: (startDate: string, endDate: string) => void
+  searchLabel?: string
 }
 
 /**
- * Komponen Dropdown Filter Terstandarisasi untuk DataTable & Toolbar
+ * Komponen Dropdown Filter Terstandarisasi untuk DataTable & Toolbar dengan Desain Notched Top-Border Label
  */
 export function DataTableSelectFilter({
   label,
@@ -131,45 +134,43 @@ export function DataTableSelectFilter({
   ariaLabel?: string
 }) {
   return (
-    <Select
-      value={value}
-      onValueChange={(val) => {
-        if (val !== undefined && val !== null) {
-          onChange(String(val))
-        }
-      }}
-    >
-      <SelectTrigger
-        className={cn(
-          "h-9 text-xs font-medium bg-card border-border/80 rounded-lg shadow-2xs hover:bg-muted/50 transition-colors gap-1.5",
-          width,
-          className
-        )}
-        aria-label={ariaLabel || label || "Filter data"}
+    <div className={cn("relative inline-flex flex-col pt-1.5", width, className)}>
+      {label ? (
+        <span className="absolute top-0 left-2.5 z-10 px-1 text-[10px] font-medium tracking-tight text-muted-foreground bg-card pointer-events-none select-none rounded-xs">
+          {label}
+        </span>
+      ) : null}
+      <Select
+        value={value}
+        onValueChange={(val) => {
+          if (val !== undefined && val !== null) {
+            onChange(String(val))
+          }
+        }}
       >
-        <div className="flex items-center gap-1.5 truncate">
-          {icon ? <span className="shrink-0 text-muted-foreground">{icon}</span> : null}
-          <SelectValue placeholder={label || "Pilih filter"} />
-        </div>
-      </SelectTrigger>
-      <SelectContent className="text-xs">
-        {options.map((opt) => (
-          <SelectItem key={opt.value} value={opt.value} className="text-xs">
-            <div className="flex items-center justify-between w-full gap-2">
-              <div className="flex items-center gap-1.5 truncate">
-                {opt.icon ? <span className="shrink-0 text-muted-foreground">{opt.icon}</span> : null}
-                <span>{opt.label}</span>
-              </div>
+        <SelectTrigger
+          className="h-9.5 text-xs font-medium bg-card border-border/80 rounded-lg shadow-2xs hover:bg-muted/30 focus:border-primary focus:ring-1 focus:ring-primary/40 transition-colors gap-1.5 w-full"
+          aria-label={ariaLabel || label || "Filter data"}
+        >
+          <div className="flex items-center gap-1.5 truncate">
+            {icon ? <span className="shrink-0 text-muted-foreground">{icon}</span> : null}
+            <SelectValue placeholder={label || "Pilih filter"} />
+          </div>
+        </SelectTrigger>
+        <SelectContent className="text-xs min-w-[200px]">
+          {options.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value} className="text-xs py-1.5 cursor-pointer">
+              <span className="truncate text-left">{opt.label}</span>
               {opt.badgeCount !== undefined ? (
-                <Badge variant="outline" className="text-[10px] px-1 py-0 font-mono shrink-0">
+                <span className="inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1.5 text-[10px] font-mono font-medium rounded-full bg-muted/80 text-muted-foreground border border-border/60 shrink-0 tabular-nums ml-2">
                   {opt.badgeCount}
-                </Badge>
+                </span>
               ) : null}
-            </div>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
 
@@ -183,6 +184,7 @@ export function DataTable<T extends Record<string, any>>({
   isLoading = false,
   searchPlaceholder = "Cari data...",
   searchableKey,
+  searchLabel,
   filters,
   filterSlot,
   onResetFilters,
@@ -204,6 +206,8 @@ export function DataTable<T extends Record<string, any>>({
 
   showDateFilter = false,
   dateFilterLabel,
+  startDateLabel,
+  endDateLabel,
   dateKey,
   startDate: externalStartDate,
   endDate: externalEndDate,
@@ -494,49 +498,71 @@ export function DataTable<T extends Record<string, any>>({
         </CardHeader>
       ) : null}
 
-      <CardContent className="space-y-3 px-4 sm:px-6 py-3.5">
+      <CardContent className="space-y-3.5 px-4 sm:px-6 py-3.5">
         {/* Toolbar: Search, Date Filter, and Custom Filters */}
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1 max-w-md">
-            <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value)
-                setCurrentPage(1)
-              }}
-              placeholder={searchPlaceholder}
-              className="pl-9 text-xs sm:text-sm h-9"
-              aria-label="Cari data tabel"
-            />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          {/* Search Input */}
+          <div className="relative flex-1 max-w-md pt-1.5">
+            {searchLabel ? (
+              <span className="absolute top-0 left-2.5 z-10 px-1 text-[10px] font-medium tracking-tight text-muted-foreground bg-card pointer-events-none select-none rounded-xs">
+                {searchLabel}
+              </span>
+            ) : null}
+            <div className="relative">
+              <MagnifyingGlass className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setCurrentPage(1)
+                }}
+                placeholder={searchPlaceholder}
+                className="pl-9 pr-8 text-xs sm:text-sm h-9.5 bg-card border-border/80 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg shadow-2xs w-full"
+                aria-label="Cari data tabel"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded-full cursor-pointer"
+                  title="Bersihkan pencarian"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Built-in Date Range Filter */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Built-in Date Range Filter (Terpisah menjadi 2 Filter Mandiri dengan Notched Label) */}
             {showDateFilter ? (
-              <div className="flex flex-wrap items-center gap-1.5 bg-muted/40 p-1 rounded-lg border border-border/60">
-                <span className="text-xs font-medium text-muted-foreground px-1.5 flex items-center gap-1">
-                  <CalendarBlank className="size-3.5 text-orange-500" />
-                  {dateFilterLabel || "Periode:"}
-                </span>
-                <div className="w-36">
+              <>
+                {/* Filter Periode Awal */}
+                <div className="relative inline-flex flex-col pt-1.5 w-44">
+                  <span className="absolute top-0 left-2.5 z-10 px-1 text-[10px] font-medium tracking-tight text-muted-foreground bg-card pointer-events-none select-none rounded-xs">
+                    {startDateLabel || "Periode Awal"}
+                  </span>
                   <DatePicker
                     value={internalStartDate ? new Date(internalStartDate + "T00:00:00") : undefined}
                     onChange={handleStartDateChange}
-                    placeholder="Mulai"
-                    className="h-8 text-xs py-0"
+                    placeholder="Pilih Tanggal Mulai"
+                    className="h-9.5 text-xs bg-card border-border/80 hover:bg-muted/30 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg shadow-2xs"
                   />
                 </div>
-                <span className="text-xs text-muted-foreground">-</span>
-                <div className="w-36">
+
+                {/* Filter Periode Akhir */}
+                <div className="relative inline-flex flex-col pt-1.5 w-44">
+                  <span className="absolute top-0 left-2.5 z-10 px-1 text-[10px] font-medium tracking-tight text-muted-foreground bg-card pointer-events-none select-none rounded-xs">
+                    {endDateLabel || "Periode Akhir"}
+                  </span>
                   <DatePicker
                     value={internalEndDate ? new Date(internalEndDate + "T00:00:00") : undefined}
                     onChange={handleEndDateChange}
-                    placeholder="Selesai"
-                    className="h-8 text-xs py-0"
+                    placeholder="Pilih Tanggal Selesai"
+                    className="h-9.5 text-xs bg-card border-border/80 hover:bg-muted/30 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/40 rounded-lg shadow-2xs"
                   />
                 </div>
-              </div>
+              </>
             ) : null}
 
             {/* Standardized Declarative Select Filters */}
@@ -559,21 +585,23 @@ export function DataTable<T extends Record<string, any>>({
 
             {/* Global Unified Reset Filter Button */}
             {(onResetFilters || (showDateFilter && (internalStartDate || internalEndDate))) ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (showDateFilter && (internalStartDate || internalEndDate)) {
-                    handleResetDates()
-                  }
-                  onResetFilters?.()
-                }}
-                className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground gap-1 border-dashed"
-                title="Reset seluruh filter & periode"
-              >
-                <ArrowCounterClockwise className="size-3.5 text-muted-foreground" />
-                <span>Reset</span>
-              </Button>
+              <div className="pt-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (showDateFilter && (internalStartDate || internalEndDate)) {
+                      handleResetDates()
+                    }
+                    onResetFilters?.()
+                  }}
+                  className="h-9.5 px-3 text-xs text-muted-foreground hover:text-foreground gap-1.5 border-dashed border-border/80 hover:border-orange-500/50 bg-card rounded-lg shadow-2xs"
+                  title="Reset seluruh filter & periode"
+                >
+                  <ArrowCounterClockwise className="size-3.5 text-muted-foreground" />
+                  <span>Reset Filter</span>
+                </Button>
+              </div>
             ) : null}
           </div>
         </div>
