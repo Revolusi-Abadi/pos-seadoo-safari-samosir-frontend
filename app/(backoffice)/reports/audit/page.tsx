@@ -5,18 +5,19 @@ import {
   Eye,
   FileText,
   FileXls,
+  Funnel,
   Printer,
   ShieldCheck,
   WarningCircle,
 } from "@phosphor-icons/react"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { AuditLogDetailModal } from "@/components/audit-log-detail-modal"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { ColumnDef, DataTable, DataTableFilterConfig } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { ApiError, getAuditLogs, type SystemActivityLog } from "@/lib/api-client"
 import { exportReportToExcel } from "@/lib/excel-exporter"
@@ -48,6 +49,33 @@ function parseAuditPayload(raw: unknown): Record<string, unknown> | null {
   return null
 }
 
+const ACTIVITY_CODE_LABELS: Record<string, string> = {
+  ALL: "Semua Aktivitas",
+  BOOKING_CREATE: "Buat Booking (BOOKING_CREATE)",
+  BOOKING_UPDATE: "Edit Booking (BOOKING_UPDATE)",
+  BOOKING_CANCEL: "Batalkan Booking (BOOKING_CANCEL)",
+  BOOKING_CONFIRM: "Konfirmasi Booking (BOOKING_CONFIRM)",
+  PAYMENT_CREATE: "Input Pembayaran (PAYMENT_CREATE)",
+  PAYMENT_VOID: "Batalkan Pembayaran (PAYMENT_VOID)",
+  PAYMENT_REFUND: "Refund Pembayaran (PAYMENT_REFUND)",
+  OPERATION_CHECKIN: "Check-in Tamu (OPERATION_CHECKIN)",
+  OPERATION_CHECKOUT: "Check-out Tamu (OPERATION_CHECKOUT)",
+  JETSKI_STATUS_CHANGE: "Ubah Status Jetski (JETSKI_STATUS_CHANGE)",
+}
+
+const ENTITY_TYPE_LABELS: Record<string, string> = {
+  ALL: "Semua Modul",
+  BOOKING: "Booking / Reservasi",
+  PAYMENT: "Pembayaran",
+  ORDER: "Tagihan (Order)",
+  JETSKI: "Jetski",
+  PARASAILING: "Parasailing",
+  CUSTOMER: "Pelanggan",
+  USER: "Pengguna / User",
+  OPERATION: "Operasional",
+  FUEL: "Bahan Bakar",
+}
+
 export default function LaporanAuditPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
   const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
@@ -56,6 +84,10 @@ export default function LaporanAuditPage() {
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<SystemActivityLog[]>([])
   const [lastUpdated, setLastUpdated] = useState<string>("")
+
+  // Filter dropdown state
+  const [selectedActivityCode, setSelectedActivityCode] = useState<string>("ALL")
+  const [selectedEntityType, setSelectedEntityType] = useState<string>("ALL")
 
   // State untuk modal inspeksi detail snapshot
   const [selectedLog, setSelectedLog] = useState<SystemActivityLog | null>(null)
@@ -98,8 +130,128 @@ export default function LaporanAuditPage() {
     loadData(start, end, false)
   }
 
+  // Filter data berdasarkan Kode Aktivitas dan Modul Entitas
+  const filteredData = useMemo(() => {
+    return data.filter((item) => {
+      const matchActivity = selectedActivityCode === "ALL" || item.activity_code === selectedActivityCode
+      const matchEntity = selectedEntityType === "ALL" || item.entity_type === selectedEntityType
+      return matchActivity && matchEntity
+    })
+  }, [data, selectedActivityCode, selectedEntityType])
+
+  // Opsi Dropdown Kode Aktivitas dengan Badge Count Dinamis
+  const activityCodeOptions = useMemo(() => {
+    const subset = data.filter(
+      (item) => selectedEntityType === "ALL" || item.entity_type === selectedEntityType
+    )
+    const counts: Record<string, number> = {}
+    for (const item of subset) {
+      if (item.activity_code) {
+        counts[item.activity_code] = (counts[item.activity_code] || 0) + 1
+      }
+    }
+
+    const uniqueCodes = Array.from(
+      new Set([...Object.keys(counts), ...Object.keys(ACTIVITY_CODE_LABELS).filter((k) => k !== "ALL")])
+    ).filter((code) => counts[code] !== undefined || ACTIVITY_CODE_LABELS[code])
+
+    const options = [
+      {
+        label: "Semua Kode Aktivitas",
+        value: "ALL",
+        badgeCount: subset.length,
+      },
+      ...uniqueCodes
+        .filter((code) => counts[code] !== undefined && counts[code] > 0)
+        .map((code) => ({
+          label: ACTIVITY_CODE_LABELS[code] || code,
+          value: code,
+          badgeCount: counts[code] || 0,
+        })),
+    ]
+
+    if (
+      selectedActivityCode !== "ALL" &&
+      !options.some((o) => o.value === selectedActivityCode)
+    ) {
+      options.push({
+        label: ACTIVITY_CODE_LABELS[selectedActivityCode] || selectedActivityCode,
+        value: selectedActivityCode,
+        badgeCount: 0,
+      })
+    }
+
+    return options
+  }, [data, selectedEntityType, selectedActivityCode])
+
+  // Opsi Dropdown Modul/Entitas dengan Badge Count Dinamis
+  const entityTypeOptions = useMemo(() => {
+    const subset = data.filter(
+      (item) => selectedActivityCode === "ALL" || item.activity_code === selectedActivityCode
+    )
+    const counts: Record<string, number> = {}
+    for (const item of subset) {
+      if (item.entity_type) {
+        counts[item.entity_type] = (counts[item.entity_type] || 0) + 1
+      }
+    }
+
+    const uniqueEntities = Array.from(
+      new Set([...Object.keys(counts), ...Object.keys(ENTITY_TYPE_LABELS).filter((k) => k !== "ALL")])
+    ).filter((entity) => counts[entity] !== undefined || ENTITY_TYPE_LABELS[entity])
+
+    const options = [
+      {
+        label: "Semua Modul",
+        value: "ALL",
+        badgeCount: subset.length,
+      },
+      ...uniqueEntities
+        .filter((entity) => counts[entity] !== undefined && counts[entity] > 0)
+        .map((entity) => ({
+          label: ENTITY_TYPE_LABELS[entity] || entity,
+          value: entity,
+          badgeCount: counts[entity] || 0,
+        })),
+    ]
+
+    if (
+      selectedEntityType !== "ALL" &&
+      !options.some((o) => o.value === selectedEntityType)
+    ) {
+      options.push({
+        label: ENTITY_TYPE_LABELS[selectedEntityType] || selectedEntityType,
+        value: selectedEntityType,
+        badgeCount: 0,
+      })
+    }
+
+    return options
+  }, [data, selectedActivityCode, selectedEntityType])
+
+  const tableFilters: DataTableFilterConfig[] = [
+    {
+      key: "activity_code",
+      label: "Kode Aktivitas",
+      icon: <Funnel className="size-3.5 text-orange-500" />,
+      value: selectedActivityCode,
+      onChange: setSelectedActivityCode,
+      width: "w-64",
+      options: activityCodeOptions,
+    },
+    {
+      key: "entity_type",
+      label: "Entitas / Modul",
+      icon: <Funnel className="size-3.5 text-orange-500" />,
+      value: selectedEntityType,
+      onChange: setSelectedEntityType,
+      width: "w-56",
+      options: entityTypeOptions,
+    },
+  ]
+
   function handleExportExcel() {
-    if (data.length === 0) {
+    if (filteredData.length === 0) {
       toast.error("Data log audit belum tersedia.")
       return
     }
@@ -110,7 +262,7 @@ export default function LaporanAuditPage() {
       subtitle: "Rekam jejak seluruh aktivitas sistem, perubahan data, dan aksi pengguna",
       period: { start: startDate, end: endDate },
       kpis: [
-        { label: "Total Aktivitas", value: `${data.length} Log Tercatat` },
+        { label: "Total Aktivitas", value: `${filteredData.length} Log Tercatat` },
       ],
       sheetName: "Audit Trail Log",
       headers: [
@@ -124,7 +276,7 @@ export default function LaporanAuditPage() {
         "IP Address",
         "Keterangan / Rincian",
       ],
-      rows: data.map((log) => {
+      rows: filteredData.map((log) => {
         const before = parseAuditPayload(log.before_data)
         const after = parseAuditPayload(log.after_data)
         return [
@@ -264,7 +416,7 @@ export default function LaporanAuditPage() {
   ]
 
   function handlePrintReport() {
-    if (data.length === 0) {
+    if (filteredData.length === 0) {
       toast.error("Data log audit belum tersedia.")
       return
     }
@@ -276,7 +428,7 @@ export default function LaporanAuditPage() {
       kpis: [
         {
           label: "Total Aktivitas",
-          value: `${data.length} Aktivitas`,
+          value: `${filteredData.length} Aktivitas`,
           description: "Log tercatat pada periode ini",
         },
       ],
@@ -284,7 +436,7 @@ export default function LaporanAuditPage() {
         {
           title: "Daftar Aktivitas Audit",
           headers: ["Waktu", "Pengguna (User)", "Aktivitas", "Modul / Entitas", "Data Sebelum", "Data Sesudah", "Keterangan"],
-          rows: data.map((log) => {
+          rows: filteredData.map((log) => {
             const before = parseAuditPayload(log.before_data)
             const after = parseAuditPayload(log.after_data)
             const beforeText = before ? (JSON.stringify(before).length > 25 ? `${JSON.stringify(before).slice(0, 25)}...` : JSON.stringify(before)) : "-"
@@ -305,6 +457,8 @@ export default function LaporanAuditPage() {
       ],
     })
   }
+
+  const isFiltered = selectedActivityCode !== "ALL" || selectedEntityType !== "ALL"
 
   return (
     <div className="space-y-6">
@@ -333,7 +487,7 @@ export default function LaporanAuditPage() {
               onClick={handleExportExcel}
               variant="outline"
               size="sm"
-              disabled={isLoading || data.length === 0}
+              disabled={isLoading || filteredData.length === 0}
               className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
             >
               <FileXls className="size-4" /> Export Excel
@@ -342,7 +496,7 @@ export default function LaporanAuditPage() {
               onClick={handlePrintReport}
               variant="outline"
               size="sm"
-              disabled={isLoading || data.length === 0}
+              disabled={isLoading || filteredData.length === 0}
               className="gap-1.5"
             >
               <Printer className="size-4" /> Cetak Laporan
@@ -363,8 +517,12 @@ export default function LaporanAuditPage() {
       <MetricCardGrid cols={2}>
         <MetricCard
           title="Total Aktivitas Tercatat"
-          value={data.length}
-          description="Seluruh log aktivitas sistem pada periode ini"
+          value={isFiltered ? `${filteredData.length} / ${data.length}` : data.length}
+          description={
+            isFiltered
+              ? "Log aktivitas terfilter dari total periode ini"
+              : "Seluruh log aktivitas sistem pada periode ini"
+          }
           tone="orange"
           icon={<ShieldCheck className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -379,18 +537,23 @@ export default function LaporanAuditPage() {
         />
       </MetricCardGrid>
 
-      {/* Data Table dengan Built-in Date Range Filter */}
+      {/* Data Table dengan Built-in Date Range & Activity/Entity Dropdown Filters */}
       <DataTable
         title="Daftar Audit Activity Log"
         lastUpdated={lastUpdated}
         icon={<ShieldCheck className="size-5 text-orange-500" />}
-        data={data}
+        data={filteredData}
         columns={columns}
         isLoading={isLoading}
         showDateFilter
         startDate={startDate}
         endDate={endDate}
         onDateRangeChange={handleDateRangeChange}
+        filters={tableFilters}
+        onResetFilters={() => {
+          setSelectedActivityCode("ALL")
+          setSelectedEntityType("ALL")
+        }}
         onRowClick={(item) => setSelectedLog(item)}
         searchPlaceholder="Cari kode aktivitas, entitas, user, isi data, atau keterangan..."
         searchableKey={(item) => {
@@ -399,7 +562,7 @@ export default function LaporanAuditPage() {
           return `${item.activity_code} ${item.entity_type} ${item.entity_id} ${item.details || ""} ${item.user?.username || ""} ${item.user?.user_name || ""} ${b} ${a}`
         }}
         emptyTitle="Belum Ada Log Aktivitas"
-        emptyDescription="Tidak ditemukan rekam jejak aktivitas sistem pada periode tanggal ini."
+        emptyDescription="Tidak ditemukan rekam jejak aktivitas sistem yang sesuai dengan filter atau periode tanggal ini."
       />
 
       {/* MODAL DIALOG DETAIL & PERBANDINGAN SNAPSHOT DATA (HUMAN-READABLE & DEVELOPER MODE) */}
