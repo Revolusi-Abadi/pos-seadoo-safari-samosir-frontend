@@ -387,7 +387,7 @@ export default function LaporanReservasiPage() {
             icon: <Funnel className="size-3.5 text-orange-500" />,
             value: selectedStatus,
             onChange: handleStatusChange,
-            width: "w-56",
+            width: "w-44",
             options: [
               { label: "Semua Status", value: "ALL" },
               { label: "Belum Bayar (Draft)", value: "UNPAID" },

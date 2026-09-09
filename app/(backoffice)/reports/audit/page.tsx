@@ -236,7 +236,7 @@ export default function LaporanAuditPage() {
       icon: <Funnel className="size-3.5 text-orange-500" />,
       value: selectedActivityCode,
       onChange: setSelectedActivityCode,
-      width: "w-64",
+      width: "w-44",
       options: activityCodeOptions,
     },
     {
@@ -245,7 +245,7 @@ export default function LaporanAuditPage() {
       icon: <Funnel className="size-3.5 text-orange-500" />,
       value: selectedEntityType,
       onChange: setSelectedEntityType,
-      width: "w-56",
+      width: "w-44",
       options: entityTypeOptions,
     },
   ]
