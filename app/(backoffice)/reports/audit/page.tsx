@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   WarningCircle,
 } from "@phosphor-icons/react"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { AuditLogDetailModal } from "@/components/audit-log-detail-modal"
@@ -19,7 +19,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable, DataTableFilterConfig } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
-import { ApiError, getAuditLogs, type SystemActivityLog } from "@/lib/api-client"
+import { useAuditLogsQuery } from "@/hooks/use-queries"
+import { ApiError, type SystemActivityLog } from "@/lib/api-client"
 import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
@@ -80,10 +81,28 @@ export default function LaporanAuditPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
   const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
 
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [data, setData] = useState<SystemActivityLog[]>([])
-  const [lastUpdated, setLastUpdated] = useState<string>("")
+  const {
+    data = [],
+    isLoading,
+    isFetching,
+    error: queryError,
+    refetch,
+    dataUpdatedAt,
+  } = useAuditLogsQuery(startDate, endDate)
+
+  const lastUpdated = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : ""
+
+  const error = queryError instanceof ApiError
+    ? queryError.message
+    : queryError
+    ? "Gagal memuat audit log."
+    : null
 
   // Filter dropdown state
   const [selectedActivityCode, setSelectedActivityCode] = useState<string>("ALL")
@@ -92,42 +111,22 @@ export default function LaporanAuditPage() {
   // State untuk modal inspeksi detail snapshot
   const [selectedLog, setSelectedLog] = useState<SystemActivityLog | null>(null)
 
-  function loadData(sDate: string, eDate: string, isManual = false) {
-    setIsLoading(true)
-    setError(null)
-
-    getAuditLogs(sDate, eDate)
-      .then((res) => {
-        setData(res)
-        setLastUpdated(
-          new Date().toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          })
-        )
-        if (isManual) {
-          toast.success("Audit activity log berhasil diperbarui.")
-        }
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat audit log."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+  async function handleRefresh() {
+    try {
+      const res = await refetch()
+      if (res.isSuccess) {
+        toast.success("Audit activity log berhasil diperbarui.")
+      } else {
+        toast.error("Gagal memuat audit log.")
+      }
+    } catch {
+      toast.error("Gagal memuat audit log.")
+    }
   }
-
-  useEffect(() => {
-    loadData(startDate, endDate)
-  }, [])
 
   function handleDateRangeChange(start: string, end: string) {
     setStartDate(start)
     setEndDate(end)
-    loadData(start, end, false)
   }
 
   // Filter data berdasarkan Kode Aktivitas dan Modul Entitas
@@ -486,11 +485,11 @@ export default function LaporanAuditPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadData(startDate, endDate, true)}
-              disabled={isLoading}
+              onClick={handleRefresh}
+              disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
               Segarkan
             </Button>
             <Button

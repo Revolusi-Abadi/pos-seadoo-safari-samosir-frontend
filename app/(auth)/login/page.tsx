@@ -38,24 +38,20 @@ const ThemeToggle = dynamic(
 export default function LoginPage() {
   const router = useRouter()
   const { enterFullscreen } = useFullscreen()
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
     document.title = "Masuk / Login | Seadoo Safari Samosir"
 
-    // Periksa apakah user sudah memiliki JWT token yang valid dan belum expired
+    // Client fallback check jika cookie belum terbaca di edge
     const token = getToken()
     const sessionUser = getSessionUser()
 
     if (token && sessionUser) {
       const targetRoute = getDefaultRoute(sessionUser) || "/dashboard"
       router.replace(targetRoute)
-      return
     }
-
-    setIsCheckingAuth(false)
   }, [router])
 
   // Aktivasi Fullscreen otomatis pada interaksi/klik pertama di halaman login
@@ -105,19 +101,6 @@ export default function LoginPage() {
       setFormError(error instanceof ApiError ? error.message : "Gagal terhubung ke server.")
       setIsSubmitting(false)
     }
-  }
-
-  if (isCheckingAuth) {
-    return (
-      <div className="flex min-h-svh items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-lg animate-pulse">
-            <Waves className="size-6" weight="fill" />
-          </div>
-          <p className="text-xs font-medium text-muted-foreground">Memeriksa status sesi login...</p>
-        </div>
-      </div>
-    )
   }
 
   return (

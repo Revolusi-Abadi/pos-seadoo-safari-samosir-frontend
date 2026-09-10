@@ -3,7 +3,6 @@
 import {
   ArrowClockwise,
   CheckCircle,
-  Clock,
   PencilSimple,
   Prohibit,
   Plus,
@@ -11,7 +10,7 @@ import {
   WarningCircle,
   Wrench,
 } from "@phosphor-icons/react"
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
@@ -21,19 +20,10 @@ import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { useJetskisQuery, useOutletsQuery } from "@/hooks/use-queries"
 import {
   ApiError,
-  getJetskis,
-  getOutlets,
   type Jetski,
-  type Outlet,
 } from "@/lib/api-client"
 import { getStatusBadgeClass, sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
@@ -54,35 +44,46 @@ const statusFilterOptions = [
 ] as const
 
 export default function JetskiPage() {
-  const [units, setUnits] = useState<Jetski[]>([])
-  const [outlets, setOutlets] = useState<Outlet[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const {
+    data: units = [],
+    isLoading: isLoadingJetskis,
+    isFetching: isFetchingJetskis,
+    error: jetskisError,
+    refetch: refetchJetskis,
+  } = useJetskisQuery()
+
+  const {
+    data: outlets = [],
+    isLoading: isLoadingOutlets,
+    isFetching: isFetchingOutlets,
+    error: outletsError,
+    refetch: refetchOutlets,
+  } = useOutletsQuery()
+
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
 
-  function loadData(isManual = false) {
-    setIsLoading(true)
-    setError(null)
+  const isLoading = isLoadingJetskis || isLoadingOutlets
+  const isFetching = isFetchingJetskis || isFetchingOutlets
+  const queryError = jetskisError || outletsError
 
-    Promise.all([getJetskis(), getOutlets()])
-      .then(([jetskiData, outletData]) => {
-        setUnits(jetskiData)
-        setOutlets(outletData)
-        if (isManual) {
-          toast.success("Data armada jetski berhasil diperbarui.")
-        }
-      })
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat data armada jetski."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => setIsLoading(false))
+  const error = queryError instanceof ApiError
+    ? queryError.message
+    : queryError
+    ? "Gagal memuat data armada jetski."
+    : null
+
+  async function handleRefresh() {
+    try {
+      const [jetskiRes, outletRes] = await Promise.all([refetchJetskis(), refetchOutlets()])
+      if (jetskiRes.isSuccess && outletRes.isSuccess) {
+        toast.success("Data armada jetski berhasil diperbarui.")
+      } else {
+        toast.error("Gagal memuat data armada jetski.")
+      }
+    } catch {
+      toast.error("Gagal memuat data armada jetski.")
+    }
   }
-
-  useEffect(() => {
-    loadData()
-  }, [])
 
   const outletMap = useMemo(() => {
     const map = new Map<number, string>()
@@ -181,11 +182,11 @@ export default function JetskiPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadData(true)}
-              disabled={isLoading}
+              onClick={handleRefresh}
+              disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
               Segarkan Data
             </Button>
           </div>

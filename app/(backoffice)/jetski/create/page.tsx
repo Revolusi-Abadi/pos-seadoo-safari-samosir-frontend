@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
-import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { type FormEvent, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
@@ -19,12 +19,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { useCreateJetskiMutation, useOutletsQuery } from "@/hooks/use-queries"
 import {
   ApiError,
-  createJetski,
-  getOutlets,
   type JetskiStatus,
-  type Outlet,
 } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 
@@ -37,8 +35,8 @@ const statusSelectOptions: { value: JetskiStatus; label: string }[] = [
 
 export default function CreateJetskiPage() {
   const router = useRouter()
-  const [outlets, setOutlets] = useState<Outlet[]>([])
-  const [isLoadingOutlets, setIsLoadingOutlets] = useState(true)
+  const { data: outlets = [], isLoading: isLoadingOutlets } = useOutletsQuery()
+  const createJetskiMutation = useCreateJetskiMutation()
 
   // Form states
   const [jetskiName, setJetskiName] = useState("")
@@ -49,20 +47,7 @@ export default function CreateJetskiPage() {
 
   // UI states
   const [showCancelDialog, setShowCancelDialog] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getOutlets()
-      .then(setOutlets)
-      .catch((requestError) => {
-        const msg = requestError instanceof ApiError ? requestError.message : "Gagal memuat daftar outlet."
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoadingOutlets(false)
-      })
-  }, [])
 
   const outletSelectItems = useMemo(() => {
     return outlets.map((o) => ({
@@ -113,10 +98,8 @@ export default function CreateJetskiPage() {
       return
     }
 
-    setIsSubmitting(true)
-
     try {
-      await createJetski({
+      await createJetskiMutation.mutateAsync({
         jetski_name: jetskiName.trim(),
         registration_number: registrationNumber.trim() || undefined,
         outlet_id: Number(outletId),
@@ -129,7 +112,6 @@ export default function CreateJetskiPage() {
       const msg = requestError instanceof ApiError ? requestError.message : "Gagal menambahkan jetski."
       setError(msg)
       toast.error(msg)
-      setIsSubmitting(false)
     }
   }
 
@@ -265,8 +247,8 @@ export default function CreateJetskiPage() {
               <Button variant="outline" type="button" onClick={handleCancel}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
-                {isSubmitting ? (
+              <Button type="submit" disabled={createJetskiMutation.isPending} className="bg-orange-500 text-white hover:bg-orange-600">
+                {createJetskiMutation.isPending ? (
                   <>
                     <Spinner className="size-4" /> Menyimpan...
                   </>
