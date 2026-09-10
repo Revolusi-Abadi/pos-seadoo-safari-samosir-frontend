@@ -21,7 +21,6 @@ import {
   WarningCircle,
   Wrench,
 } from "@phosphor-icons/react"
-import { useEffect, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
@@ -31,13 +30,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { PermissionGate } from "@/components/permission-gate"
 import { useSessionUser } from "@/hooks/use-session-user"
+import { useDashboardQuery } from "@/hooks/use-queries"
+import { ApiError } from "@/lib/api-client"
 import {
-  ApiError,
-  getDashboardReport,
-  type DashboardReport,
-} from "@/lib/api-client"
-import {
-  metricCardClass,
   panelCardClass,
   sectionCardClass,
   sectionHeroClass,
@@ -47,58 +42,34 @@ import { cn, formatRupiah } from "@/lib/utils"
 export default function DashboardPage() {
   const user = useSessionUser()
   const isFinance = user?.role_name?.toUpperCase() === "FINANCE" || user?.role_id === 5
-  const [data, setData] = useState<DashboardReport | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [lastUpdated, setLastUpdated] = useState<string>("")
+  const { data, isLoading, isFetching, error: queryError, refetch, dataUpdatedAt } = useDashboardQuery()
 
-  function loadReport() {
-    setIsLoading(true)
-    setError(null)
+  const lastUpdated = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : ""
 
-    getDashboardReport()
-      .then((report) => {
-        setData(report)
-        setLastUpdated(
-          new Date().toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          })
-        )
+  const error = queryError instanceof ApiError
+    ? queryError.message
+    : queryError
+    ? "Gagal memuat data KPI Dashboard."
+    : null
+
+  async function handleRefresh() {
+    try {
+      const result = await refetch()
+      if (result.isSuccess) {
         toast.success("Data KPI Dashboard berhasil disegarkan.")
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+      } else {
+        toast.error("Gagal memuat data KPI Dashboard.")
+      }
+    } catch {
+      toast.error("Gagal memuat data KPI Dashboard.")
+    }
   }
-
-  useEffect(() => {
-    getDashboardReport()
-      .then((report) => {
-        setData(report)
-        setLastUpdated(
-          new Date().toLocaleTimeString("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          })
-        )
-      })
-      .catch((err) => {
-        const msg = err instanceof ApiError ? err.message : "Gagal memuat data KPI Dashboard."
-        setError(msg)
-        toast.error(msg)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
-  }, [])
 
   const todayDateLabel = new Date().toLocaleDateString("id-ID", {
     weekday: "long",
@@ -127,11 +98,11 @@ export default function DashboardPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadReport}
-              disabled={isLoading}
+              onClick={handleRefresh}
+              disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
               Segarkan Data
             </Button>
           </div>
