@@ -426,7 +426,7 @@ export function AppShell({ children }: AppShellProps) {
       </Sidebar>
 
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-card/90 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-background/95 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/80 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <SidebarTrigger />
             <p className="truncate text-sm text-muted-foreground">
@@ -481,7 +481,7 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 min-w-0 max-w-full">
+        <div className="flex-1 p-4 md:p-6 min-w-0 max-w-full">
           <div className="mx-auto w-full max-w-7xl">
             {!isAuthorized ? (
               <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 space-y-4">
@@ -506,7 +506,7 @@ export function AppShell({ children }: AppShellProps) {
               children
             )}
           </div>
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )
