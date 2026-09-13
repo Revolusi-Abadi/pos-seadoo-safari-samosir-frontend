@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { RupiahInput } from "@/components/ui/rupiah-input"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import {
   Select,
@@ -351,13 +352,11 @@ export default function FuelInventoryPage() {
 
                 <Field>
                   <FieldLabel htmlFor="fuel_cost">Total Biaya (Rp)</FieldLabel>
-                  <Input
+                  <RupiahInput
                     id="fuel_cost"
-                    type="number"
-                    min="0"
-                    step="1000"
                     value={modalCost}
                     onChange={(e) => setModalCost(e.target.value)}
+                    placeholder="0"
                   />
                 </Field>
               </div>
