@@ -88,6 +88,8 @@ import {
   sectionHeroClass,
 } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDate, formatWibTime, isFlyboardRate, isPaddleBoardRate, isDroneFORate } from "@/lib/utils"
+import { useSessionUser } from "@/hooks/use-session-user"
+import { hasPermission } from "@/lib/rbac"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { ReceiptModal } from "@/components/receipt-modal"
 import { type ReceiptData, type ReceiptItem, type ReceiptPaymentHistoryItem } from "@/lib/receipt-printer"
@@ -195,6 +197,9 @@ export function computeBookingPaymentBreakdown(b: Booking) {
 }
 
 export default function PembayaranPage() {
+  const currentUser = useSessionUser()
+  const isAdminOrFinance = hasPermission(currentUser, "AUTH_VOID")
+
   const [payments, setPayments] = useState<Payment[]>([])
   const [pendingBookings, setPendingBookings] = useState<Booking[]>([])
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
@@ -221,6 +226,10 @@ export default function PembayaranPage() {
   // Modal Konfirmasi Pengajuan Perubahan Paket
   const [requestChangeModalOpen, setRequestChangeModalOpen] = useState<boolean>(false)
   const [bookingForChangeRequest, setBookingForChangeRequest] = useState<Booking | null>(null)
+
+  // Modal Konfirmasi Edit Booking Aktif / Telah Beroperasi
+  const [confirmEditActiveBookingOpen, setConfirmEditActiveBookingOpen] = useState<boolean>(false)
+  const [pendingBookingToEdit, setPendingBookingToEdit] = useState<Booking | null>(null)
 
   // Modal Detail Booking State
   const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false)
@@ -591,8 +600,18 @@ export default function PembayaranPage() {
     }
   }
 
+  function isBookingOperatedOrActive(b: Booking): boolean {
+    return (
+      b.status === "CHECKED_IN" ||
+      b.status === "COMPLETED" ||
+      Boolean(b.checked_in_at) ||
+      (Boolean(b.jetski_operations) && (b.jetski_operations?.length || 0) > 0) ||
+      (Boolean(b.parasailing_operations) && (b.parasailing_operations?.length || 0) > 0)
+    )
+  }
+
   // Open Modal Edit Multi-Item
-  async function handleOpenEditModal(booking: Booking) {
+  async function proceedWithOpenEditModal(booking: Booking) {
     await ensureMasterRatesLoaded()
     setBookingForEdit(booking)
 
@@ -736,6 +755,15 @@ export default function PembayaranPage() {
     setEditModalOpen(true)
   }
 
+  function handleOpenEditModal(booking: Booking) {
+    if (isBookingOperatedOrActive(booking)) {
+      setPendingBookingToEdit(booking)
+      setConfirmEditActiveBookingOpen(true)
+    } else {
+      proceedWithOpenEditModal(booking)
+    }
+  }
+
   function addEditSplitItem() {
     if (editSplitItems.length >= 5) return
     const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
@@ -768,10 +796,39 @@ export default function PembayaranPage() {
   }
 
   function removeEditJetskiRow(id: string) {
+    if (bookingForEdit) {
+      const minJetski = bookingForEdit.jetski_operations?.length || 0
+      if (minJetski > 0) {
+        const remainingQty = editJetskiRows
+          .filter((r) => r.id !== id)
+          .reduce((sum, r) => sum + (Number(r.quantity) || 1), 0)
+        if (remainingQty < minJetski) {
+          toast.error(
+            `Tidak dapat menghapus paket ini karena minimal ${minJetski} unit Jetski sudah beroperasi/check-in.`
+          )
+          return
+        }
+      }
+    }
     setEditJetskiRows((prev) => prev.filter((r) => r.id !== id))
   }
 
   function updateEditJetskiRow(id: string, field: keyof EditJetskiRow, value: any) {
+    if (field === "quantity" && bookingForEdit) {
+      const minJetski = bookingForEdit.jetski_operations?.length || 0
+      if (minJetski > 0) {
+        const newQty = Math.max(1, parseInt(value) || 1)
+        const otherQty = editJetskiRows
+          .filter((r) => r.id !== id)
+          .reduce((sum, r) => sum + (Number(r.quantity) || 1), 0)
+        if (otherQty + newQty < minJetski) {
+          toast.error(
+            `Total unit Jetski tidak boleh kurang dari ${minJetski} unit yang telah beroperasi/check-in.`
+          )
+          return
+        }
+      }
+    }
     setEditJetskiRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
   }
 
@@ -784,10 +841,39 @@ export default function PembayaranPage() {
   }
 
   function removeEditParasailingRow(id: string) {
+    if (bookingForEdit) {
+      const minParasailing = bookingForEdit.parasailing_operations?.length || 0
+      if (minParasailing > 0) {
+        const remainingQty = editParasailingRows
+          .filter((r) => r.id !== id)
+          .reduce((sum, r) => sum + (Number(r.quantity) || 1), 0)
+        if (remainingQty < minParasailing) {
+          toast.error(
+            `Tidak dapat menghapus paket ini karena minimal ${minParasailing} sesi Parasailing sudah beroperasi/check-in.`
+          )
+          return
+        }
+      }
+    }
     setEditParasailingRows((prev) => prev.filter((r) => r.id !== id))
   }
 
   function updateEditParasailingRow(id: string, field: keyof EditParasailingRow, value: any) {
+    if (field === "quantity" && bookingForEdit) {
+      const minParasailing = bookingForEdit.parasailing_operations?.length || 0
+      if (minParasailing > 0) {
+        const newQty = Math.max(1, parseInt(value) || 1)
+        const otherQty = editParasailingRows
+          .filter((r) => r.id !== id)
+          .reduce((sum, r) => sum + (Number(r.quantity) || 1), 0)
+        if (otherQty + newQty < minParasailing) {
+          toast.error(
+            `Total sesi Parasailing tidak boleh kurang dari ${minParasailing} sesi yang telah beroperasi/check-in.`
+          )
+          return
+        }
+      }
+    }
     setEditParasailingRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
   }
 
@@ -1092,6 +1178,23 @@ export default function PembayaranPage() {
       }
       if (amt < 0) {
         toast.error(`Diskon nominal pada Drone Parasailing #${i + 1} tidak boleh bernilai negatif.`)
+        return
+      }
+    }
+
+    // Validasi operated quota untuk reservasi yang sudah beroperasi
+    if (bookingForEdit) {
+      const minJetski = bookingForEdit.jetski_operations?.length || 0
+      const minParasailing = bookingForEdit.parasailing_operations?.length || 0
+      const totalJetskiQty = editPreviewCalculation.jItems.reduce((s, it) => s + it.qty, 0)
+      const totalParasailingQty = editPreviewCalculation.pItems.reduce((s, it) => s + it.qty, 0)
+
+      if (minJetski > 0 && totalJetskiQty < minJetski) {
+        toast.error(`Kuantitas Jetski (${totalJetskiQty} unit) tidak boleh kurang dari ${minJetski} unit yang telah beroperasi.`)
+        return
+      }
+      if (minParasailing > 0 && totalParasailingQty < minParasailing) {
+        toast.error(`Kuantitas Parasailing (${totalParasailingQty} sesi) tidak boleh kurang dari ${minParasailing} sesi yang telah beroperasi.`)
         return
       }
     }
@@ -1874,8 +1977,8 @@ export default function PembayaranPage() {
             ) : null}
 
             {/* 1.8.2 Tombol Ubah / Request Edit */}
-            {item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "CANCELLED" ? (
-              item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.status_payment === "BELUM_BAYAR") ? (
+            {item.rawBooking.status !== "CANCELLED" ? (
+              isAdminOrFinance || item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.rawBooking.status !== "COMPLETED" && !item.rawBooking.checked_in_at && item.status_payment === "BELUM_BAYAR") ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1885,7 +1988,7 @@ export default function PembayaranPage() {
                   <NotePencil className="size-3.5" />
                   <span>Ubah</span>
                 </Button>
-              ) : isPaid || item.rawBooking.status === "CHECKED_IN" ? (
+              ) : isPaid || item.rawBooking.status === "CHECKED_IN" || item.rawBooking.status === "COMPLETED" || item.rawBooking.checked_in_at ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -2170,10 +2273,14 @@ export default function PembayaranPage() {
                 ) : null}
 
                 {(() => {
-                  const canEdit =
-                    item.rawBooking.status !== "COMPLETED" &&
-                    item.rawBooking.status !== "CANCELLED"
-                  const isDirectEdit = item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.status_payment === "BELUM_BAYAR")
+                  const canEdit = item.rawBooking.status !== "CANCELLED"
+                  const isDirectEdit =
+                    isAdminOrFinance ||
+                    item.isUnlocked ||
+                    (item.rawBooking.status !== "CHECKED_IN" &&
+                      item.rawBooking.status !== "COMPLETED" &&
+                      !item.rawBooking.checked_in_at &&
+                      item.status_payment === "BELUM_BAYAR")
 
                   if (hasPaid && canEdit) {
                     return (
@@ -2577,6 +2684,123 @@ export default function PembayaranPage() {
         </DialogContent>
       </Dialog>
 
+      {/* POP-UP MODAL: KONFIRMASI UBAH RESERVASI AKTIF / TELAH BEROPERASI */}
+      <Dialog
+        open={confirmEditActiveBookingOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmEditActiveBookingOpen(false)
+            setPendingBookingToEdit(null)
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <WarningCircle className="size-6" weight="bold" />
+              <DialogTitle className="text-base font-bold text-foreground">
+                Konfirmasi Perubahan Reservasi Aktif
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Perhatian sebelum melakukan perubahan pada reservasi yang sedang atau sudah berjalan.
+            </DialogDescription>
+          </DialogHeader>
+
+          {pendingBookingToEdit && (
+            <div className="space-y-3 py-1 text-xs">
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-bold text-primary">
+                    {pendingBookingToEdit.booking_number}
+                  </span>
+                  <Badge
+                    variant={
+                      pendingBookingToEdit.status === "COMPLETED"
+                        ? "success"
+                        : pendingBookingToEdit.status === "CHECKED_IN"
+                        ? "info"
+                        : "warning"
+                    }
+                    size="sm"
+                  >
+                    {pendingBookingToEdit.status}
+                  </Badge>
+                </div>
+                <div className="text-muted-foreground">
+                  Tamu: <strong className="text-foreground">{pendingBookingToEdit.customer?.customer_name || "Pelanggan"}</strong>
+                </div>
+                {((pendingBookingToEdit.jetski_operations && pendingBookingToEdit.jetski_operations.length > 0) ||
+                  (pendingBookingToEdit.parasailing_operations && pendingBookingToEdit.parasailing_operations.length > 0)) && (
+                  <div className="text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                    Riwayat Operasi:{" "}
+                    {[
+                      pendingBookingToEdit.jetski_operations && pendingBookingToEdit.jetski_operations.length > 0
+                        ? `${pendingBookingToEdit.jetski_operations.length} unit Jetski`
+                        : "",
+                      pendingBookingToEdit.parasailing_operations && pendingBookingToEdit.parasailing_operations.length > 0
+                        ? `${pendingBookingToEdit.parasailing_operations.length} sesi Parasailing`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/30 p-3 text-[11px] text-muted-foreground leading-relaxed">
+                <p className="font-semibold text-foreground flex items-center gap-1.5">
+                  <Info className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Ketentuan Perubahan:</span>
+                </p>
+                <ul className="list-disc pl-4 space-y-1">
+                  <li>
+                    Wahana yang <strong>sudah check-in atau selesai berlayar</strong> tidak dapat dihapus atau dikurangi kuantitasnya.
+                  </li>
+                  <li>
+                    Wahana baru yang Anda tambahkan akan otomatis masuk ke <strong>antrean dermaga operasional</strong>.
+                  </li>
+                  <li>
+                    Sisa tagihan (balance) akan otomatis disesuaikan dengan nilai total paket baru.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setConfirmEditActiveBookingOpen(false)
+                setPendingBookingToEdit(null)
+              }}
+              className="text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                const b = pendingBookingToEdit
+                setConfirmEditActiveBookingOpen(false)
+                setPendingBookingToEdit(null)
+                if (b) {
+                  proceedWithOpenEditModal(b)
+                }
+              }}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs gap-1.5 cursor-pointer"
+            >
+              <NotePencil className="size-3.5" />
+              <span>Saya Mengerti, Lanjutkan Edit</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* POP-UP MODAL 3: FORMULIR UBAH PAKET KASIR (MULTI-ITEM REPEATER) */}
       <Dialog
         open={editModalOpen}
@@ -2617,6 +2841,41 @@ export default function PembayaranPage() {
                   {bookingForEdit.customer?.phone_number ? ` (${bookingForEdit.customer.phone_number})` : ""}
                 </p>
               </div>
+
+              {/* Alert jika booking sudah aktif / beroperasi */}
+              {(() => {
+                const opJetski = bookingForEdit.jetski_operations?.length || 0
+                const opParasailing = bookingForEdit.parasailing_operations?.length || 0
+                const hasOpHistory =
+                  opJetski > 0 ||
+                  opParasailing > 0 ||
+                  bookingForEdit.status === "CHECKED_IN" ||
+                  bookingForEdit.status === "COMPLETED" ||
+                  Boolean(bookingForEdit.checked_in_at)
+
+                if (!hasOpHistory) return null
+
+                return (
+                  <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 py-2.5">
+                    <WarningCircle className="size-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" weight="bold" />
+                    <div className="space-y-0.5">
+                      <AlertTitle className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                        Perhatian: Reservasi Telah Beroperasi (Status: {bookingForEdit.status})
+                      </AlertTitle>
+                      <AlertDescription className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300/90">
+                        Reservasi ini sudah memiliki riwayat check-in/berlayar di dermaga
+                        {opJetski > 0 || opParasailing > 0 ? (
+                          <span> ({[
+                            opJetski > 0 ? `${opJetski} unit Jetski` : "",
+                            opParasailing > 0 ? `${opParasailing} sesi Parasailing` : "",
+                          ].filter(Boolean).join(" & ")} telah beroperasi)</span>
+                        ) : null}.
+                        Anda dapat <strong>menambah sesi wahana baru</strong>, menyesuaikan paket yang belum jalan, atau diskon. Kuantitas tidak dapat dikurangi di bawah batas unit yang telah beroperasi.
+                      </AlertDescription>
+                    </div>
+                  </Alert>
+                )
+              })()}
 
               {/* 1. Jadwal Sewa */}
               <div className="space-y-2 rounded-xl border border-border p-3 bg-muted/20">
