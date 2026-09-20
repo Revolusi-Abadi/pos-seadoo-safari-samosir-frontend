@@ -2003,7 +2003,7 @@ export default function PembayaranPage() {
 
             {/* 1.8.3 Tombol Hapus Booking Langsung (Khusus Admin / AUTH_VOID) */}
             <PermissionGate permission="AUTH_VOID">
-              {item.rawBooking.status !== "CHECKED_IN" && (item.rawBooking.status as string) !== "IN_USE" && item.rawBooking.status !== "COMPLETED" ? (
+              {(item.rawBooking.status as string) !== "IN_USE" ? (
                 <Button
                   size="sm"
                   variant="destructive"
@@ -3748,6 +3748,14 @@ export default function PembayaranPage() {
                 <strong className="font-mono text-primary">{selectedBookingForDelete.booking_number}</strong> atas nama{" "}
                 <strong>{selectedBookingForDelete.customer?.customer_name || "Tamu"}</strong>?
               </p>
+              {selectedBookingForDelete.status === "COMPLETED" && (
+                <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300 font-semibold text-xs space-y-1">
+                  <p>⚠️ <strong>Peringatan Otorisasi Admin/Finance (Status COMPLETED):</strong></p>
+                  <p className="font-normal text-[11px]">
+                    Reservasi ini telah selesai checkout. Menghapus data ini akan membatalkan/menghapus seluruh rekaman kasir, kwitansi, dan log operasional secara permanen.
+                  </p>
+                </div>
+              )}
               {selectedBookingForDelete.grand_total > 0 ? (
                 <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
                   Perhatian: Seluruh rincian pemesanan beserta seluruh riwayat pembayaran kasir terkait ({formatRupiah(selectedBookingForDelete.grand_total)}) akan dihapus secara permanen dari database.

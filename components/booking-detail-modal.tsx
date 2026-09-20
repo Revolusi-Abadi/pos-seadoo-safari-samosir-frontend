@@ -64,10 +64,7 @@ export function BookingDetailModal({
 
   if (!booking) return null
 
-  const isDeletable =
-    booking.status !== "COMPLETED" &&
-    (booking.status as string) !== "IN_USE" &&
-    booking.status !== "CHECKED_IN"
+  const isDeletable = (booking.status as string) !== "IN_USE"
 
   async function handleDeleteBooking() {
     if (!booking) return
@@ -878,6 +875,14 @@ export function BookingDetailModal({
             <strong className="font-mono text-primary">{booking.booking_number}</strong> atas nama{" "}
             <strong>{booking.customer?.customer_name || "Tamu"}</strong>?
           </p>
+          {booking.status === "COMPLETED" && (
+            <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300 font-semibold text-xs space-y-1">
+              <p>⚠️ <strong>Peringatan Otorisasi Admin/Finance (Status COMPLETED):</strong></p>
+              <p className="font-normal text-[11px]">
+                Reservasi ini telah selesai checkout. Menghapus reservasi ini akan membatalkan seluruh rekaman kasir, data order, dan log operasional secara permanen dari sistem.
+              </p>
+            </div>
+          )}
           {breakdown.paidAmount > 0 ? (
             <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
               Perhatian: Seluruh riwayat pembayaran sebesar{" "}
