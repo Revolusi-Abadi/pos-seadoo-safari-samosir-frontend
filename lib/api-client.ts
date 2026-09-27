@@ -1379,8 +1379,74 @@ export const getCaptainParasailings = getPilotDroneParasailings
 export const createCaptainParasailing = createPilotDroneParasailing
 export const updateCaptainParasailing = updatePilotDroneParasailing
 export const deleteCaptainParasailing = deletePilotDroneParasailing
-
 export const getPilots = getPilotDroneJetskis
 export const createPilot = createPilotDroneJetski
 export const updatePilot = updatePilotDroneJetski
 export const deletePilot = deletePilotDroneJetski
+
+// ============================================================
+// Daily Closing & Settlement API (Kasir & Finance)
+// ============================================================
+export type Journal = {
+  journal_id: number
+  journal_number: string
+  outlet_id?: number | null
+  outlet?: Outlet | null
+  journal_date: string
+  total_amount: number
+  total_transactions: number
+  status: "SUBMITTED" | "APPROVED" | "REJECTED"
+  closed_by: number
+  closer?: {
+    user_id: number
+    user_name: string
+    username: string
+  } | null
+  closed_at: string
+  approved_by?: number | null
+  approver?: {
+    user_id: number
+    user_name: string
+    username: string
+  } | null
+  approved_at?: string | null
+  notes?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export type ClosingCashierData = {
+  date: string
+  is_submitted: boolean
+  journal: Journal | null
+  bookings: Booking[]
+  total_amount: number
+  total_transactions: number
+}
+
+export type ClosingFinanceData = {
+  date: string
+  is_submitted: boolean
+  message?: string
+  journal: Journal | null
+  bookings: Booking[]
+  total_amount: number
+  total_transactions: number
+}
+
+export function getTodayClosingCashier() {
+  return apiGet<ClosingCashierData>("/backoffice/closing/today/cashier")
+}
+
+export function submitClosingCashier(data?: { notes?: string; outlet_id?: number | null }) {
+  return apiPost<Journal>("/backoffice/closing/submit", data ?? {})
+}
+
+export function getTodayClosingFinance() {
+  return apiGet<ClosingFinanceData>("/backoffice/closing/today/finance")
+}
+
+export function approveClosingFinance(journalId: number) {
+  return apiPost<Journal>(`/backoffice/closing/${journalId}/approve`, {})
+}
+

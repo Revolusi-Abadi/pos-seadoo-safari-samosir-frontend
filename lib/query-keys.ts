@@ -66,4 +66,8 @@ export const queryKeys = {
       "audit-logs",
       { dateFrom, dateTo, limit, activityCode, entityType, entityCode },
     ] as const,
+  closing: {
+    cashierToday: ["closing", "today", "cashier"] as const,
+    financeToday: ["closing", "today", "finance"] as const,
+  },
 }
