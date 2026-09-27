@@ -1069,6 +1069,7 @@ export type Payment = {
   order?: Order | null
   booking_id?: number | null
   booking?: Booking | null
+  customer_name?: string | null
   payment_method_id: number
   payment_method?: PaymentMethod | null
   payment_type?: string | null
