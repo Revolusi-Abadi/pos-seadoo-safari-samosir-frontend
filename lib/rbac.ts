@@ -86,6 +86,8 @@ export const routePermissions: Record<string, Permission> = {
   "/pilots": "MASTER_MANAGE",
   "/equipment": "MASTER_MANAGE",
   "/pembayaran": "PAYMENT_VIEW",
+  "/close-transaksi": "PAYMENT_MANAGE",
+  "/closing-today": "REPORT_VIEW",
   "/payment-method": "PAYMENT_VIEW",
   "/customers": "CUSTOMER_VIEW",
   "/users": "USER_MANAGE",
@@ -134,6 +136,7 @@ export function isRouteAllowedForFinance(pathname: string): boolean {
     "/roles",
     "/inventory",
     "/pembayaran",
+    "/close-transaksi",
   ]
   return !forbiddenPrefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")

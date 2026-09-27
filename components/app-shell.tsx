@@ -99,6 +99,7 @@ const menuGroups: MenuGroup[] = [
     items: [
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
       { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
+      { href: "/close-transaksi", label: "Close Transaksi", icon: Wallet, permission: "PAYMENT_MANAGE" },
       { href: "/update-paket", label: "Update Paket", icon: Sparkle, permission: "AUTH_VOID" },
     ],
   },
@@ -144,8 +145,9 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
-    groupLabel: "Reporting",
+    groupLabel: "Reporting & Finance",
     items: [
+      { href: "/closing-today", label: "Closing Today", icon: CurrencyCircleDollar, permission: "REPORT_VIEW" },
       { href: "/reports/reservasi", label: "Lap. Reservasi", icon: FileText, permission: "REPORT_VIEW" },
       { href: "/reports/pendapatan", label: "Lap. Pendapatan", icon: CurrencyCircleDollar, permission: "REPORT_VIEW" },
       { href: "/reports/utilisasi", label: "Lap. Utilisasi Jetski", icon: Gauge, permission: "REPORT_VIEW" },
@@ -159,6 +161,8 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/dashboard": ["Dashboard"],
   "/reservasi": ["Transaksi", "Reservasi & Penjadwalan"],
   "/pembayaran": ["Transaksi", "Pembayaran Kasir POS"],
+  "/close-transaksi": ["Transaksi", "Close Transaksi Kasir"],
+  "/closing-today": ["Finance", "Closing Today"],
   "/update-paket": ["Transaksi", "Update Paket"],
   "/antrean": ["Operasional", "Antrean Booking Global"],
   "/operasional-jetski": ["Operasional", "Jetski"],
