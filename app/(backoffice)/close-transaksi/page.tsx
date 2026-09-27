@@ -56,7 +56,17 @@ export default function CloseTransaksiPage() {
     queryFn: getTodayClosingCashier,
   })
 
-  // 2. Mutation submit closing ke Finance
+  // 2. Filter booking yang belum selesai (bukan COMPLETED dan bukan CANCELLED)
+  const uncompletedBookings = useMemo(() => {
+    if (!data?.bookings) return []
+    return data.bookings.filter(
+      (b) => b.status !== "COMPLETED" && b.status !== "CANCELLED"
+    )
+  }, [data?.bookings])
+
+  const hasUncompleted = uncompletedBookings.length > 0
+
+  // 3. Mutation submit closing ke Finance
   const submitMutation = useMutation({
     mutationFn: () => submitClosingCashier({ notes: notes.trim() || undefined }),
     onSuccess: (res) => {
@@ -83,6 +93,12 @@ export default function CloseTransaksiPage() {
   }
 
   const handleOpenConfirm = () => {
+    if (hasUncompleted) {
+      toast.error(
+        `Tidak dapat submit closing. Masih terdapat ${uncompletedBookings.length} booking yang belum selesai.`
+      )
+      return
+    }
     setConfirmModalOpen(true)
   }
 
@@ -276,6 +292,37 @@ export default function CloseTransaksiPage() {
         </Alert>
       )}
 
+      {/* Peringatan Jika Masih Ada Booking yang Belum Selesai */}
+      {hasUncompleted && !isApproved && (
+        <Alert variant="destructive" className="border-rose-500/30 bg-rose-500/10 text-rose-900 dark:text-rose-200">
+          <WarningCircle className="size-5 text-rose-600 dark:text-rose-400" />
+          <AlertTitle className="font-semibold">
+            Terdapat {uncompletedBookings.length} Booking Belum Selesai (Memblokir Closing)
+          </AlertTitle>
+          <AlertDescription className="text-xs sm:text-sm mt-1 space-y-2">
+            <p>
+              Proses closing tidak dapat dilakukan karena masih ada transaksi yang belum berstatus{" "}
+              <strong>COMPLETED</strong> atau <strong>CANCELLED</strong>. Silakan lakukan proses check-out
+              operasional atau batalkan reservasi yang tidak aktif.
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                Booking Belum Selesai:
+              </span>
+              {uncompletedBookings.map((ub) => (
+                <Badge
+                  key={ub.booking_id}
+                  variant="outline"
+                  className="border-rose-500/40 bg-background font-mono text-[11px] text-rose-700 dark:text-rose-300"
+                >
+                  {ub.booking_number} ({ub.status})
+                </Badge>
+              ))}
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Summary Cards */}
       <MetricCardGrid className="grid-cols-1 md:grid-cols-3">
         <MetricCard
@@ -288,7 +335,12 @@ export default function CloseTransaksiPage() {
           title="Total Transaksi"
           value={data?.total_transactions ?? 0}
           icon={<Receipt className="size-5" />}
-          description="Jumlah reservasi tercatat hari ini"
+          description={
+            hasUncompleted
+              ? `${uncompletedBookings.length} booking belum selesai`
+              : "Semua booking telah selesai"
+          }
+          tone={hasUncompleted ? "rose" : "emerald"}
         />
         <MetricCard
           title="Total Akumulasi Tagihan"
@@ -353,23 +405,33 @@ export default function CloseTransaksiPage() {
               <strong className="text-foreground">{user?.user_name || "Kasir"}</strong>
             </div>
 
-            <Button
-              size="lg"
-              onClick={handleOpenConfirm}
-              disabled={isApproved || isLoading || submitMutation.isPending}
-              className="gap-2 font-semibold"
-            >
-              {submitMutation.isPending ? (
-                <Spinner className="size-4" />
-              ) : (
-                <PaperPlaneTilt className="size-4" />
+            <div className="flex flex-col items-end gap-1.5">
+              <Button
+                size="lg"
+                onClick={handleOpenConfirm}
+                disabled={isApproved || isLoading || submitMutation.isPending || hasUncompleted}
+                className="gap-2 font-semibold"
+              >
+                {submitMutation.isPending ? (
+                  <Spinner className="size-4" />
+                ) : (
+                  <PaperPlaneTilt className="size-4" />
+                )}
+                {isApproved
+                  ? "Closing Telah Selesai (Closed)"
+                  : hasUncompleted
+                  ? "Selesaikan Booking Terlebih Dahulu"
+                  : isSubmitted
+                  ? "Perbarui & Submit Ulang ke Finance"
+                  : "Submit to Finance"}
+              </Button>
+
+              {hasUncompleted && !isApproved && (
+                <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                  * Tombol dinonaktifkan karena masih ada {uncompletedBookings.length} booking belum selesai
+                </span>
               )}
-              {isApproved
-                ? "Closing Telah Selesai (Closed)"
-                : isSubmitted
-                ? "Perbarui & Submit Ulang ke Finance"
-                : "Submit to Finance"}
-            </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
