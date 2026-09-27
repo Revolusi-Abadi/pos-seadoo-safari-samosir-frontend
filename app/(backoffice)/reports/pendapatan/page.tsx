@@ -23,11 +23,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ApiError, getRevenueReport, type RevenueReportResponse } from "@/lib/api-client"
+import { ApiError, getRevenueReport, type Payment, type RevenueReportResponse } from "@/lib/api-client"
 import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
+
+function getBookingCode(payment: Payment): string {
+  return payment.booking?.booking_number || payment.order?.booking?.booking_number || "-"
+}
+
+function getCustomerName(payment: Payment): string {
+  return (
+    payment.booking?.customer?.customer_name ||
+    payment.order?.customer?.customer_name ||
+    payment.order?.booking?.customer?.customer_name ||
+    "Pelanggan Umum"
+  )
+}
 
 export default function LaporanPendapatanPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
@@ -98,10 +111,11 @@ export default function LaporanPendapatanPage() {
         {
           sheetName: "Rincian Transaksi",
           title: "RINCIAN SELURUH TRANSAKSI PEMBAYARAN",
-          headers: ["No. Transaksi", "No. Booking", "Waktu Check-In", "Tanggal Bayar", "Metode Pembayaran", "Status", "Nominal (Rp)"],
+          headers: ["No. Transaksi", "Kode Booking", "Nama Pelanggan", "Waktu Check-In", "Tanggal Bayar", "Metode Pembayaran", "Status", "Nominal (Rp)"],
           rows: (report.payments || []).map((p) => [
             p.payment_number || "-",
-            p.booking?.booking_number || "-",
+            getBookingCode(p),
+            getCustomerName(p),
             p.booking?.checked_in_at
               ? formatWibDateTime(p.booking.checked_in_at)
               : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
@@ -158,10 +172,11 @@ export default function LaporanPendapatanPage() {
         },
         {
           title: "Rincian Transaksi Pembayaran",
-          headers: ["No. Transaksi", "No. Booking", "Waktu Check-In", "Tanggal Bayar", "Metode", "Status", "Nominal"],
+          headers: ["No. Transaksi", "Kode Booking", "Nama Pelanggan", "Waktu Check-In", "Tanggal Bayar", "Metode", "Status", "Nominal"],
           rows: (report.payments || []).map((p) => [
             p.payment_number || "-",
-            p.booking?.booking_number || "-",
+            getBookingCode(p),
+            getCustomerName(p),
             p.booking?.checked_in_at
               ? formatWibDateTime(p.booking.checked_in_at)
               : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
@@ -172,7 +187,7 @@ export default function LaporanPendapatanPage() {
             p.status,
             formatRupiah(p.amount),
           ]),
-          alignments: ["left", "left", "left", "left", "left", "center", "right"],
+          alignments: ["left", "left", "left", "left", "left", "left", "center", "right"],
         },
       ],
     })
@@ -296,15 +311,47 @@ export default function LaporanPendapatanPage() {
             endDate={endDate}
             onDateRangeChange={handleDateRangeChange}
             isLoading={isLoading}
-            searchPlaceholder="Cari nomor kwitansi atau keterangan..."
-            searchableKey={(item) => `${item.payment_number} ${item.payment_method?.payment_method_name || ""}`}
+            searchPlaceholder="Cari kwitansi, booking, atau nama pelanggan..."
+            searchableKey={(item) =>
+              `${item.payment_number} ${getBookingCode(item)} ${getCustomerName(item)} ${item.payment_method?.payment_method_name || ""}`
+            }
             columns={[
               {
                 key: "payment_number",
                 header: "No. Kwitansi",
                 accessorKey: "payment_number",
                 sortable: true,
-                className: "font-mono font-semibold text-xs text-orange-600 dark:text-orange-400",
+                className: "font-mono font-semibold text-xs text-orange-600 dark:text-orange-400 whitespace-nowrap",
+              },
+              {
+                key: "booking_code",
+                header: "Kode Booking",
+                sortable: true,
+                cell: (item) => {
+                  const code = getBookingCode(item)
+                  return (
+                    <span
+                      className={cn(
+                        "text-xs whitespace-nowrap",
+                        code !== "-"
+                          ? "font-mono font-semibold text-sky-600 dark:text-sky-400"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {code}
+                    </span>
+                  )
+                },
+              },
+              {
+                key: "customer_name",
+                header: "Nama Pelanggan",
+                sortable: true,
+                cell: (item) => (
+                  <span className="text-xs font-medium text-foreground whitespace-nowrap">
+                    {getCustomerName(item)}
+                  </span>
+                ),
               },
               {
                 key: "check_in_time",
@@ -325,7 +372,7 @@ export default function LaporanPendapatanPage() {
                 header: "Metode",
                 sortable: true,
                 cell: (item) => (
-                  <span className="font-medium text-xs text-foreground">
+                  <span className="font-medium text-xs text-foreground whitespace-nowrap">
                     {item.payment_method?.payment_method_name || "Kasir"}
                   </span>
                 ),
@@ -346,7 +393,7 @@ export default function LaporanPendapatanPage() {
                 header: "Nominal",
                 align: "right",
                 sortable: true,
-                className: "text-right font-mono font-medium text-xs text-foreground",
+                className: "text-right font-mono font-medium text-xs text-foreground whitespace-nowrap",
                 cell: (item) => formatRupiah(item.amount),
               },
             ]}
