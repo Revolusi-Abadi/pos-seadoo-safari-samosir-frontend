@@ -1422,6 +1422,7 @@ export type ClosingCashierData = {
   bookings: Booking[]
   total_amount: number
   total_transactions: number
+  uncompleted_count?: number
 }
 
 export type ClosingFinanceData = {
