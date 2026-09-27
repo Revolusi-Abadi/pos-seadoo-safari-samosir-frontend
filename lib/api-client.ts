@@ -1048,6 +1048,7 @@ export type Order = {
   order_id: number
   order_number: string
   booking_id?: number | null
+  booking?: Booking | null
   customer_id: number
   customer?: Customer | null
   subtotal: number
