@@ -8,6 +8,7 @@ import {
   Funnel,
   Printer,
   Trash,
+  WarningCircle,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
