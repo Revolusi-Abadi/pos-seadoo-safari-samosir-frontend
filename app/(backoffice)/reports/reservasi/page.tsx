@@ -19,17 +19,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
-import { Spinner } from "@/components/ui/spinner"
-import { ApiError, deleteBooking, getBookingReport, type Booking, type BookingReportResponse } from "@/lib/api-client"
+import { CancelBookingDialog } from "@/components/cancel-booking-dialog"
+import { ApiError, getBookingReport, type Booking, type BookingReportResponse } from "@/lib/api-client"
 import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionHeroClass } from "@/lib/ui-style"
@@ -50,23 +42,6 @@ export default function LaporanReservasiPage() {
   // State Modal Hapus Booking Langsung Khusus Admin & Finance
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [selectedBookingForDelete, setSelectedBookingForDelete] = useState<Booking | null>(null)
-  const [isDeletingBooking, setIsDeletingBooking] = useState(false)
-
-  async function handleDirectDeleteBooking() {
-    if (!selectedBookingForDelete) return
-    setIsDeletingBooking(true)
-    try {
-      await deleteBooking(selectedBookingForDelete.booking_id)
-      toast.success(`Booking ${selectedBookingForDelete.booking_number} berhasil dibatalkan dan seluruh pembayaran terkait telah di-VOID.`)
-      setDeleteConfirmOpen(false)
-      setSelectedBookingForDelete(null)
-      loadData(startDate, endDate, selectedStatus, false)
-    } catch (err: any) {
-      toast.error(err.message || "Gagal membatalkan booking.")
-    } finally {
-      setIsDeletingBooking(false)
-    }
-  }
 
   function loadData(sDate: string, eDate: string, status = selectedStatus, isManual = false) {
     setIsLoading(true)
@@ -473,72 +448,16 @@ export default function LaporanReservasiPage() {
         onUpdated={() => loadData(startDate, endDate, selectedStatus, false)}
       />
 
-      {/* Alert / Dialog Konfirmasi Hapus Booking Langsung Khusus Admin & Finance */}
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-              <WarningCircle className="size-6" weight="bold" />
-              <DialogTitle className="text-base font-bold">
-                Batalkan Booking & Void Transaksi?
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs">
-              Tindakan ini akan membatalkan booking (status menjadi CANCELLED) dan me-VOID seluruh transaksi pembayaran terkait. Data tetap tersimpan dalam sistem.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedBookingForDelete ? (
-            <div className="text-xs space-y-2.5 my-2">
-              <p className="text-foreground">
-                Apakah Anda yakin ingin membatalkan booking{" "}
-                <strong className="font-mono text-primary">{selectedBookingForDelete.booking_number}</strong> atas nama{" "}
-                <strong>{selectedBookingForDelete.customer?.customer_name || "Tamu"}</strong>?
-              </p>
-              {selectedBookingForDelete.status === "COMPLETED" && (
-                <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300 font-semibold text-xs space-y-1">
-                  <p>⚠️ <strong>Peringatan Otorisasi Admin/Finance (Status COMPLETED):</strong></p>
-                  <p className="font-normal text-[11px]">
-                    Reservasi ini telah selesai checkout. Melakukan pembatalan akan mengubah status reservasi menjadi CANCELLED dan me-VOID seluruh kwitansi pembayaran kasir terkait.
-                  </p>
-                </div>
-              )}
-              {selectedBookingForDelete.grand_total > 0 ? (
-                <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
-                  Perhatian: Data tidak akan dihapus fisik dari database. Seluruh riwayat pembayaran kasir terkait ({formatRupiah(selectedBookingForDelete.grand_total)}) akan otomatis berstatus VOID.
-                </div>
-              ) : (
-                <p className="text-muted-foreground">
-                  Status reservasi akan diubah menjadi CANCELLED dan slot armada yang teralokasi akan dibebaskan.
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          <DialogFooter className="pt-2 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDeleteConfirmOpen(false)}
-              disabled={isDeletingBooking}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDirectDeleteBooking}
-              disabled={isDeletingBooking}
-              className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
-            >
-              {isDeletingBooking ? <Spinner className="size-4" /> : <Trash className="size-4" />}
-              <span>Ya, Batalkan & Void</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Dialog Pembatalan / Hapus Booking Terpadu dengan Alasan Remark */}
+      <CancelBookingDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        booking={selectedBookingForDelete}
+        onSuccess={() => {
+          setSelectedBookingForDelete(null)
+          loadData(startDate, endDate, selectedStatus, false)
+        }}
+      />
     </div>
   )
 }

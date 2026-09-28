@@ -36,7 +36,8 @@ import {
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { PermissionGate } from "@/components/permission-gate"
-import { deleteBooking, type Booking, type Payment } from "@/lib/api-client"
+import { CancelBookingDialog } from "@/components/cancel-booking-dialog"
+import { type Booking, type Payment } from "@/lib/api-client"
 import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull, isDroneFORate } from "@/lib/utils"
 import { computeBookingPaymentBreakdown } from "@/app/(backoffice)/pembayaran/page"
 
@@ -60,27 +61,10 @@ export function BookingDetailModal({
   hidePricing = false,
 }: BookingDetailModalProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   if (!booking) return null
 
   const isDeletable = (booking.status as string) !== "IN_USE" && (booking.status as string) !== "CANCELLED"
-
-  async function handleDeleteBooking() {
-    if (!booking) return
-    setIsDeleting(true)
-    try {
-      await deleteBooking(booking.booking_id)
-      toast.success(`Booking ${booking.booking_number} berhasil dibatalkan dan seluruh pembayaran terkait telah di-VOID.`)
-      setConfirmDeleteOpen(false)
-      onOpenChange(false)
-      onDeleted?.(booking)
-    } catch (err: any) {
-      toast.error(err.message || "Gagal membatalkan booking.")
-    } finally {
-      setIsDeleting(false)
-    }
-  }
 
   const breakdown = computeBookingPaymentBreakdown(booking)
   const isFlexible = booking.notes?.includes("[FLEKSIBEL]") ?? false
@@ -143,6 +127,21 @@ export function BookingDetailModal({
               </div>
             </div>
           </div>
+
+          {/* Banner Jika Booking Dibatalkan */}
+          {booking.status === "CANCELLED" && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 space-y-1">
+              <span className="font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+                <WarningCircle className="size-4 text-rose-600 dark:text-rose-400" />
+                <span>Reservasi Dibatalkan</span>
+              </span>
+              <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                {booking.notes && booking.notes.includes("[ALASAN BATAL:")
+                  ? booking.notes.split("[ALASAN BATAL:")[1].replace("]", "").trim()
+                  : booking.notes || "Tidak ada catatan alasan pembatalan."}
+              </p>
+            </div>
+          )}
 
           {/* 1. Informasi Jadwal & Durasi */}
           <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
@@ -858,71 +857,16 @@ export function BookingDetailModal({
       </DialogContent>
     </Dialog>
 
-    {/* Alert / Dialog Konfirmasi Hapus Booking Khusus Admin */}
-    <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-            <WarningCircle className="size-6" weight="bold" />
-            <DialogTitle className="text-base font-bold">
-              Batalkan Booking & Void Transaksi?
-            </DialogTitle>
-          </div>
-          <DialogDescription className="text-xs">
-            Tindakan ini akan membatalkan booking (status menjadi CANCELLED) dan me-VOID seluruh transaksi pembayaran terkait. Data tetap tersimpan dalam sistem.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="text-xs space-y-2.5 my-2">
-          <p className="text-foreground">
-            Apakah Anda yakin ingin membatalkan booking{" "}
-            <strong className="font-mono text-primary">{booking.booking_number}</strong> atas nama{" "}
-            <strong>{booking.customer?.customer_name || "Tamu"}</strong>?
-          </p>
-          {booking.status === "COMPLETED" && (
-            <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300 font-semibold text-xs space-y-1">
-              <p>⚠️ <strong>Peringatan Otorisasi Admin/Finance (Status COMPLETED):</strong></p>
-              <p className="font-normal text-[11px]">
-                Reservasi ini telah selesai checkout. Melakukan pembatalan akan mengubah status reservasi menjadi CANCELLED dan me-VOID seluruh kwitansi pembayaran kasir terkait.
-              </p>
-            </div>
-          )}
-          {breakdown.paidAmount > 0 ? (
-            <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
-              Perhatian: Data tidak akan dihapus fisik dari database. Seluruh riwayat pembayaran sebesar{" "}
-              <strong>{formatRupiah(breakdown.paidAmount)}</strong> yang sudah masuk di kasir akan otomatis berstatus VOID.
-            </div>
-          ) : (
-            <p className="text-muted-foreground">
-              Status reservasi akan diubah menjadi CANCELLED dan slot armada yang teralokasi akan dibebaskan.
-            </p>
-          )}
-        </div>
-
-        <DialogFooter className="pt-2 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setConfirmDeleteOpen(false)}
-            disabled={isDeleting}
-          >
-            Batal
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleDeleteBooking}
-            disabled={isDeleting}
-            className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
-          >
-            {isDeleting ? <Spinner className="size-4" /> : <Trash className="size-4" />}
-            <span>Ya, Batalkan & Void</span>
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    {/* Alert / Dialog Konfirmasi Hapus & Batalkan Booking */}
+    <CancelBookingDialog
+      open={confirmDeleteOpen}
+      onOpenChange={setConfirmDeleteOpen}
+      booking={booking}
+      onSuccess={(b) => {
+        onOpenChange(false)
+        onDeleted?.(b)
+      }}
+    />
     </>
   )
 }
