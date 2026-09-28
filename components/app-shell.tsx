@@ -1,7 +1,7 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -18,6 +18,7 @@ import {
   FileText,
   Gauge,
   IdentificationBadge,
+  Key,
   Lifebuoy,
   Parachute,
   Pulse,
@@ -57,6 +58,7 @@ import { useFullscreen } from "@/hooks/use-fullscreen"
 import { clearSession, getSessionUser, getToken } from "@/lib/api-client"
 import { canAccessRoute, getDefaultRoute, getRequiredPermissionForRoute, hasPermission, routePermissions, type Permission } from "@/lib/rbac"
 import { cn } from "@/lib/utils"
+import { ChangePasswordDialog } from "@/components/change-password-dialog"
 
 function ThemeToggleSkeleton() {
   return (
@@ -294,6 +296,7 @@ export function AppShell({ children }: AppShellProps) {
   const breadcrumbTrail = pageInfo.trail
   const user = useSessionUser()
   const { isFullscreen, toggleFullscreen, enterFullscreen } = useFullscreen()
+  const [showChangePassword, setShowChangePassword] = useState(false)
 
   const requiredPermission = getRequiredPermissionForRoute(pathname)
   const isAuthorized = !user || canAccessRoute(user, pathname)
@@ -415,6 +418,16 @@ export function AppShell({ children }: AppShellProps) {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
+                onClick={() => setShowChangePassword(true)}
+                tooltip="Ganti Password"
+                className="text-muted-foreground hover:bg-orange-500/10 hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer"
+              >
+                <Key className="size-4" />
+                <span>Ganti Password</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
                 onClick={handleLogout}
                 tooltip="Keluar"
                 className="text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
@@ -471,6 +484,16 @@ export function AppShell({ children }: AppShellProps) {
             <Button variant="outline" size="icon-sm" aria-label="Notifikasi">
               <Bell className="size-4" />
             </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={() => setShowChangePassword(true)}
+              aria-label="Ganti Password"
+              title="Ganti Password Akun"
+              className="cursor-pointer"
+            >
+              <Key className="size-4" />
+            </Button>
             <Avatar size="sm" className="bg-primary/15">
               <AvatarFallback className="bg-orange-500 font-semibold text-white">
                 {user.username.slice(0, 1).toUpperCase()}
@@ -512,6 +535,7 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </div>
       </SidebarInset>
+      <ChangePasswordDialog open={showChangePassword} onOpenChange={setShowChangePassword} />
     </SidebarProvider>
   )
 }

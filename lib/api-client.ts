@@ -189,6 +189,10 @@ export function apiDelete<T>(path: string) {
   return request<T>(path, { method: "DELETE" })
 }
 
+export function apiPatch<T>(path: string, body?: unknown) {
+  return request<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined })
+}
+
 export type LoginResponse = {
   token: string
   user_id: number
@@ -355,7 +359,24 @@ export function updateUser(id: number, input: UpdateUserInput) {
 }
 
 export function updateUserStatus(id: number, isActive: boolean) {
-  return apiPut<BackofficeUser>(`/backoffice/users/${id}/status`, { is_active: isActive })
+  return apiPatch<BackofficeUser>(`/backoffice/users/${id}/status`, { is_active: isActive })
+}
+
+export function deleteUser(id: number) {
+  return apiDelete<void>(`/backoffice/users/${id}`)
+}
+
+export type ChangePasswordInput = {
+  current_password: string
+  new_password: string
+}
+
+export function changeMyPassword(input: ChangePasswordInput) {
+  return apiPatch<void>("/backoffice/auth/change-password", input)
+}
+
+export function resetUserPassword(id: number, newPassword: string) {
+  return apiPatch<void>(`/backoffice/users/${id}/reset-password`, { new_password: newPassword })
 }
 
 export type Outlet = {

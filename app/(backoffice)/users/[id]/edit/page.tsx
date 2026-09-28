@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
+import { ArrowLeft, Check, Key, Trash, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, use, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -9,8 +9,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { DeleteUserDialog } from "@/components/delete-user-dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { ResetPasswordDialog } from "@/components/reset-password-dialog"
 import {
   Select,
   SelectContent,
@@ -19,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
+import { useSessionUser } from "@/hooks/use-session-user"
 import {
   ApiError,
   getOutlets,
@@ -29,6 +32,7 @@ import {
 } from "@/lib/api-client"
 import { ROLES } from "@/lib/rbac"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import { cn } from "@/lib/utils"
 
 export default function EditUserPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
@@ -44,8 +48,10 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
   const [roleId, setRoleId] = useState("")
   const [outletId, setOutletId] = useState("")
 
-  // UI states
+  const currentUser = useSessionUser()
   const [showCancelDialog, setShowCancelDialog] = useState(false)
+  const [showResetPassword, setShowResetPassword] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -279,10 +285,79 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
         </CardContent>
       </Card>
 
+      <Card className={cn(sectionCardClass, "border-destructive/20")}>
+        <CardHeader>
+          <CardTitle className="text-base text-foreground flex items-center gap-2">
+            <WarningCircle className="size-5 text-amber-500" /> Pengaturan Keamanan & Tindakan Akun
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-lg border border-border bg-muted/40">
+            <div>
+              <p className="text-sm font-semibold text-foreground">Reset Password Pengguna</p>
+              <p className="text-xs text-muted-foreground">
+                Atur ulang password jika pengguna lupa password masuk ke sistem POS.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowResetPassword(true)}
+              className="gap-1.5 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 cursor-pointer shrink-0"
+            >
+              <Key className="size-4" /> Reset Password
+            </Button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3.5 rounded-lg border border-destructive/20 bg-destructive/5">
+            <div>
+              <p className="text-sm font-semibold text-destructive">Hapus Akun Pengguna</p>
+              <p className="text-xs text-muted-foreground">
+                Hapus pengguna secara permanen, atau nonaktifkan otomatis jika akun memiliki riwayat transaksi/audit operasional.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setShowDeleteDialog(true)}
+              disabled={
+                currentUser?.user_id === user?.user_id ||
+                user?.user_code === "USR-000" ||
+                user?.role_id === 1 ||
+                user?.username === "admin"
+              }
+              className="gap-1.5 text-xs cursor-pointer shrink-0 disabled:opacity-40"
+              title={
+                currentUser?.user_id === user?.user_id
+                  ? "Tidak dapat menghapus akun sendiri"
+                  : user?.user_code === "USR-000" || user?.role_id === 1
+                  ? "Akun Administrator utama tidak dapat dihapus"
+                  : "Hapus Pengguna"
+              }
+            >
+              <Trash className="size-4" /> Hapus Pengguna
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       <CancelConfirmDialog
         open={showCancelDialog}
         onOpenChange={setShowCancelDialog}
         onConfirm={() => router.push("/users")}
+      />
+
+      <ResetPasswordDialog
+        open={showResetPassword}
+        onOpenChange={setShowResetPassword}
+        user={user}
+      />
+
+      <DeleteUserDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        user={user}
+        onSuccess={() => router.push("/users")}
       />
     </div>
   )

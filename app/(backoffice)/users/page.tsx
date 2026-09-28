@@ -8,6 +8,7 @@ import {
   PencilSimple,
   Plus,
   ShieldCheck,
+  Trash,
   UserGear,
   Waves,
 } from "@phosphor-icons/react"
@@ -17,7 +18,9 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { DeleteUserDialog } from "@/components/delete-user-dialog"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import { ResetPasswordDialog } from "@/components/reset-password-dialog"
 import {
   Select,
   SelectContent,
@@ -26,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { StatusBadge } from "@/components/ui/status-badge"
+import { useSessionUser } from "@/hooks/use-session-user"
 import { ApiError, getUsers, type BackofficeUser } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
@@ -57,9 +61,12 @@ function getRoleLabel(roleId: number) {
 }
 
 export default function UsersPage() {
+  const currentUser = useSessionUser()
   const [users, setUsers] = useState<BackofficeUser[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [roleFilter, setRoleFilter] = useState<(typeof roleFilterOptions)[number]["value"]>("ALL")
+  const [resetTargetUser, setResetTargetUser] = useState<BackofficeUser | null>(null)
+  const [deleteTargetUser, setDeleteTargetUser] = useState<BackofficeUser | null>(null)
 
   function loadData(isManual = false) {
     setIsLoading(true)
@@ -140,16 +147,51 @@ export default function UsersPage() {
       key: "action",
       header: "Aksi",
       align: "center",
-      cell: (u) => (
-        <Button
-          size="sm"
-          variant="outline"
-          render={<Link href={`/users/${u.user_id}/edit`} />}
-          className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <PencilSimple className="size-3.5" /> Edit
-        </Button>
-      ),
+      cell: (u) => {
+        const isSelf = currentUser?.user_id === u.user_id
+        const isSuperAdmin = u.user_code === "USR-000" || u.role_id === 1 || u.username === "admin"
+
+        return (
+          <div className="flex items-center justify-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              render={<Link href={`/users/${u.user_id}/edit`} />}
+              className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              title="Edit Data Pengguna"
+            >
+              <PencilSimple className="size-3.5" /> Edit
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setResetTargetUser(u)}
+              className="h-8 gap-1 px-2 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 dark:text-amber-400 cursor-pointer"
+              title="Reset Password Pengguna"
+            >
+              <Key className="size-3.5" /> Reset
+            </Button>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDeleteTargetUser(u)}
+              disabled={isSelf || isSuperAdmin}
+              className="h-8 gap-1 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+              title={
+                isSelf
+                  ? "Tidak dapat menghapus akun sendiri"
+                  : isSuperAdmin
+                  ? "Akun Administrator utama tidak dapat dihapus"
+                  : "Hapus Pengguna"
+              }
+            >
+              <Trash className="size-3.5" /> Hapus
+            </Button>
+          </div>
+        )
+      },
     },
   ]
 
@@ -253,6 +295,23 @@ export default function UsersPage() {
             <Plus className="size-4" /> Tambah Pengguna
           </Button>
         }
+      />
+
+      <ResetPasswordDialog
+        open={!!resetTargetUser}
+        onOpenChange={(open) => {
+          if (!open) setResetTargetUser(null)
+        }}
+        user={resetTargetUser}
+      />
+
+      <DeleteUserDialog
+        open={!!deleteTargetUser}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetUser(null)
+        }}
+        user={deleteTargetUser}
+        onSuccess={() => loadData()}
       />
     </div>
   )
