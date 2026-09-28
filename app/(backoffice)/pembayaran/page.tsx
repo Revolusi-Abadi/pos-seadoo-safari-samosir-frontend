@@ -105,7 +105,7 @@ export type BookingPaymentRow = {
   grand_total: number
   paid_amount: number
   balance_amount: number
-  status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR"
+  status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" | "CANCELLED"
   payment_number?: string | null
   isUnlocked: boolean
   rawBooking: Booking
@@ -136,12 +136,13 @@ export type EditDroneRow = {
 }
 
 export function computeBookingPaymentBreakdown(b: Booking) {
+  const isCancelled = b.status === "CANCELLED"
   const validPayments = b.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
   const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b.order?.paid_amount || 0
   const grandTotal = b.grand_total || 0
-  const balance = Math.max(0, grandTotal - paid)
+  const balance = isCancelled ? 0 : Math.max(0, grandTotal - paid)
   const halfDp = Math.round(grandTotal * 0.5)
-  const overpaid = paid > grandTotal ? paid - grandTotal : 0
+  const overpaid = (!isCancelled && paid > grandTotal) ? paid - grandTotal : 0
 
   // Hitung Subtotal Kotor & Total Diskon dari Item Details jika tersedia
   let subtotalGross = 0
@@ -165,9 +166,12 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   const totalDiscount = totalItemDiscount > 0 ? totalItemDiscount : b.discount_amount || 0
 
   let statusText = "BELUM BAYAR"
-  let badgeVariant: "danger" | "success" | "info" = "danger"
+  let badgeVariant: "danger" | "success" | "info" | "neutral" = "danger"
 
-  if (overpaid > 0) {
+  if (isCancelled) {
+    statusText = "DIBATALKAN"
+    badgeVariant = "neutral"
+  } else if (overpaid > 0) {
     statusText = `LEBIH BAYAR (${formatRupiah(overpaid)})`
     badgeVariant = "info"
   } else if (paid >= grandTotal && grandTotal > 0) {
@@ -189,10 +193,10 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     halfDpAmount: halfDp,
     statusText,
     badgeVariant,
-    isFullyPaid: balance <= 0 && grandTotal > 0,
-    isPartial: paid > 0 && balance > 0,
-    isUnpaid: paid === 0,
-    canPayDp: balance > 0,
+    isFullyPaid: !isCancelled && balance <= 0 && grandTotal > 0,
+    isPartial: !isCancelled && paid > 0 && balance > 0,
+    isUnpaid: !isCancelled && paid === 0,
+    canPayDp: !isCancelled && balance > 0,
   }
 }
 
@@ -454,10 +458,13 @@ export default function PembayaranPage() {
       const validPayments = b.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
       const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b.order?.paid_amount || 0
       const grandTotal = b.grand_total || 0
-      const balance = Math.max(0, grandTotal - paid)
+      const isCancelled = b.status === "CANCELLED"
+      const balance = isCancelled ? 0 : Math.max(0, grandTotal - paid)
 
-      let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" = "BELUM_BAYAR"
-      if (paid > grandTotal && grandTotal > 0) {
+      let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" | "CANCELLED" = "BELUM_BAYAR"
+      if (isCancelled) {
+        status_payment = "CANCELLED"
+      } else if (paid > grandTotal && grandTotal > 0) {
         status_payment = "LEBIH_BAYAR"
       } else if (paid >= grandTotal && grandTotal > 0) {
         status_payment = "LUNAS"
@@ -1863,6 +1870,9 @@ export default function PembayaranPage() {
       header: "Status Pembayaran",
       align: "center",
       cell: (item) => {
+        if (item.status_payment === "CANCELLED" || item.rawBooking?.status === "CANCELLED") {
+          return <Badge variant="neutral">DIBATALKAN</Badge>
+        }
         if (item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total) {
           return <Badge variant="info">LEBIH BAYAR</Badge>
         }
@@ -2136,9 +2146,10 @@ export default function PembayaranPage() {
         defaultViewMode="grid"
         className="border-orange-500/40"
         renderCard={(item) => {
-          const isOverpaid = item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total
-          const isLunas = item.status_payment === "LUNAS" && !isOverpaid
-          const isDp = item.status_payment === "DP" && !isOverpaid
+          const isCancelled = item.rawBooking?.status === "CANCELLED" || item.status_payment === "CANCELLED"
+          const isOverpaid = !isCancelled && (item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total)
+          const isLunas = !isCancelled && item.status_payment === "LUNAS" && !isOverpaid
+          const isDp = !isCancelled && item.status_payment === "DP" && !isOverpaid
           const hasPaid = item.paid_amount > 0
 
           return (
@@ -2158,8 +2169,8 @@ export default function PembayaranPage() {
                       {item.payment_number || item.booking_number}
                     </p>
                   </div>
-                  <Badge variant={isOverpaid ? "info" : isLunas ? "success" : isDp ? "info" : "danger"}>
-                    {isOverpaid ? "LEBIH BAYAR" : isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
+                  <Badge variant={isCancelled ? "neutral" : isOverpaid ? "info" : isLunas ? "success" : isDp ? "info" : "danger"}>
+                    {isCancelled ? "DIBATALKAN" : isOverpaid ? "LEBIH BAYAR" : isLunas ? "LUNAS" : isDp ? "DP TERBAYAR" : "BELUM BAYAR"}
                   </Badge>
                 </div>
 

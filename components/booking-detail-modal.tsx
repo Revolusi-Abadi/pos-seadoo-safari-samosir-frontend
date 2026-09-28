@@ -656,7 +656,11 @@ export function BookingDetailModal({
 
                 <div className="flex justify-between items-center border-t border-border pt-2 font-bold">
                   <span className="text-foreground">Sisa Tagihan yang Harus Dibayar:</span>
-                  {breakdown.balanceAmount > 0 ? (
+                  {booking.status === "CANCELLED" ? (
+                    <span className="font-mono text-muted-foreground text-xs font-semibold">
+                      Rp 0 (Dibatalkan)
+                    </span>
+                  ) : breakdown.balanceAmount > 0 ? (
                     <span className="font-mono text-amber-600 dark:text-amber-400 text-sm font-extrabold">
                       {formatRupiah(breakdown.balanceAmount)}
                     </span>
