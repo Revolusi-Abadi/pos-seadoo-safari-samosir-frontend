@@ -185,8 +185,8 @@ export function apiPut<T>(path: string, body?: unknown) {
   return request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined })
 }
 
-export function apiDelete<T>(path: string) {
-  return request<T>(path, { method: "DELETE" })
+export function apiDelete<T>(path: string, body?: unknown) {
+  return request<T>(path, { method: "DELETE", body: body ? JSON.stringify(body) : undefined })
 }
 
 export function apiPatch<T>(path: string, body?: unknown) {
@@ -840,12 +840,15 @@ export function updateBooking(id: number, input: UpdateBookingInput) {
   return apiPut<Booking>(`/backoffice/bookings/${id}`, input)
 }
 
-export function cancelBooking(id: number, reason?: string) {
+export function cancelBooking(id: number, reason: string) {
   return apiPost<Booking>(`/backoffice/bookings/${id}/cancel`, { reason })
 }
 
-export function deleteBooking(id: number) {
-  return apiDelete<{ booking_id: number; booking_number: string }>(`/backoffice/bookings/${id}`)
+export function deleteBooking(id: number, reason: string) {
+  return apiDelete<{ booking_id: number; booking_number: string; reason?: string; notes?: string }>(
+    `/backoffice/bookings/${id}`,
+    { reason }
+  )
 }
 
 /* ==========================================

@@ -42,9 +42,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { CancelBookingDialog } from "@/components/cancel-booking-dialog"
 import {
   ApiError,
-  deleteBooking,
   getBookings,
   getJetskiOperations,
   getParasailingOperations,
@@ -84,23 +84,6 @@ export default function AntreanPage() {
   // State Modal Hapus Booking Langsung (Khusus Admin)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [selectedBookingForDelete, setSelectedBookingForDelete] = useState<Booking | null>(null)
-  const [isDeletingBooking, setIsDeletingBooking] = useState(false)
-
-  async function handleDirectDeleteBooking() {
-    if (!selectedBookingForDelete) return
-    setIsDeletingBooking(true)
-    try {
-      await deleteBooking(selectedBookingForDelete.booking_id)
-      toast.success(`Booking ${selectedBookingForDelete.booking_number} beserta seluruh transaksi terkait berhasil dihapus.`)
-      setDeleteConfirmOpen(false)
-      setSelectedBookingForDelete(null)
-      loadData(true)
-    } catch (err: any) {
-      toast.error(err.message || "Gagal menghapus booking.")
-    } finally {
-      setIsDeletingBooking(false)
-    }
-  }
 
   function loadData(isManual = false) {
     setIsLoading(true)
@@ -581,72 +564,16 @@ export default function AntreanPage() {
         onUpdated={() => loadData(true)}
       />
 
-      {/* Alert / Dialog Konfirmasi Hapus Booking Langsung Khusus Admin */}
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
-              <WarningCircle className="size-6" weight="bold" />
-              <DialogTitle className="text-base font-bold">
-                Hapus Permanen Booking?
-              </DialogTitle>
-            </div>
-            <DialogDescription className="text-xs">
-              Tindakan ini akan menghapus booking dan membebaskan slot armada secara permanen.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedBookingForDelete ? (
-            <div className="text-xs space-y-2.5 my-2">
-              <p className="text-foreground">
-                Apakah Anda yakin ingin menghapus booking{" "}
-                <strong className="font-mono text-primary">{selectedBookingForDelete.booking_number}</strong> atas nama{" "}
-                <strong>{selectedBookingForDelete.customer?.customer_name || "Tamu"}</strong>?
-              </p>
-              {selectedBookingForDelete.status === "COMPLETED" && (
-                <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300 font-semibold text-xs space-y-1">
-                  <p>⚠️ <strong>Peringatan Otorisasi Admin/Finance (Status COMPLETED):</strong></p>
-                  <p className="font-normal text-[11px]">
-                    Reservasi ini telah selesai checkout. Menghapus data ini akan membatalkan/menghapus seluruh rekaman kasir, kwitansi, dan log operasional secara permanen.
-                  </p>
-                </div>
-              )}
-              {selectedBookingForDelete.grand_total > 0 ? (
-                <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
-                  Perhatian: Seluruh rincian pemesanan beserta seluruh riwayat pembayaran kasir terkait ({formatRupiah(selectedBookingForDelete.grand_total)}) akan dihapus secara permanen dari database.
-                </div>
-              ) : (
-                <p className="text-muted-foreground">
-                  Seluruh rincian pemesanan akan dihapus dari sistem dan slot armada akan dibebaskan.
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          <DialogFooter className="pt-2 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDeleteConfirmOpen(false)}
-              disabled={isDeletingBooking}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleDirectDeleteBooking}
-              disabled={isDeletingBooking}
-              className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
-            >
-              {isDeletingBooking ? <Spinner className="size-4" /> : <Trash className="size-4" />}
-              <span>Ya, Hapus Permanen</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Alert / Dialog Konfirmasi Hapus & Batalkan Booking */}
+      <CancelBookingDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        booking={selectedBookingForDelete}
+        onSuccess={() => {
+          setSelectedBookingForDelete(null)
+          loadData(true)
+        }}
+      />
     </div>
   )
 }
