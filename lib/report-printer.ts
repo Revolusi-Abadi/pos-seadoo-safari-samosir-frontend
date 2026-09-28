@@ -307,12 +307,12 @@ export function printReportDocument(options: PrintReportOptions) {
   <div class="signatures">
     <div class="sig-block">
       <div>Dibuat Oleh,</div>
-      <div class="sig-line">Staff Operasional / Kasir</div>
+      <div class="sig-line">Accounting</div>
       <div class="sig-role">Seadoo Safari Samosir</div>
     </div>
     <div class="sig-block">
       <div>Disetujui & Diketahui,</div>
-      <div class="sig-line">Supervisor / Manager</div>
+      <div class="sig-line">General Manager</div>
       <div class="sig-role">Seadoo Safari Samosir</div>
     </div>
   </div>
