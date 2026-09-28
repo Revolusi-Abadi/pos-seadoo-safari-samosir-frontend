@@ -57,12 +57,12 @@ export default function LaporanReservasiPage() {
     setIsDeletingBooking(true)
     try {
       await deleteBooking(selectedBookingForDelete.booking_id)
-      toast.success(`Booking ${selectedBookingForDelete.booking_number} beserta seluruh transaksi terkait berhasil dihapus.`)
+      toast.success(`Booking ${selectedBookingForDelete.booking_number} berhasil dibatalkan dan seluruh pembayaran terkait telah di-VOID.`)
       setDeleteConfirmOpen(false)
       setSelectedBookingForDelete(null)
       loadData(startDate, endDate, selectedStatus, false)
     } catch (err: any) {
-      toast.error(err.message || "Gagal menghapus booking.")
+      toast.error(err.message || "Gagal membatalkan booking.")
     } finally {
       setIsDeletingBooking(false)
     }
@@ -274,7 +274,7 @@ export default function LaporanReservasiPage() {
           </Button>
 
           <PermissionGate permission="AUTH_VOID">
-            {(item.status as string) !== "IN_USE" ? (
+            {(item.status as string) !== "IN_USE" && (item.status as string) !== "CANCELLED" ? (
               <Button
                 variant="destructive"
                 size="sm"
@@ -283,7 +283,7 @@ export default function LaporanReservasiPage() {
                   setDeleteConfirmOpen(true)
                 }}
                 className="gap-1 text-xs h-7 px-2 bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
-                title="Hapus Booking & Seluruh Transaksi Terkait"
+                title="Batalkan Booking & Void Seluruh Pembayaran Terkait"
               >
                 <Trash className="size-3.5" />
                 <span>Hapus</span>
@@ -480,18 +480,18 @@ export default function LaporanReservasiPage() {
             <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
               <WarningCircle className="size-6" weight="bold" />
               <DialogTitle className="text-base font-bold">
-                Hapus Permanen Booking?
+                Batalkan Booking & Void Transaksi?
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">
-              Tindakan ini akan menghapus booking dan seluruh catatan transaksi terkait secara permanen.
+              Tindakan ini akan membatalkan booking (status menjadi CANCELLED) dan me-VOID seluruh transaksi pembayaran terkait. Data tetap tersimpan dalam sistem.
             </DialogDescription>
           </DialogHeader>
 
           {selectedBookingForDelete ? (
             <div className="text-xs space-y-2.5 my-2">
               <p className="text-foreground">
-                Apakah Anda yakin ingin menghapus booking{" "}
+                Apakah Anda yakin ingin membatalkan booking{" "}
                 <strong className="font-mono text-primary">{selectedBookingForDelete.booking_number}</strong> atas nama{" "}
                 <strong>{selectedBookingForDelete.customer?.customer_name || "Tamu"}</strong>?
               </p>
@@ -499,17 +499,17 @@ export default function LaporanReservasiPage() {
                 <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300 font-semibold text-xs space-y-1">
                   <p>⚠️ <strong>Peringatan Otorisasi Admin/Finance (Status COMPLETED):</strong></p>
                   <p className="font-normal text-[11px]">
-                    Reservasi ini telah selesai checkout. Menghapus data ini akan membatalkan/menghapus seluruh rekaman kasir, kwitansi, dan log operasional secara permanen.
+                    Reservasi ini telah selesai checkout. Melakukan pembatalan akan mengubah status reservasi menjadi CANCELLED dan me-VOID seluruh kwitansi pembayaran kasir terkait.
                   </p>
                 </div>
               )}
               {selectedBookingForDelete.grand_total > 0 ? (
                 <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 font-medium">
-                  Perhatian: Seluruh rincian pemesanan beserta seluruh riwayat pembayaran kasir terkait ({formatRupiah(selectedBookingForDelete.grand_total)}) akan dihapus secara permanen dari database.
+                  Perhatian: Data tidak akan dihapus fisik dari database. Seluruh riwayat pembayaran kasir terkait ({formatRupiah(selectedBookingForDelete.grand_total)}) akan otomatis berstatus VOID.
                 </div>
               ) : (
                 <p className="text-muted-foreground">
-                  Seluruh rincian pemesanan akan dihapus dari sistem dan slot armada akan dibebaskan.
+                  Status reservasi akan diubah menjadi CANCELLED dan slot armada yang teralokasi akan dibebaskan.
                 </p>
               )}
             </div>
@@ -534,7 +534,7 @@ export default function LaporanReservasiPage() {
               className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
             >
               {isDeletingBooking ? <Spinner className="size-4" /> : <Trash className="size-4" />}
-              <span>Ya, Hapus Permanen</span>
+              <span>Ya, Batalkan & Void</span>
             </Button>
           </DialogFooter>
         </DialogContent>

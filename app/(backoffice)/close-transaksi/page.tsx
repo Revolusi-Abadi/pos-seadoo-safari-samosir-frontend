@@ -309,15 +309,20 @@ export default function CloseTransaksiPage() {
               <span className="text-xs font-semibold text-rose-800 dark:text-rose-300">
                 Booking Belum Selesai:
               </span>
-              {uncompletedBookings.map((ub) => (
-                <Badge
-                  key={ub.booking_id}
-                  variant="outline"
-                  className="border-rose-500/40 bg-background font-mono text-[11px] text-rose-700 dark:text-rose-300"
-                >
-                  {ub.booking_number} ({ub.status})
-                </Badge>
-              ))}
+              {uncompletedBookings.map((ub) => {
+                const customerName = ub.customer?.customer_name?.trim() || "Customer"
+                return (
+                  <Badge
+                    key={ub.booking_id}
+                    variant="outline"
+                    onClick={() => handleOpenDetail(ub)}
+                    className="border-rose-500/40 bg-background font-mono text-[11px] text-rose-700 dark:text-rose-300 cursor-pointer hover:bg-rose-500/10 transition-colors"
+                    title={`Klik untuk melihat detail ${customerName}-${ub.booking_number}`}
+                  >
+                    {customerName}-{ub.booking_number}
+                  </Badge>
+                )
+              })}
             </div>
           </AlertDescription>
         </Alert>
