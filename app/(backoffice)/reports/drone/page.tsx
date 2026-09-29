@@ -543,6 +543,7 @@ export default function LaporanPilotDronePage() {
           }}
           searchPlaceholder="Cari nama pilot drone..."
           searchableKey={(item) => `${item.pilot_name} ${item.service_type}`}
+          getRowKey={(item) => `${item.pilot_id}_${item.service_type}`}
           emptyTitle="Tidak Ada Penugasan Pilot Drone"
           emptyDescription="Tidak ada data penugasan pilot drone yang tercatat pada rentang tanggal atau layanan yang dipilih."
         />
@@ -605,6 +606,7 @@ export default function LaporanPilotDronePage() {
           searchableKey={(item) =>
             `${item.booking_number} ${item.operation_number} ${item.customer_name} ${item.pilot_name} ${item.rate_name}`
           }
+          getRowKey={(item) => item.duty_id || `${item.booking_number}_${item.operation_number}`}
           emptyTitle="Tidak Ada Sesi Drone"
           emptyDescription="Tidak ada penugasan dokumentasi drone tercatat pada periode atau filter yang dipilih."
         />
