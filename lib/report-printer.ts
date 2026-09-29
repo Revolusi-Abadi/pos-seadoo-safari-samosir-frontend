@@ -20,6 +20,7 @@ export interface PrintReportOptions {
   kpis?: ReportKPI[]
   sections?: ReportSection[]
   summaryNotes?: string[]
+  orientation?: "portrait" | "landscape"
 }
 
 export function printReportDocument(options: PrintReportOptions) {
@@ -34,6 +35,8 @@ export function printReportDocument(options: PrintReportOptions) {
     ? `${formatWibDate(options.period.start)} s/d ${formatWibDate(options.period.end)}`
     : "Semua Periode"
 
+  const orientation = options.orientation || "portrait"
+
   const htmlContent = `
 <!DOCTYPE html>
 <html lang="id">
@@ -42,7 +45,7 @@ export function printReportDocument(options: PrintReportOptions) {
   <title>${options.title} - Seadoo Safari Samosir</title>
   <style>
     @page {
-      size: A4 portrait;
+      size: A4 ${orientation};
       margin: 15mm 12mm 15mm 12mm;
     }
     * {
