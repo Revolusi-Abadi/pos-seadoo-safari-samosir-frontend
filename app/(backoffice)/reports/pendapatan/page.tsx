@@ -5,7 +5,6 @@ import {
   CurrencyCircleDollar,
   FileXls,
   Printer,
-  Receipt,
   Tag,
   TrendUp,
   WarningCircle,
@@ -263,7 +262,7 @@ export default function LaporanPendapatanPage() {
       ) : null}
 
       {/* KPI Cards: Ringkasan Pendapatan & Kasir (Hanya dari booking yang minimal sudah check-in) */}
-      <MetricCardGrid cols={5}>
+      <MetricCardGrid cols={4}>
         <MetricCard
           title="Pendapatan Sebelum Diskon"
           value={formatRupiah(report?.total_gross_revenue ?? 0)}
@@ -294,14 +293,6 @@ export default function LaporanPendapatanPage() {
           description="Akumulasi dana kasir dibatalkan"
           tone="rose"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Jumlah Transaksi Selesai"
-          value={report?.payments?.length ?? 0}
-          description="Total struk pembayaran berhasil"
-          tone="orange"
-          icon={<Receipt className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
       </MetricCardGrid>
