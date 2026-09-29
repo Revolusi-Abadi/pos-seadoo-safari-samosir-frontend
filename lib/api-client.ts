@@ -1208,6 +1208,9 @@ export type StatusBreakdown = {
 }
 
 export type RevenueReportResponse = {
+  total_gross_revenue?: number
+  total_discount_amount?: number
+  total_net_booking_amount?: number
   total_collected_revenue: number
   total_outstanding_balance: number
   total_void_amount: number

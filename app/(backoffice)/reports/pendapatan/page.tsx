@@ -5,6 +5,8 @@ import {
   CurrencyCircleDollar,
   FileXls,
   Printer,
+  Receipt,
+  Tag,
   WarningCircle,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
@@ -97,7 +99,9 @@ export default function LaporanPendapatanPage() {
           sheetName: "Ringkasan & Metode",
           title: "RINGKASAN PENDAPATAN & METODE BAYAR",
           kpis: [
-            { label: "Pendapatan Terkumpul", value: formatRupiah(report.total_collected_revenue || 0) },
+            { label: "Pendapatan (Sebelum Diskon)", value: formatRupiah(report.total_gross_revenue || 0) },
+            { label: "Total Diskon", value: formatRupiah(report.total_discount_amount || 0) },
+            { label: "Pendapatan Terkumpul (Setelah Diskon)", value: formatRupiah(report.total_collected_revenue || 0) },
             { label: "Total Void / Batal", value: formatRupiah(report.total_void_amount || 0) },
             { label: "Jumlah Transaksi", value: `${report.payments?.length || 0} Transaksi` },
           ],
@@ -144,19 +148,24 @@ export default function LaporanPendapatanPage() {
       period: { start: startDate, end: endDate },
       kpis: [
         {
-          label: "Pendapatan Terkumpul",
+          label: "Sebelum Diskon",
+          value: formatRupiah(report.total_gross_revenue || 0),
+          description: "Pendapatan kotor awal",
+        },
+        {
+          label: "Total Diskon",
+          value: formatRupiah(report.total_discount_amount || 0),
+          description: "Potongan diskon diberikan",
+        },
+        {
+          label: "Setelah Diskon / Terkumpul",
           value: formatRupiah(report.total_collected_revenue || 0),
-          description: "Total uang riil masuk",
+          description: "Total uang riil masuk kasir",
         },
         {
           label: "Total Void / Batal",
           value: formatRupiah(report.total_void_amount || 0),
           description: "Akumulasi pembatalan",
-        },
-        {
-          label: "Jumlah Transaksi",
-          value: `${report.payments?.length || 0} Transaksi`,
-          description: "Total transaksi pembayaran",
         },
       ],
       sections: [
@@ -247,11 +256,27 @@ export default function LaporanPendapatanPage() {
       ) : null}
 
       {/* KPI Cards */}
-      <MetricCardGrid cols={3}>
+      <MetricCardGrid cols={4}>
         <MetricCard
-          title="Pendapatan Terkumpul"
+          title="Pendapatan (Sebelum Diskon)"
+          value={formatRupiah(report?.total_gross_revenue ?? 0)}
+          description="Total nilai kotor booking aktif"
+          tone="sky"
+          icon={<Receipt className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Total Diskon"
+          value={formatRupiah(report?.total_discount_amount ?? 0)}
+          description="Akumulasi potongan diskon booking"
+          tone="rose"
+          icon={<Tag className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Pendapatan (Setelah Diskon)"
           value={formatRupiah(report?.total_collected_revenue ?? 0)}
-          description="Total uang riil masuk ke kasir"
+          description="Total uang riil masuk kasir (POSTED)"
           tone="emerald"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -260,15 +285,7 @@ export default function LaporanPendapatanPage() {
           title="Total Pembatalan (Void)"
           value={formatRupiah(report?.total_void_amount ?? 0)}
           description="Akumulasi dana transaksi dibatalkan"
-          tone="rose"
-          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Jumlah Transaksi Selesai"
-          value={report?.payments?.length ?? 0}
-          description="Total struk pembayaran berhasil"
-          tone="orange"
+          tone="amber"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
