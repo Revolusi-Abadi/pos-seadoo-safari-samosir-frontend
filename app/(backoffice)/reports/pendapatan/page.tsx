@@ -102,8 +102,7 @@ export default function LaporanPendapatanPage() {
           kpis: [
             { label: "Pendapatan Sebelum Diskon", value: formatRupiah(report.total_gross_revenue || 0) },
             { label: "Total Diskon", value: formatRupiah(report.total_discount || 0) },
-            { label: "Pendapatan Setelah Diskon", value: formatRupiah(report.total_net_revenue || 0) },
-            { label: "Kasir Terkumpul (Uang Riil)", value: formatRupiah(report.total_collected_revenue || 0) },
+            { label: "Total Pendapatan (Setelah Diskon)", value: formatRupiah(report.total_net_revenue || report.total_collected_revenue || 0) },
             { label: "Total Void / Batal", value: formatRupiah(report.total_void_amount || 0) },
             { label: "Jumlah Transaksi Selesai", value: `${report.payments?.length || 0} Transaksi` },
           ],
@@ -161,14 +160,9 @@ export default function LaporanPendapatanPage() {
           description: "Total potongan sewa",
         },
         {
-          label: "Setelah Diskon",
-          value: formatRupiah(report.total_net_revenue || 0),
-          description: "Nilai sewa bersih",
-        },
-        {
-          label: "Kasir Terkumpul",
-          value: formatRupiah(report.total_collected_revenue || 0),
-          description: "Total uang riil masuk",
+          label: "Total Pendapatan",
+          value: formatRupiah(report.total_net_revenue || report.total_collected_revenue || 0),
+          description: "Setelah diskon (check-in)",
         },
         {
           label: "Total Void",
@@ -268,12 +262,12 @@ export default function LaporanPendapatanPage() {
         </Alert>
       ) : null}
 
-      {/* KPI Cards: Ringkasan Nilai Pesanan & Diskon */}
-      <MetricCardGrid cols={3}>
+      {/* KPI Cards: Ringkasan Pendapatan & Kasir (Hanya dari booking yang minimal sudah check-in) */}
+      <MetricCardGrid cols={5}>
         <MetricCard
           title="Pendapatan Sebelum Diskon"
           value={formatRupiah(report?.total_gross_revenue ?? 0)}
-          description="Subtotal nilai sewa kotor seluruh pemesanan"
+          description="Subtotal booking (minimal check-in)"
           tone="blue"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -281,35 +275,23 @@ export default function LaporanPendapatanPage() {
         <MetricCard
           title="Total Diskon"
           value={formatRupiah(report?.total_discount ?? 0)}
-          description="Total voucher dan potongan harga sewa"
+          description="Total potongan voucher & diskon"
           tone="rose"
           icon={<Tag className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Pendapatan Setelah Diskon"
-          value={formatRupiah(report?.total_net_revenue ?? 0)}
-          description="Total nilai pesanan bersih setelah diskon"
+          title="Total Pendapatan Setelah Diskon"
+          value={formatRupiah(report?.total_net_revenue ?? report?.total_collected_revenue ?? 0)}
+          description="Pendapatan bersih booking yang check-in"
           tone="emerald"
           icon={<TrendUp className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-      </MetricCardGrid>
-
-      {/* KPI Cards: Rekonsiliasi Kasir & Arus Kas Riil */}
-      <MetricCardGrid cols={3}>
-        <MetricCard
-          title="Kasir Terkumpul (Uang Riil)"
-          value={formatRupiah(report?.total_collected_revenue ?? 0)}
-          description="Total uang pembayaran berhasil diterima kasir"
-          tone="emerald"
-          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
           title="Total Pembatalan (Void)"
           value={formatRupiah(report?.total_void_amount ?? 0)}
-          description="Akumulasi dana transaksi kasir dibatalkan"
+          description="Akumulasi dana kasir dibatalkan"
           tone="rose"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
