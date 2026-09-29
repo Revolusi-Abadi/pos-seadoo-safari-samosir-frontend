@@ -226,36 +226,35 @@ export default function LaporanReservasiPage() {
       header: "Sebelum Diskon",
       accessorKey: "subtotal",
       sortable: true,
-      className: "text-right font-mono text-xs whitespace-nowrap text-muted-foreground",
+      className: "text-right font-mono text-muted-foreground whitespace-nowrap text-xs",
       cell: (item) => {
-        const subtotal =
-          item.subtotal && item.subtotal > 0
-            ? item.subtotal
-            : item.grand_total + (item.discount_amount || 0)
+        const subtotal = item.subtotal && item.subtotal > 0 ? item.subtotal : item.grand_total
         return formatRupiah(subtotal)
       },
     },
     {
-      key: "discount_amount",
+      key: "discount",
       header: "Diskon",
       accessorKey: "discount_amount",
       sortable: true,
-      className: "text-right font-mono text-xs whitespace-nowrap",
+      className: "text-right font-mono whitespace-nowrap text-xs",
       cell: (item) => {
-        const discount = item.discount_amount || 0
-        if (discount > 0) {
-          return (
-            <span className="font-semibold text-rose-600 dark:text-rose-400">
-              -{formatRupiah(discount)}
-              {item.discount_percent && item.discount_percent > 0 ? (
-                <span className="text-[10px] text-muted-foreground ml-1 font-normal">
-                  ({item.discount_percent}%)
-                </span>
-              ) : null}
-            </span>
-          )
+        const discountAmount = item.discount_amount ?? 0
+        if (discountAmount <= 0) {
+          return <span className="text-muted-foreground">-</span>
         }
-        return <span className="text-muted-foreground">-</span>
+        return (
+          <div className="space-y-0.5">
+            <span className="font-semibold text-rose-600 dark:text-rose-400">
+              -{formatRupiah(discountAmount)}
+            </span>
+            {item.discount_percent && item.discount_percent > 0 ? (
+              <span className="text-[10px] text-muted-foreground block">
+                ({item.discount_percent}%)
+              </span>
+            ) : null}
+          </div>
+        )
       },
     },
     {
@@ -263,7 +262,7 @@ export default function LaporanReservasiPage() {
       header: "Setelah Diskon",
       accessorKey: "grand_total",
       sortable: true,
-      className: "text-right font-mono font-bold text-foreground text-xs whitespace-nowrap",
+      className: "text-right font-mono font-bold text-foreground whitespace-nowrap text-xs",
       cell: (item) => formatRupiah(item.grand_total),
     },
     {
@@ -355,23 +354,16 @@ export default function LaporanReservasiPage() {
             "Diskon",
             "Setelah Diskon",
           ],
-          rows: (report.bookings || []).map((b) => {
-            const subtotal =
-              b.subtotal && b.subtotal > 0
-                ? b.subtotal
-                : b.grand_total + (b.discount_amount || 0)
-            const discount = b.discount_amount || 0
-            return [
-              b.booking_number || "-",
-              b.customer?.customer_name || "Tamu Walk-in",
-              formatWibDate(b.start_time || b.booking_date),
-              `${formatWibTime(b.start_time)} - ${formatWibTime(b.end_time)}`,
-              b.status,
-              formatRupiah(subtotal),
-              discount > 0 ? `-${formatRupiah(discount)}` : "-",
-              formatRupiah(b.grand_total),
-            ]
-          }),
+          rows: (report.bookings || []).map((b) => [
+            b.booking_number || "-",
+            b.customer?.customer_name || "Tamu Walk-in",
+            formatWibDate(b.start_time || b.booking_date),
+            `${formatWibTime(b.start_time)} - ${formatWibTime(b.end_time)}`,
+            b.status,
+            formatRupiah(b.subtotal && b.subtotal > 0 ? b.subtotal : b.grand_total),
+            b.discount_amount && b.discount_amount > 0 ? `-${formatRupiah(b.discount_amount)}` : "-",
+            formatRupiah(b.grand_total),
+          ]),
           alignments: ["left", "left", "left", "left", "center", "right", "right", "right"],
         },
       ],
