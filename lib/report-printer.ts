@@ -17,6 +17,7 @@ export interface PrintReportOptions {
   title: string
   subtitle?: string
   period?: { start: string; end: string }
+  orientation?: "portrait" | "landscape"
   kpis?: ReportKPI[]
   sections?: ReportSection[]
   summaryNotes?: string[]
@@ -42,7 +43,7 @@ export function printReportDocument(options: PrintReportOptions) {
   <title>${options.title} - Seadoo Safari Samosir</title>
   <style>
     @page {
-      size: A4 portrait;
+      size: A4 ${options.orientation || "portrait"};
       margin: 15mm 12mm 15mm 12mm;
     }
     * {

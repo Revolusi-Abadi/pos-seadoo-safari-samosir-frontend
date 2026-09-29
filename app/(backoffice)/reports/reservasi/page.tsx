@@ -222,11 +222,47 @@ export default function LaporanReservasiPage() {
       cell: (item) => <StatusBadge status={item.status} />,
     },
     {
+      key: "subtotal",
+      header: "Sebelum Diskon",
+      accessorKey: "subtotal",
+      sortable: true,
+      className: "text-right font-mono text-muted-foreground whitespace-nowrap text-xs",
+      cell: (item) => {
+        const subtotal = item.subtotal && item.subtotal > 0 ? item.subtotal : item.grand_total
+        return formatRupiah(subtotal)
+      },
+    },
+    {
+      key: "discount",
+      header: "Diskon",
+      accessorKey: "discount_amount",
+      sortable: true,
+      className: "text-right font-mono whitespace-nowrap text-xs",
+      cell: (item) => {
+        const discountAmount = item.discount_amount ?? 0
+        if (discountAmount <= 0) {
+          return <span className="text-muted-foreground">-</span>
+        }
+        return (
+          <div className="space-y-0.5">
+            <span className="font-semibold text-rose-600 dark:text-rose-400">
+              -{formatRupiah(discountAmount)}
+            </span>
+            {item.discount_percent && item.discount_percent > 0 ? (
+              <span className="text-[10px] text-muted-foreground block">
+                ({item.discount_percent}%)
+              </span>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
       key: "grand_total",
-      header: "Total Tagihan",
+      header: "Setelah Diskon",
       accessorKey: "grand_total",
       sortable: true,
-      className: "text-right font-mono font-bold text-foreground",
+      className: "text-right font-mono font-bold text-foreground whitespace-nowrap text-xs",
       cell: (item) => formatRupiah(item.grand_total),
     },
     {
@@ -282,6 +318,7 @@ export default function LaporanReservasiPage() {
       title: "Laporan Reservasi & Booking",
       subtitle: `Rekapitulasi seluruh transaksi pemesanan sewa armada jetski${statusSubtitle}`,
       period: { start: startDate, end: endDate },
+      orientation: "landscape",
       kpis: [
         {
           label: "Total Reservasi",
@@ -307,16 +344,27 @@ export default function LaporanReservasiPage() {
       sections: [
         {
           title: "Daftar Reservasi",
-          headers: ["No. Booking", "Nama Pelanggan", "Tanggal", "Jadwal", "Status", "Total Nilai"],
+          headers: [
+            "No. Booking",
+            "Nama Pelanggan",
+            "Tanggal",
+            "Jadwal",
+            "Status",
+            "Sebelum Diskon",
+            "Diskon",
+            "Setelah Diskon",
+          ],
           rows: (report.bookings || []).map((b) => [
             b.booking_number || "-",
             b.customer?.customer_name || "Tamu Walk-in",
             formatWibDate(b.start_time || b.booking_date),
             `${formatWibTime(b.start_time)} - ${formatWibTime(b.end_time)}`,
             b.status,
+            formatRupiah(b.subtotal && b.subtotal > 0 ? b.subtotal : b.grand_total),
+            b.discount_amount && b.discount_amount > 0 ? `-${formatRupiah(b.discount_amount)}` : "-",
             formatRupiah(b.grand_total),
           ]),
-          alignments: ["left", "left", "left", "left", "center", "right"],
+          alignments: ["left", "left", "left", "left", "center", "right", "right", "right"],
         },
       ],
     })

@@ -5,6 +5,8 @@ import {
   CurrencyCircleDollar,
   FileXls,
   Printer,
+  Tag,
+  TrendUp,
   WarningCircle,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
@@ -97,9 +99,11 @@ export default function LaporanPendapatanPage() {
           sheetName: "Ringkasan & Metode",
           title: "RINGKASAN PENDAPATAN & METODE BAYAR",
           kpis: [
-            { label: "Pendapatan Terkumpul", value: formatRupiah(report.total_collected_revenue || 0) },
+            { label: "Pendapatan Sebelum Diskon", value: formatRupiah(report.total_gross_revenue || 0) },
+            { label: "Total Diskon", value: formatRupiah(report.total_discount || 0) },
+            { label: "Total Pendapatan (Setelah Diskon)", value: formatRupiah(report.total_net_revenue || report.total_collected_revenue || 0) },
             { label: "Total Void / Batal", value: formatRupiah(report.total_void_amount || 0) },
-            { label: "Jumlah Transaksi", value: `${report.payments?.length || 0} Transaksi` },
+            { label: "Jumlah Transaksi Selesai", value: `${report.payments?.length || 0} Transaksi` },
           ],
           headers: ["Metode Pembayaran", "Jumlah Transaksi", "Total Penerimaan (Rp)"],
           rows: (report.method_breakdowns || []).map((m) => [
@@ -142,21 +146,32 @@ export default function LaporanPendapatanPage() {
       title: "Laporan Pendapatan & Kasir",
       subtitle: "Rekapitulasi penerimaan uang kasir dan breakdown metode pembayaran",
       period: { start: startDate, end: endDate },
+      orientation: "landscape",
       kpis: [
         {
-          label: "Pendapatan Terkumpul",
-          value: formatRupiah(report.total_collected_revenue || 0),
-          description: "Total uang riil masuk",
+          label: "Sebelum Diskon",
+          value: formatRupiah(report.total_gross_revenue || 0),
+          description: "Subtotal nilai sewa",
         },
         {
-          label: "Total Void / Batal",
+          label: "Total Diskon",
+          value: formatRupiah(report.total_discount || 0),
+          description: "Total potongan sewa",
+        },
+        {
+          label: "Total Pendapatan",
+          value: formatRupiah(report.total_net_revenue || report.total_collected_revenue || 0),
+          description: "Setelah diskon (check-in)",
+        },
+        {
+          label: "Total Void",
           value: formatRupiah(report.total_void_amount || 0),
           description: "Akumulasi pembatalan",
         },
         {
-          label: "Jumlah Transaksi",
-          value: `${report.payments?.length || 0} Transaksi`,
-          description: "Total transaksi pembayaran",
+          label: "Transaksi Selesai",
+          value: `${report.payments?.length || 0} Struk`,
+          description: "Total pembayaran kasir",
         },
       ],
       sections: [
@@ -246,29 +261,37 @@ export default function LaporanPendapatanPage() {
         </Alert>
       ) : null}
 
-      {/* KPI Cards */}
-      <MetricCardGrid cols={3}>
+      {/* KPI Cards: Ringkasan Pendapatan & Kasir (Hanya dari booking yang minimal sudah check-in) */}
+      <MetricCardGrid cols={4}>
         <MetricCard
-          title="Pendapatan Terkumpul"
-          value={formatRupiah(report?.total_collected_revenue ?? 0)}
-          description="Total uang riil masuk ke kasir"
-          tone="emerald"
+          title="Pendapatan Sebelum Diskon"
+          value={formatRupiah(report?.total_gross_revenue ?? 0)}
+          description="Subtotal booking (minimal check-in)"
+          tone="blue"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Total Diskon"
+          value={formatRupiah(report?.total_discount ?? 0)}
+          description="Total potongan voucher & diskon"
+          tone="rose"
+          icon={<Tag className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Total Pendapatan Setelah Diskon"
+          value={formatRupiah(report?.total_net_revenue ?? report?.total_collected_revenue ?? 0)}
+          description="Pendapatan bersih booking yang check-in"
+          tone="emerald"
+          icon={<TrendUp className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
           title="Total Pembatalan (Void)"
           value={formatRupiah(report?.total_void_amount ?? 0)}
-          description="Akumulasi dana transaksi dibatalkan"
+          description="Akumulasi dana kasir dibatalkan"
           tone="rose"
-          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
-          isLoading={isLoading}
-        />
-        <MetricCard
-          title="Jumlah Transaksi Selesai"
-          value={report?.payments?.length ?? 0}
-          description="Total struk pembayaran berhasil"
-          tone="orange"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
