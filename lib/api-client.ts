@@ -1263,6 +1263,7 @@ export type DroneDutyDetailDTO = {
   pilot_id: number
   pilot_name: string
   rate_name: string
+  quantity: number
   price: number
   commission: number
   duty_date: string

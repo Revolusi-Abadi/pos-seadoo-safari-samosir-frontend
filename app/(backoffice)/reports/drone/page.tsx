@@ -145,6 +145,7 @@ export default function LaporanPilotDronePage() {
             "Nama Pilot Drone",
             "Jenis Layanan",
             "Paket Tarif Drone",
+            "Qty Sesi",
             "Waktu Sesi",
             "Status",
             "Komisi Pilot (Rp)",
@@ -156,6 +157,7 @@ export default function LaporanPilotDronePage() {
             d.pilot_name,
             d.service_type === "JETSKI" ? "Jetski" : "Parasailing",
             d.rate_name,
+            d.quantity || 1,
             formatWibDateTime(d.duty_date),
             d.status,
             d.commission,
@@ -358,6 +360,19 @@ export default function LaporanPilotDronePage() {
       header: "Paket Drone",
       sortable: true,
       cell: (item) => <span className="text-xs text-muted-foreground">{item.rate_name}</span>,
+    },
+    {
+      key: "quantity",
+      header: "Kuantitas",
+      accessorKey: "quantity",
+      sortable: true,
+      align: "center",
+      className: "text-center",
+      cell: (item) => (
+        <span className="font-mono font-medium text-xs text-foreground">
+          {item.quantity || 1} Sesi
+        </span>
+      ),
     },
     {
       key: "duty_date",
