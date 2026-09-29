@@ -1,0 +1,581 @@
+"use client"
+
+import {
+  ArrowClockwise,
+  Coins,
+  FileText,
+  FileXls,
+  Funnel,
+  Printer,
+  UserCheck,
+  VideoCamera,
+  WarningCircle,
+} from "@phosphor-icons/react"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { StatusBadge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  getDroneReport,
+  type DroneDutyDetailDTO,
+  type DronePilotSummaryDTO,
+  type DroneReportResponse,
+} from "@/lib/api-client"
+import { exportReportToExcel } from "@/lib/excel-exporter"
+import { printReportDocument } from "@/lib/report-printer"
+import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
+import {
+  cn,
+  formatRupiah,
+  formatWibDate,
+  formatWibDateTime,
+  formatWibTime,
+  getFirstDayOfCurrentMonthWibDateString,
+  getTodayWibDateString,
+} from "@/lib/utils"
+
+export default function LaporanPilotDronePage() {
+  const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
+  const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
+  const [selectedService, setSelectedService] = useState<string>("ALL")
+  const [activeTab, setActiveTab] = useState<"SUMMARY" | "DETAILS">("SUMMARY")
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [report, setReport] = useState<DroneReportResponse | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<string>("")
+  const [selectedPilotFilter, setSelectedPilotFilter] = useState<string>("ALL")
+
+  function loadData(sDate: string, eDate: string, service = selectedService, isManual = false) {
+    setIsLoading(true)
+    setError(null)
+
+    getDroneReport(sDate, eDate, service)
+      .then((res: DroneReportResponse) => {
+        setReport(res)
+        setLastUpdated(
+          new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          })
+        )
+        if (isManual) {
+          toast.success("Laporan pilot drone berhasil diperbarui.")
+        }
+      })
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "Gagal memuat laporan pilot drone."
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    loadData(startDate, endDate, selectedService)
+  }, [])
+
+  function handleDateRangeChange(start: string, end: string) {
+    setStartDate(start)
+    setEndDate(end)
+    loadData(start, end, selectedService, false)
+  }
+
+  function handleServiceChange(newService: string) {
+    setSelectedService(newService)
+    loadData(startDate, endDate, newService, false)
+  }
+
+  const SERVICE_LABELS: Record<string, string> = {
+    ALL: "Semua Wahana",
+    JETSKI: "Dokumentasi Drone Jetski",
+    PARASAILING: "Dokumentasi Drone Parasailing",
+  }
+
+  function handleExportExcel() {
+    if (!report) {
+      toast.error("Data laporan belum dimuat.")
+      return
+    }
+
+    const serviceSuffix = selectedService !== "ALL" ? `_${selectedService}` : ""
+    const serviceSubtitle = selectedService !== "ALL" ? ` - Layanan: ${SERVICE_LABELS[selectedService] || selectedService}` : ""
+
+    exportReportToExcel({
+      filename: `Laporan_Pilot_Drone_${startDate}_sd_${endDate}${serviceSuffix}`,
+      title: "LAPORAN PENUGASAN & KOMISI PILOT DRONE",
+      subtitle: `Rekapitulasi penugasan dan perolehan komisi pilot drone Seadoo Safari Samosir${serviceSubtitle}`,
+      period: { start: startDate, end: endDate },
+      sheets: [
+        {
+          sheetName: "Rekap Per Pilot",
+          title: "REKAPITULASI PENUGASAN PER PILOT DRONE",
+          kpis: [
+            { label: "Total Penugasan Sesi", value: `${report.total_duties || 0} Kali Terbang` },
+            { label: "Pilot Drone Aktif", value: `${report.active_pilots_count || 0} Personil` },
+            { label: "Total Komisi Terakumulasi", value: formatRupiah(report.total_commission || 0) },
+          ],
+          headers: [
+            "Nama Pilot Drone",
+            "Kategori Layanan",
+            "Frekuensi Bertugas (Sesi)",
+            "Total Komisi (Rp)",
+          ],
+          rows: (report.pilot_summaries || []).map((p: DronePilotSummaryDTO) => [
+            p.pilot_name,
+            p.service_type === "JETSKI" ? "Drone Jetski" : "Drone Parasailing",
+            p.duty_count,
+            p.total_commission,
+          ]),
+        },
+        {
+          sheetName: "Rincian Transaksi",
+          title: "RINCIAN PENUGASAN DOKUMENTASI DRONE PER BOOKING",
+          headers: [
+            "No. Booking",
+            "No. Operasi",
+            "Nama Pelanggan",
+            "Nama Pilot Drone",
+            "Jenis Layanan",
+            "Paket Tarif Drone",
+            "Waktu Sesi",
+            "Status",
+            "Komisi Pilot (Rp)",
+          ],
+          rows: (report.duty_details || []).map((d: DroneDutyDetailDTO) => [
+            d.booking_number || "-",
+            d.operation_number || "-",
+            d.customer_name || "-",
+            d.pilot_name,
+            d.service_type === "JETSKI" ? "Jetski" : "Parasailing",
+            d.rate_name,
+            formatWibDateTime(d.duty_date),
+            d.status,
+            d.commission,
+          ]),
+        },
+      ],
+    })
+    toast.success("File Excel berhasil diunduh.")
+  }
+
+  function handlePrintReport() {
+    if (!report) {
+      toast.error("Data laporan belum dimuat.")
+      return
+    }
+
+    const serviceSubtitle = selectedService !== "ALL" ? ` - Layanan: ${SERVICE_LABELS[selectedService] || selectedService}` : ""
+
+    printReportDocument({
+      title: "Laporan Penugasan & Komisi Pilot Drone",
+      subtitle: `Rekapitulasi penerbangan dan hak komisi kru pilot dokumentasi drone${serviceSubtitle}`,
+      period: { start: startDate, end: endDate },
+      orientation: "landscape",
+      kpis: [
+        {
+          label: "Total Penerbangan",
+          value: `${report.total_duties || 0} Sesi`,
+          description: "Total kali terbang bertugas",
+        },
+        {
+          label: "Pilot Aktif",
+          value: `${report.active_pilots_count || 0} Pilot`,
+          description: "Personil yang bertugas",
+        },
+        {
+          label: "Total Komisi",
+          value: formatRupiah(report.total_commission || 0),
+          description: "Akumulasi komisi pilot",
+        },
+      ],
+      sections: [
+        {
+          title: "Rekapitulasi Penugasan Pilot Drone",
+          headers: ["Nama Pilot Drone", "Kategori Layanan", "Frekuensi Bertugas", "Total Komisi"],
+          rows: (report.pilot_summaries || []).map((p: DronePilotSummaryDTO) => [
+            p.pilot_name,
+            p.service_type === "JETSKI" ? "Drone Jetski" : "Drone Parasailing",
+            `${p.duty_count} Kali`,
+            formatRupiah(p.total_commission),
+          ]),
+          alignments: ["left", "center", "center", "right"],
+        },
+      ],
+    })
+  }
+
+  // Filter rincian jika ada pilihan pilot tertentu
+  const filteredDetails = (report?.duty_details || []).filter((d: DroneDutyDetailDTO) => {
+    if (selectedPilotFilter !== "ALL" && d.pilot_name !== selectedPilotFilter) {
+      return false
+    }
+    return true
+  })
+
+  // List unik nama pilot untuk dropdown filter
+  const uniquePilotNames: string[] = Array.from(
+    new Set((report?.pilot_summaries || []).map((p: DronePilotSummaryDTO) => p.pilot_name))
+  )
+
+  // Kolom Tabel Rincian Booking
+  const detailColumns: ColumnDef<DroneDutyDetailDTO>[] = [
+    {
+      key: "booking_number",
+      header: "No. Booking",
+      accessorKey: "booking_number",
+      sortable: true,
+      className: "font-mono font-semibold text-orange-600 dark:text-orange-400 text-xs whitespace-nowrap",
+    },
+    {
+      key: "customer_name",
+      header: "Pelanggan",
+      sortable: true,
+      cell: (item) => <span className="font-medium text-foreground text-xs">{item.customer_name}</span>,
+    },
+    {
+      key: "pilot_name",
+      header: "Pilot Drone",
+      sortable: true,
+      cell: (item) => (
+        <span className="font-semibold text-sky-600 dark:text-sky-400 text-xs">
+          {item.pilot_name}
+        </span>
+      ),
+    },
+    {
+      key: "service_type",
+      header: "Layanan",
+      sortable: true,
+      cell: (item) => (
+        <span
+          className={cn(
+            "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase",
+            item.service_type === "JETSKI"
+              ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/30"
+              : "bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30"
+          )}
+        >
+          {item.service_type === "JETSKI" ? "Drone Jetski" : "Drone Parasailing"}
+        </span>
+      ),
+    },
+    {
+      key: "rate_name",
+      header: "Paket Drone",
+      sortable: true,
+      cell: (item) => <span className="text-xs text-muted-foreground">{item.rate_name}</span>,
+    },
+    {
+      key: "duty_date",
+      header: "Waktu Sesi",
+      sortable: true,
+      cell: (item) => (
+        <div className="text-xs space-y-0.5">
+          <span className="block font-medium text-foreground">{formatWibDate(item.duty_date)}</span>
+          <span className="block text-[11px] text-muted-foreground font-mono">{formatWibTime(item.duty_date)} WIB</span>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      cell: (item) => <StatusBadge status={item.status} />,
+    },
+    {
+      key: "commission",
+      header: "Komisi Pilot",
+      accessorKey: "commission",
+      sortable: true,
+      className: "text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs whitespace-nowrap",
+      cell: (item) => formatRupiah(item.commission),
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      {/* Hero Header */}
+      <div className={sectionHeroClass}>
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                Reporting & Kru
+              </span>
+            </div>
+            <h1 className="text-2xl font-bold font-heading tracking-tight text-foreground md:text-3xl mt-1">
+              Laporan Penugasan & Komisi Pilot Drone
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Rekapitulasi frekuensi bertugas pilot drone di setiap booking beserta perolehan komisi.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadData(startDate, endDate, selectedService, true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan
+            </Button>
+            <Button
+              onClick={handleExportExcel}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || !report}
+              className="gap-1.5"
+            >
+              <FileXls className="size-4 text-emerald-600 dark:text-emerald-400" /> Export Excel
+            </Button>
+            <Button
+              onClick={handlePrintReport}
+              variant="outline"
+              size="sm"
+              disabled={isLoading || !report}
+              className="gap-1.5"
+            >
+              <Printer className="size-4" /> Cetak Laporan
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {error ? (
+        <Alert variant="destructive">
+          <WarningCircle className="size-5" weight="fill" />
+          <AlertTitle>Gagal Memuat Laporan</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {/* KPI Cards */}
+      <MetricCardGrid cols={3}>
+        <MetricCard
+          title="Total Tugas Terbang"
+          value={`${report?.total_duties ?? 0} Sesi`}
+          description="Total frekuensi drone diterbangkan"
+          tone="blue"
+          icon={<VideoCamera className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Pilot Drone Bertugas"
+          value={`${report?.active_pilots_count ?? 0} Personil`}
+          description="Kru pilot yang aktif bertugas"
+          tone="purple"
+          icon={<UserCheck className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Total Komisi Terakumulasi"
+          value={formatRupiah(report?.total_commission ?? 0)}
+          description="Total hak komisi seluruh pilot"
+          tone="emerald"
+          icon={<Coins className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
+
+      {/* Tab Switcher & Filter Wahana */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/80 pb-3">
+        <div className="flex items-center gap-1.5 p-1 bg-muted/60 rounded-xl border border-border/60">
+          <button
+            type="button"
+            onClick={() => setActiveTab("SUMMARY")}
+            className={cn(
+              "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+              activeTab === "SUMMARY"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            📊 Rekapitulasi per Pilot ({report?.pilot_summaries?.length ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("DETAILS")}
+            className={cn(
+              "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+              activeTab === "DETAILS"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            📋 Log Rincian Booking ({report?.duty_details?.length ?? 0})
+          </button>
+        </div>
+
+        {activeTab === "DETAILS" && uniquePilotNames.length > 0 && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">Filter Pilot:</span>
+            <select
+              value={selectedPilotFilter}
+              onChange={(e) => setSelectedPilotFilter(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-input bg-background text-xs font-medium focus:ring-1 focus:ring-primary"
+            >
+              <option value="ALL">Semua Pilot Drone</option>
+              {uniquePilotNames.map((name: string) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* VIEW 1: REKAPITULASI PER PILOT */}
+      {activeTab === "SUMMARY" && (
+        <Card className={sectionCardClass}>
+          <CardHeader className="border-b border-border/80 pb-3 flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                <UserCheck className="size-5 text-orange-500" weight="duotone" />
+                <span>Frekuensi Penugasan & Komisi per Pilot Drone</span>
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Rangkuman berapa kali setiap pilot drone bertugas dan total komisi yang diperoleh.
+              </p>
+            </div>
+            {lastUpdated && (
+              <span className="text-[11px] text-muted-foreground">
+                Diperbarui: {lastUpdated}
+              </span>
+            )}
+          </CardHeader>
+          <CardContent className="p-0">
+            {(report?.pilot_summaries || []).length === 0 ? (
+              <div className="py-12 text-center text-muted-foreground">
+                <VideoCamera className="size-10 mx-auto text-muted-foreground/40 mb-2" weight="thin" />
+                <p className="font-semibold text-sm">Tidak Ada Data Penugasan Pilot Drone</p>
+                <p className="text-xs mt-1">Belum ada sesi operasional drone yang tercatat pada rentang tanggal ini.</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="w-12 text-center text-xs">No.</TableHead>
+                    <TableHead className="text-xs">Nama Pilot Drone</TableHead>
+                    <TableHead className="text-xs">Kategori Layanan</TableHead>
+                    <TableHead className="text-center text-xs font-semibold">Frekuensi Bertugas</TableHead>
+                    <TableHead className="text-right text-xs font-semibold">Total Komisi (Rp)</TableHead>
+                    <TableHead className="w-24 text-center text-xs">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(report?.pilot_summaries || []).map((pilot: DronePilotSummaryDTO, idx: number) => (
+                    <TableRow key={`${pilot.pilot_id}_${pilot.service_type}_${idx}`} className="hover:bg-muted/40">
+                      <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                        {idx + 1}
+                      </TableCell>
+                      <TableCell className="font-semibold text-foreground text-xs">
+                        {pilot.pilot_name}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={cn(
+                            "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase",
+                            pilot.service_type === "JETSKI"
+                              ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/30"
+                              : "bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30"
+                          )}
+                        >
+                          {pilot.service_type === "JETSKI" ? "Drone Jetski" : "Drone Parasailing"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
+                          {pilot.duty_count} Kali Bertugas
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">
+                        {formatRupiah(pilot.total_commission)}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedPilotFilter(pilot.pilot_name)
+                            setActiveTab("DETAILS")
+                          }}
+                          className="text-[11px] h-7 px-2"
+                        >
+                          Rincian
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* VIEW 2: LOG RINCIAN SETIAP BOOKING */}
+      {activeTab === "DETAILS" && (
+        <DataTable
+          title="Rincian Sesi Penugasan Drone per Booking"
+          lastUpdated={lastUpdated}
+          icon={<FileText className="size-5 text-orange-500" />}
+          data={filteredDetails}
+          columns={detailColumns}
+          isLoading={isLoading}
+          showDateFilter
+          startDate={startDate}
+          endDate={endDate}
+          onDateRangeChange={handleDateRangeChange}
+          filters={[
+            {
+              key: "service",
+              label: "Layanan Wahana",
+              icon: <Funnel className="size-3.5 text-orange-500" />,
+              value: selectedService,
+              onChange: handleServiceChange,
+              width: "w-48",
+              options: [
+                { label: "Semua Wahana", value: "ALL" },
+                { label: "Drone Jetski", value: "JETSKI" },
+                { label: "Drone Parasailing", value: "PARASAILING" },
+              ],
+            },
+          ]}
+          onResetFilters={() => {
+            setSelectedService("ALL")
+            setSelectedPilotFilter("ALL")
+            loadData(startDate, endDate, "ALL", false)
+          }}
+          searchPlaceholder="Cari nomor booking, pilot, atau nama pelanggan..."
+          searchableKey={(item) =>
+            `${item.booking_number} ${item.operation_number} ${item.customer_name} ${item.pilot_name} ${item.rate_name}`
+          }
+          emptyTitle="Tidak Ada Sesi Drone"
+          emptyDescription="Tidak ada penugasan dokumentasi drone tercatat pada periode atau filter yang dipilih."
+        />
+      )}
+    </div>
+  )
+}

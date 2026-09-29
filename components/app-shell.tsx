@@ -29,6 +29,7 @@ import {
   Tag,
   UserGear,
   Users,
+  VideoCamera,
   Wallet,
   Waves,
   Wrench,
@@ -153,6 +154,7 @@ const menuGroups: MenuGroup[] = [
       { href: "/reports/reservasi", label: "Lap. Reservasi", icon: FileText, permission: "REPORT_VIEW" },
       { href: "/reports/pendapatan", label: "Lap. Pendapatan", icon: CurrencyCircleDollar, permission: "REPORT_VIEW" },
       { href: "/reports/utilisasi", label: "Lap. Utilisasi Jetski", icon: Gauge, permission: "REPORT_VIEW" },
+      { href: "/reports/drone", label: "Lap. Pilot Drone", icon: VideoCamera, permission: "REPORT_VIEW" },
       { href: "/reports/bbm", label: "Lap. BBM", icon: Drop, permission: "REPORT_VIEW" },
       { href: "/reports/audit", label: "Audit Activity Log", icon: ShieldCheck, permission: "REPORT_VIEW" },
     ],
@@ -196,6 +198,7 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reports/reservasi": ["Reporting", "Laporan Reservasi"],
   "/reports/pendapatan": ["Reporting", "Laporan Pendapatan"],
   "/reports/utilisasi": ["Reporting", "Laporan Utilisasi Jetski"],
+  "/reports/drone": ["Reporting", "Laporan Pilot Drone"],
   "/reports/bbm": ["Reporting", "Laporan Konsumsi BBM"],
   "/reports/audit": ["Reporting", "Audit Activity Log"],
 }

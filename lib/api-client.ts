@@ -1245,6 +1245,38 @@ export type FuelJetskiSummary = {
   operation_total_consumption: number
 }
 
+export type DronePilotSummaryDTO = {
+  pilot_id: number
+  pilot_name: string
+  service_type: "JETSKI" | "PARASAILING"
+  duty_count: number
+  total_commission: number
+}
+
+export type DroneDutyDetailDTO = {
+  duty_id: string
+  operation_number: string
+  booking_id: number
+  booking_number: string
+  customer_name: string
+  service_type: "JETSKI" | "PARASAILING"
+  pilot_id: number
+  pilot_name: string
+  rate_name: string
+  price: number
+  commission: number
+  duty_date: string
+  status: string
+}
+
+export type DroneReportResponse = {
+  total_duties: number
+  active_pilots_count: number
+  total_commission: number
+  pilot_summaries: DronePilotSummaryDTO[]
+  duty_details: DroneDutyDetailDTO[]
+}
+
 export type SystemActivityLog = {
   log_id: number
   user_id?: number | null
@@ -1291,6 +1323,16 @@ export function getFuelReport(dateFrom?: string, dateTo?: string) {
   if (dateTo) search.set("date_to", dateTo)
   const qs = search.toString()
   return apiGet<FuelJetskiSummary[]>(`/backoffice/reports/fuel${qs ? `?${qs}` : ""}`)
+}
+
+export function getDroneReport(dateFrom?: string, dateTo?: string, serviceType?: string, pilotId?: string) {
+  const search = new URLSearchParams()
+  if (dateFrom) search.set("date_from", dateFrom)
+  if (dateTo) search.set("date_to", dateTo)
+  if (serviceType && serviceType !== "ALL") search.set("service_type", serviceType)
+  if (pilotId && pilotId !== "ALL") search.set("pilot_id", pilotId)
+  const qs = search.toString()
+  return apiGet<DroneReportResponse>(`/backoffice/reports/drone${qs ? `?${qs}` : ""}`)
 }
 
 export function getAuditLogs(
