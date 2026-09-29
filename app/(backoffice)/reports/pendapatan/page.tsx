@@ -7,6 +7,7 @@ import {
   Printer,
   Receipt,
   Tag,
+  TrendUp,
   WarningCircle,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
@@ -99,11 +100,12 @@ export default function LaporanPendapatanPage() {
           sheetName: "Ringkasan & Metode",
           title: "RINGKASAN PENDAPATAN & METODE BAYAR",
           kpis: [
-            { label: "Pendapatan (Sebelum Diskon)", value: formatRupiah(report.total_gross_revenue || 0) },
-            { label: "Total Diskon", value: formatRupiah(report.total_discount_amount || 0) },
-            { label: "Pendapatan Terkumpul (Setelah Diskon)", value: formatRupiah(report.total_collected_revenue || 0) },
+            { label: "Pendapatan Sebelum Diskon", value: formatRupiah(report.total_gross_revenue || 0) },
+            { label: "Total Diskon", value: formatRupiah(report.total_discount || 0) },
+            { label: "Pendapatan Setelah Diskon", value: formatRupiah(report.total_net_revenue || 0) },
+            { label: "Kasir Terkumpul (Uang Riil)", value: formatRupiah(report.total_collected_revenue || 0) },
             { label: "Total Void / Batal", value: formatRupiah(report.total_void_amount || 0) },
-            { label: "Jumlah Transaksi", value: `${report.payments?.length || 0} Transaksi` },
+            { label: "Jumlah Transaksi Selesai", value: `${report.payments?.length || 0} Transaksi` },
           ],
           headers: ["Metode Pembayaran", "Jumlah Transaksi", "Total Penerimaan (Rp)"],
           rows: (report.method_breakdowns || []).map((m) => [
@@ -146,26 +148,37 @@ export default function LaporanPendapatanPage() {
       title: "Laporan Pendapatan & Kasir",
       subtitle: "Rekapitulasi penerimaan uang kasir dan breakdown metode pembayaran",
       period: { start: startDate, end: endDate },
+      orientation: "landscape",
       kpis: [
         {
           label: "Sebelum Diskon",
           value: formatRupiah(report.total_gross_revenue || 0),
-          description: "Pendapatan kotor awal",
+          description: "Subtotal nilai sewa",
         },
         {
           label: "Total Diskon",
-          value: formatRupiah(report.total_discount_amount || 0),
-          description: "Potongan diskon diberikan",
+          value: formatRupiah(report.total_discount || 0),
+          description: "Total potongan sewa",
         },
         {
-          label: "Setelah Diskon / Terkumpul",
+          label: "Setelah Diskon",
+          value: formatRupiah(report.total_net_revenue || 0),
+          description: "Nilai sewa bersih",
+        },
+        {
+          label: "Kasir Terkumpul",
           value: formatRupiah(report.total_collected_revenue || 0),
-          description: "Total uang riil masuk kasir",
+          description: "Total uang riil masuk",
         },
         {
-          label: "Total Void / Batal",
+          label: "Total Void",
           value: formatRupiah(report.total_void_amount || 0),
           description: "Akumulasi pembatalan",
+        },
+        {
+          label: "Transaksi Selesai",
+          value: `${report.payments?.length || 0} Struk`,
+          description: "Total pembayaran kasir",
         },
       ],
       sections: [
@@ -255,28 +268,40 @@ export default function LaporanPendapatanPage() {
         </Alert>
       ) : null}
 
-      {/* KPI Cards */}
-      <MetricCardGrid cols={4}>
+      {/* KPI Cards: Ringkasan Nilai Pesanan & Diskon */}
+      <MetricCardGrid cols={3}>
         <MetricCard
-          title="Pendapatan (Sebelum Diskon)"
+          title="Pendapatan Sebelum Diskon"
           value={formatRupiah(report?.total_gross_revenue ?? 0)}
-          description="Total nilai kotor booking aktif"
-          tone="sky"
-          icon={<Receipt className="size-5" weight="duotone" />}
+          description="Subtotal nilai sewa kotor seluruh pemesanan"
+          tone="blue"
+          icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
           title="Total Diskon"
-          value={formatRupiah(report?.total_discount_amount ?? 0)}
-          description="Akumulasi potongan diskon booking"
+          value={formatRupiah(report?.total_discount ?? 0)}
+          description="Total voucher dan potongan harga sewa"
           tone="rose"
           icon={<Tag className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Pendapatan (Setelah Diskon)"
+          title="Pendapatan Setelah Diskon"
+          value={formatRupiah(report?.total_net_revenue ?? 0)}
+          description="Total nilai pesanan bersih setelah diskon"
+          tone="emerald"
+          icon={<TrendUp className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+      </MetricCardGrid>
+
+      {/* KPI Cards: Rekonsiliasi Kasir & Arus Kas Riil */}
+      <MetricCardGrid cols={3}>
+        <MetricCard
+          title="Kasir Terkumpul (Uang Riil)"
           value={formatRupiah(report?.total_collected_revenue ?? 0)}
-          description="Total uang riil masuk kasir (POSTED)"
+          description="Total uang pembayaran berhasil diterima kasir"
           tone="emerald"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -284,9 +309,17 @@ export default function LaporanPendapatanPage() {
         <MetricCard
           title="Total Pembatalan (Void)"
           value={formatRupiah(report?.total_void_amount ?? 0)}
-          description="Akumulasi dana transaksi dibatalkan"
-          tone="amber"
+          description="Akumulasi dana transaksi kasir dibatalkan"
+          tone="rose"
           icon={<CurrencyCircleDollar className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Jumlah Transaksi Selesai"
+          value={report?.payments?.length ?? 0}
+          description="Total struk pembayaran berhasil"
+          tone="orange"
+          icon={<Receipt className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
       </MetricCardGrid>
