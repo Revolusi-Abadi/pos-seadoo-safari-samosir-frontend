@@ -594,6 +594,7 @@ export default function PembayaranPage() {
     return (
       b.status === "CHECKED_IN" ||
       b.status === "COMPLETED" ||
+      b.status === "UNSETTLED" ||
       Boolean(b.checked_in_at) ||
       (Boolean(b.jetski_operations) && (b.jetski_operations?.length || 0) > 0) ||
       (Boolean(b.parasailing_operations) && (b.parasailing_operations?.length || 0) > 0)
@@ -1971,7 +1972,7 @@ export default function PembayaranPage() {
 
             {/* 1.8.2 Tombol Ubah / Request Edit */}
             {item.rawBooking.status !== "CANCELLED" ? (
-              isAdminOrFinance || item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.rawBooking.status !== "COMPLETED" && !item.rawBooking.checked_in_at && item.status_payment === "BELUM_BAYAR") ? (
+              isAdminOrFinance || item.isUnlocked || (item.rawBooking.status !== "CHECKED_IN" && item.rawBooking.status !== "COMPLETED" && item.rawBooking.status !== "UNSETTLED" && !item.rawBooking.checked_in_at && item.status_payment === "BELUM_BAYAR") ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1981,7 +1982,7 @@ export default function PembayaranPage() {
                   <NotePencil className="size-3.5" />
                   <span>Ubah</span>
                 </Button>
-              ) : isPaid || item.rawBooking.status === "CHECKED_IN" || item.rawBooking.status === "COMPLETED" || item.rawBooking.checked_in_at ? (
+              ) : isPaid || item.rawBooking.status === "CHECKED_IN" || item.rawBooking.status === "COMPLETED" || item.rawBooking.status === "UNSETTLED" || item.rawBooking.checked_in_at ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -2273,6 +2274,7 @@ export default function PembayaranPage() {
                     item.isUnlocked ||
                     (item.rawBooking.status !== "CHECKED_IN" &&
                       item.rawBooking.status !== "COMPLETED" &&
+                      item.rawBooking.status !== "UNSETTLED" &&
                       !item.rawBooking.checked_in_at &&
                       item.status_payment === "BELUM_BAYAR")
 
@@ -2845,6 +2847,7 @@ export default function PembayaranPage() {
                   opParasailing > 0 ||
                   bookingForEdit.status === "CHECKED_IN" ||
                   bookingForEdit.status === "COMPLETED" ||
+                  bookingForEdit.status === "UNSETTLED" ||
                   Boolean(bookingForEdit.checked_in_at)
 
                 if (!hasOpHistory) return null

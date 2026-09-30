@@ -276,6 +276,7 @@ export type Customer = {
   customer_id: number
   customer_code: string
   customer_name: string
+  customer_type?: "CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER"
   phone_number?: string | null
   identity_number?: string | null
   email?: string | null
@@ -293,6 +294,7 @@ export function getCustomers() {
 
 export type CreateCustomerInput = {
   customer_name: string
+  customer_type?: "CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER"
   phone_number?: string
   identity_number?: string
   email?: string
@@ -305,6 +307,7 @@ export function createCustomer(input: CreateCustomerInput) {
 
 export type UpdateCustomerInput = {
   customer_name: string
+  customer_type?: "CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER"
   phone_number?: string
   identity_number?: string
   email?: string
@@ -757,7 +760,7 @@ export type Booking = {
   discount_percent?: number
   discount_amount?: number
   tax_amount?: number
-  status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
+  status: "DRAFT" | "CONFIRMED" | "PAYMENT" | "CHECKED_IN" | "COMPLETED" | "UNSETTLED" | "CANCELLED"
   checked_in_at?: string | null
   grand_total: number
   notes?: string | null
@@ -849,6 +852,21 @@ export function deleteBooking(id: number, reason: string) {
     `/backoffice/bookings/${id}`,
     { reason }
   )
+}
+
+export type UpdatePlanPaymentInput = {
+  plan_payment_date: string // YYYY-MM-DD
+  notes?: string
+}
+
+export function updateBookingPlanPayment(id: number, input: UpdatePlanPaymentInput) {
+  return apiPut<{
+    booking_id: number
+    booking_number: string
+    plan_payment_date: string
+    booking_date: string
+    notes?: string
+  }>(`/backoffice/bookings/${id}/plan-payment`, input)
 }
 
 /* ==========================================
@@ -1245,6 +1263,39 @@ export type FuelJetskiSummary = {
   operation_total_consumption: number
 }
 
+export type DronePilotSummaryDTO = {
+  pilot_id: number
+  pilot_name: string
+  service_type: "JETSKI" | "PARASAILING"
+  duty_count: number
+  total_commission: number
+}
+
+export type DroneDutyDetailDTO = {
+  duty_id: string
+  operation_number: string
+  booking_id: number
+  booking_number: string
+  customer_name: string
+  service_type: "JETSKI" | "PARASAILING"
+  pilot_id: number
+  pilot_name: string
+  rate_name: string
+  quantity: number
+  price: number
+  commission: number
+  duty_date: string
+  status: string
+}
+
+export type DroneReportResponse = {
+  total_duties: number
+  active_pilots_count: number
+  total_commission: number
+  pilot_summaries: DronePilotSummaryDTO[]
+  duty_details: DroneDutyDetailDTO[]
+}
+
 export type SystemActivityLog = {
   log_id: number
   user_id?: number | null
@@ -1291,6 +1342,64 @@ export function getFuelReport(dateFrom?: string, dateTo?: string) {
   if (dateTo) search.set("date_to", dateTo)
   const qs = search.toString()
   return apiGet<FuelJetskiSummary[]>(`/backoffice/reports/fuel${qs ? `?${qs}` : ""}`)
+}
+
+export function getDroneReport(dateFrom?: string, dateTo?: string, serviceType?: string, pilotId?: string) {
+  const search = new URLSearchParams()
+  if (dateFrom) search.set("date_from", dateFrom)
+  if (dateTo) search.set("date_to", dateTo)
+  if (serviceType && serviceType !== "ALL") search.set("service_type", serviceType)
+  if (pilotId && pilotId !== "ALL") search.set("pilot_id", pilotId)
+  const qs = search.toString()
+  return apiGet<DroneReportResponse>(`/backoffice/reports/drone${qs ? `?${qs}` : ""}`)
+}
+
+export type PartnerSummaryItem = {
+  customer_id: number
+  customer_code: string
+  customer_name: string
+  phone_number: string
+  total_bookings: number
+  total_packages: number
+  total_amount: number
+}
+
+export type PartnerBookingDetailItem = {
+  booking_detail_id: number
+  booking_id: number
+  booking_number: string
+  booking_date: string
+  start_time: string
+  customer_id: number
+  customer_code: string
+  customer_name: string
+  phone_number: string
+  item_type: string
+  rate_name_snapshot: string
+  quantity: number
+  unit_price_snapshot: number
+  discount_amount: number
+  amount: number
+  booking_status: string
+  payment_status: string
+}
+
+export type CustomerPartnerReportResponse = {
+  total_partners: number
+  total_bookings: number
+  total_packages: number
+  total_revenue: number
+  summaries: PartnerSummaryItem[]
+  details: PartnerBookingDetailItem[]
+}
+
+export function getCustomerPartnerReport(dateFrom?: string, dateTo?: string, customerId?: string) {
+  const search = new URLSearchParams()
+  if (dateFrom) search.set("date_from", dateFrom)
+  if (dateTo) search.set("date_to", dateTo)
+  if (customerId && customerId !== "ALL") search.set("customer_id", customerId)
+  const qs = search.toString()
+  return apiGet<CustomerPartnerReportResponse>(`/backoffice/reports/customer-partner${qs ? `?${qs}` : ""}`)
 }
 
 export function getAuditLogs(

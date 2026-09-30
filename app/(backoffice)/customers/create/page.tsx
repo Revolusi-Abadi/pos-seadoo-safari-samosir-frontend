@@ -11,6 +11,13 @@ import { CancelConfirmDialog } from "@/components/ui/cancel-confirm-dialog"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { ApiError, createCustomer } from "@/lib/api-client"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
@@ -18,6 +25,7 @@ import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
 export default function CreateCustomerPage() {
   const router = useRouter()
   const [customerName, setCustomerName] = useState("")
+  const [customerType, setCustomerType] = useState<"CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER">("CUSTOMER_NON_PARTNER")
   const [phoneNumber, setPhoneNumber] = useState("")
   const [identityNumber, setIdentityNumber] = useState("")
   const [email, setEmail] = useState("")
@@ -27,7 +35,7 @@ export default function CreateCustomerPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const isDirty = Boolean(customerName || phoneNumber || identityNumber || email || address)
+  const isDirty = Boolean(customerName || phoneNumber || identityNumber || email || address || customerType !== "CUSTOMER_NON_PARTNER")
 
   function handleCancel() {
     if (isDirty) {
@@ -53,6 +61,7 @@ export default function CreateCustomerPage() {
     try {
       await createCustomer({
         customer_name: customerName.trim(),
+        customer_type: customerType,
         phone_number: phoneNumber.trim() || undefined,
         identity_number: identityNumber.trim() || undefined,
         email: email.trim() || undefined,
@@ -112,6 +121,23 @@ export default function CreateCustomerPage() {
                   placeholder="contoh: Andi Pratama"
                   required
                 />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="customer_type">
+                  Tipe Pelanggan <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <Select
+                  value={customerType}
+                  onValueChange={(val) => setCustomerType(val as "CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER")}
+                >
+                  <SelectTrigger id="customer_type" className="w-full">
+                    <SelectValue placeholder="Pilih tipe pelanggan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CUSTOMER_NON_PARTNER">Customer Non-Partner (Biasa)</SelectItem>
+                    <SelectItem value="CUSTOMER_PARTNER">Customer Partner</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field>
                 <FieldLabel htmlFor="phone_number">

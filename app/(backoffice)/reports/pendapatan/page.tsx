@@ -122,7 +122,7 @@ export default function LaporanPendapatanPage() {
             getCustomerName(p),
             p.booking?.checked_in_at
               ? formatWibDateTime(p.booking.checked_in_at)
-              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
+              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED" || p.booking?.status === "UNSETTLED"
                 ? formatWibDateTime(p.booking.start_time)
                 : "Belum Check-In",
             formatWibDateTime(p.payment_date),
@@ -194,7 +194,7 @@ export default function LaporanPendapatanPage() {
             getCustomerName(p),
             p.booking?.checked_in_at
               ? formatWibDateTime(p.booking.checked_in_at)
-              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED"
+              : p.booking?.status === "CHECKED_IN" || p.booking?.status === "COMPLETED" || p.booking?.status === "UNSETTLED"
                 ? formatWibDateTime(p.booking.start_time)
                 : "Belum Check-In",
             formatWibDateTime(p.payment_date),
@@ -384,7 +384,7 @@ export default function LaporanPendapatanPage() {
                   <span className="text-xs font-medium text-foreground whitespace-nowrap">
                     {item.booking?.checked_in_at
                       ? formatWibDateTime(item.booking.checked_in_at)
-                      : item.booking?.status === "CHECKED_IN" || item.booking?.status === "COMPLETED"
+                      : item.booking?.status === "CHECKED_IN" || item.booking?.status === "COMPLETED" || item.booking?.status === "UNSETTLED"
                         ? formatWibDateTime(item.booking.start_time)
                         : <span className="text-amber-600 dark:text-amber-400">Belum Check-In</span>}
                   </span>

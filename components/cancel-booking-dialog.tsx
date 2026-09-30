@@ -85,7 +85,7 @@ export function CancelBookingDialog({
     }
   }
 
-  const isCompleted = booking.status === "COMPLETED"
+  const isCompleted = booking.status === "COMPLETED" || booking.status === "UNSETTLED"
   const hasPaid = (booking.grand_total ?? 0) > 0
 
   return (

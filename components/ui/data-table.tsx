@@ -109,6 +109,7 @@ export type DataTableProps<T> = {
   endDate?: string
   onDateRangeChange?: (startDate: string, endDate: string) => void
   searchLabel?: string
+  getRowKey?: (item: T, index: number) => string | number
 }
 
 /**
@@ -212,6 +213,7 @@ export function DataTable<T extends Record<string, any>>({
   startDate: externalStartDate,
   endDate: externalEndDate,
   onDateRangeChange,
+  getRowKey,
 }: DataTableProps<T>) {
   const [searchQuery, setSearchQuery] = React.useState("")
   const [sortKey, setSortKey] = React.useState<string | null>(null)
@@ -707,7 +709,28 @@ export function DataTable<T extends Record<string, any>>({
                 </TableRow>
               ) : (
                 paginatedData.map((item, index) => {
-                  const itemKey = item.id || item[`${String(columns[0]?.accessorKey || "id")}`] || index
+                  let itemKey: string | number
+                  if (getRowKey) {
+                    itemKey = getRowKey(item, index)
+                  } else {
+                    const rawKey =
+                      item.id ??
+                      item.duty_id ??
+                      item.booking_id ??
+                      item.payment_id ??
+                      item.log_id ??
+                      item.customer_id ??
+                      item.user_id ??
+                      item.rate_id ??
+                      item.key ??
+                      item.uuid
+
+                    itemKey =
+                      rawKey !== undefined && rawKey !== null
+                        ? String(rawKey)
+                        : `${item[String(columns[0]?.accessorKey || "row")] ?? "item"}-${index}`
+                  }
+
                   return (
                     <TableRow
                       key={String(itemKey)}
