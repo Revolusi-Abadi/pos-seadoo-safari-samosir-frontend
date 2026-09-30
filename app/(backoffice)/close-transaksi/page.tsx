@@ -238,6 +238,8 @@ export default function CloseTransaksiPage() {
             variant={
               b.status === "COMPLETED"
                 ? "default"
+                : b.status === "UNSETTLED"
+                ? "warning"
                 : b.status === "CONFIRMED"
                 ? "outline"
                 : b.status === "CHECKED_IN"

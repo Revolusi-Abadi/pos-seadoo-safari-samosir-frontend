@@ -133,7 +133,7 @@ export default function AntreanPage() {
   // Filter out completed, cancelled, or draft bookings, and those already in use
   const allPendingBookings = useMemo(() => {
     return bookings.filter((b) => {
-      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT") return false
+      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT" || b.status === "UNSETTLED") return false
       const alreadyInUse = operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
       if (alreadyInUse) return false
       return true

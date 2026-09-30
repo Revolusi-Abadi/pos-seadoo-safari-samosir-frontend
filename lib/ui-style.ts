@@ -19,6 +19,8 @@ const statusAliasMap: Record<LocaleCode, Record<string, StatusTone>> = {
     "in use": "warning",
     "sedang digunakan": "warning",
     deposit: "warning",
+    unsettled: "warning",
+    "belum lunas": "warning",
     "perlu servis": "warning",
     "perlu perhatian": "warning",
     

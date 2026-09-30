@@ -95,6 +95,7 @@ export default function LaporanReservasiPage() {
     PAID_UNCHECKED: "Lunas (Belum Check-In)",
     CHECKED_IN: "Sedang Check-In",
     COMPLETED: "Selesai",
+    UNSETTLED: "Selesai Main, Belum Lunas (Unsettled)",
     CANCELLED: "Dibatalkan",
   }
 
@@ -470,6 +471,7 @@ export default function LaporanReservasiPage() {
               { label: "Lunas (Belum Check-In)", value: "PAID_UNCHECKED" },
               { label: "Sedang Check-In", value: "CHECKED_IN" },
               { label: "Selesai (Completed)", value: "COMPLETED" },
+              { label: "Belum Lunas (Unsettled)", value: "UNSETTLED" },
               { label: "Dibatalkan (Cancelled)", value: "CANCELLED" },
             ],
           },

@@ -293,7 +293,7 @@ export function BookingDetailModal({
                                   {!hidePricing ? `${formatRupiah(d.unit_price_snapshot || d.unit_price || 0)}/unit` : ""}
                                 </p>
 
-                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED"))) ? (
+                                {(d.jetski?.jetski_code || d.jetski_code_snapshot || (d.jetski?.hour_meter !== undefined && (d.jetski?.status === "IN_USE" || booking.status === "CHECKED_IN" || booking.status === "COMPLETED" || booking.status === "UNSETTLED"))) ? (
                                   <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
                                     {(d.jetski?.jetski_code || d.jetski_code_snapshot) ? (
                                       <div className="flex items-center gap-1 bg-sky-500/10 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded border border-sky-500/30 font-medium">

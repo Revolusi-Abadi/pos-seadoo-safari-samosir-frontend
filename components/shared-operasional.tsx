@@ -333,7 +333,7 @@ export default function OperasionalPage({
   const pendingCheckInBookings = useMemo(() => {
     return activeBookings.filter((b) => {
       // Hanya tampilkan status selain COMPLETED / CANCELLED / DRAFT
-      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT") return false
+      if (b.status === "COMPLETED" || b.status === "CANCELLED" || b.status === "DRAFT" || b.status === "UNSETTLED") return false
 
       const bookingOps = operations.filter(
         (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
@@ -486,7 +486,7 @@ export default function OperasionalPage({
       const payInfo = getBookingPaymentInfo(b)
       const hasUnpaidBalance = payInfo.status === "PARTIAL" && payInfo.balanceAmount > 0
       // Has started rental session
-      const hasOperation = operations.some((op) => op.booking_id === b.booking_id) || b.status === "CHECKED_IN" || b.status === "COMPLETED"
+      const hasOperation = operations.some((op) => op.booking_id === b.booking_id) || b.status === "CHECKED_IN" || b.status === "COMPLETED" || b.status === "UNSETTLED"
       return hasUnpaidBalance && hasOperation
     })
   }, [activeBookings, operations])
@@ -1477,6 +1477,7 @@ export default function OperasionalPage({
         const matchBooking = activeBookings.find(
           (b) =>
             b.status !== "COMPLETED" &&
+            b.status !== "UNSETTLED" &&
             b.status !== "CANCELLED" &&
             b.details?.some((d) => d.jetski?.jetski_id === unit.jetski_id)
         )
@@ -2199,6 +2200,7 @@ export default function OperasionalPage({
 
               const matchBooking = activeBookings.find((b) =>
                 b.status !== "COMPLETED" &&
+                b.status !== "UNSETTLED" &&
                 b.status !== "CANCELLED" &&
                 b.details?.some((d) => d.jetski?.jetski_id === unit.jetski_id)
               )
