@@ -6,6 +6,7 @@ import {
   Clock,
   CurrencyCircleDollar,
   Eye,
+  Handshake,
   PaperPlaneTilt,
   Receipt,
   WarningCircle,
@@ -28,6 +29,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Field, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { Spinner } from "@/components/ui/spinner"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
@@ -36,6 +40,7 @@ import {
   ApiError,
   getTodayClosingCashier,
   submitClosingCashier,
+  updateBookingPlanPayment,
   type Booking,
 } from "@/lib/api-client"
 import { queryKeys } from "@/lib/query-keys"
@@ -49,6 +54,13 @@ export default function CloseTransaksiPage() {
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
   const [notes, setNotes] = useState("")
+
+  // Plan Payment State untuk Customer Partner
+  const [planPaymentModalOpen, setPlanPaymentModalOpen] = useState(false)
+  const [selectedPartnerBooking, setSelectedPartnerBooking] = useState<Booking | null>(null)
+  const [planPaymentDate, setPlanPaymentDate] = useState("")
+  const [planPaymentNotes, setPlanPaymentNotes] = useState("")
+  const [isSubmittingPlan, setIsSubmittingPlan] = useState(false)
 
   // 1. Fetch data closing hari ini untuk kasir
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
@@ -64,7 +76,62 @@ export default function CloseTransaksiPage() {
     )
   }, [data?.bookings])
 
+  const { uncompletedPartnerBookings, uncompletedRegularBookings } = useMemo(() => {
+    const partner: Booking[] = []
+    const regular: Booking[] = []
+    uncompletedBookings.forEach((b) => {
+      if (b.customer?.customer_type === "CUSTOMER_PARTNER") {
+        partner.push(b)
+      } else {
+        regular.push(b)
+      }
+    })
+    return { uncompletedPartnerBookings: partner, uncompletedRegularBookings: regular }
+  }, [uncompletedBookings])
+
   const hasUncompleted = uncompletedBookings.length > 0
+
+  const handleOpenPlanPayment = (booking: Booking) => {
+    setSelectedPartnerBooking(booking)
+    const defaultDate = new Date()
+    defaultDate.setMonth(defaultDate.getMonth() + 3)
+    const yyyy = defaultDate.getFullYear()
+    const mm = String(defaultDate.getMonth() + 1).padStart(2, "0")
+    const dd = String(defaultDate.getDate()).padStart(2, "0")
+    setPlanPaymentDate(`${yyyy}-${mm}-${dd}`)
+    setPlanPaymentNotes("")
+    setPlanPaymentModalOpen(true)
+  }
+
+  const handleSubmitPlanPayment = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedPartnerBooking) return
+    if (!planPaymentDate) {
+      toast.error("Tanggal plan payment wajib dipilih")
+      return
+    }
+
+    setIsSubmittingPlan(true)
+    try {
+      await updateBookingPlanPayment(selectedPartnerBooking.booking_id, {
+        plan_payment_date: planPaymentDate,
+        notes: planPaymentNotes.trim() || undefined,
+      })
+      toast.success(
+        `Plan payment untuk booking ${selectedPartnerBooking.booking_number} berhasil dijadwalkan ke ${planPaymentDate}!`,
+        { description: "Jadwal reservasi & transaksi telah dipindahkan sesuai tanggal yang dipilih." }
+      )
+      setPlanPaymentModalOpen(false)
+      setSelectedPartnerBooking(null)
+      queryClient.invalidateQueries({ queryKey: queryKeys.closing.cashierToday })
+      queryClient.invalidateQueries({ queryKey: queryKeys.closing.financeToday })
+    } catch (err: any) {
+      const msg = err instanceof ApiError ? err.message : "Gagal menyimpan plan payment"
+      toast.error(msg)
+    } finally {
+      setIsSubmittingPlan(false)
+    }
+  }
 
   // 3. Mutation submit closing ke Finance
   const submitMutation = useMutation({
@@ -124,16 +191,26 @@ export default function CloseTransaksiPage() {
         key: "customer_name",
         header: "Pelanggan",
         sortable: true,
-        cell: (b) => (
-          <div>
-            <div className="font-medium text-sm text-foreground">
-              {b.customer?.customer_name || "Pelanggan Umum"}
+        cell: (b) => {
+          const isPartner = b.customer?.customer_type === "CUSTOMER_PARTNER"
+          return (
+            <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-medium text-sm text-foreground">
+                  {b.customer?.customer_name || "Pelanggan Umum"}
+                </span>
+                {isPartner && (
+                  <Badge variant="secondary" className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30 text-[10px] py-0 px-1.5 font-semibold">
+                    Partner
+                  </Badge>
+                )}
+              </div>
+              {b.customer?.phone_number && (
+                <div className="text-xs text-muted-foreground font-mono">{b.customer.phone_number}</div>
+              )}
             </div>
-            {b.customer?.phone_number && (
-              <div className="text-xs text-muted-foreground font-mono">{b.customer.phone_number}</div>
-            )}
-          </div>
-        ),
+          )
+        },
       },
       {
         key: "items",
@@ -212,21 +289,39 @@ export default function CloseTransaksiPage() {
         key: "actions",
         header: "Aksi",
         align: "center",
-        className: "text-center w-[80px]",
-        cell: (b) => (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleOpenDetail(b)}
-            className="h-8 w-8 p-0"
-            title="Lihat Detail Transaksi"
-          >
-            <Eye className="size-4" />
-          </Button>
-        ),
+        className: "text-center",
+        cell: (b) => {
+          const isPartner = b.customer?.customer_type === "CUSTOMER_PARTNER"
+          const isUncompleted = b.status !== "COMPLETED" && b.status !== "CANCELLED"
+          return (
+            <div className="flex items-center justify-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleOpenDetail(b)}
+                className="h-8 w-8 p-0"
+                title="Lihat Detail Transaksi"
+              >
+                <Eye className="size-4" />
+              </Button>
+              {isPartner && isUncompleted && !isApproved && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPlanPayment(b)}
+                  className="h-8 gap-1 px-2 text-xs border-purple-500/40 text-purple-700 dark:text-purple-300 hover:bg-purple-500/10"
+                  title="Atur Plan Payment agar tidak menggantung"
+                >
+                  <Handshake className="size-3.5" />
+                  <span className="hidden md:inline">Plan Payment</span>
+                </Button>
+              )}
+            </div>
+          )
+        },
       },
     ],
-    []
+    [isApproved]
   )
 
   return (
@@ -299,31 +394,64 @@ export default function CloseTransaksiPage() {
           <AlertTitle className="font-semibold">
             Terdapat {uncompletedBookings.length} Booking Belum Selesai (Memblokir Closing)
           </AlertTitle>
-          <AlertDescription className="text-xs sm:text-sm mt-1 space-y-2">
+          <AlertDescription className="text-xs sm:text-sm mt-1 space-y-3">
             <p>
-              Proses closing tidak dapat dilakukan karena masih ada transaksi yang belum berstatus{" "}
-              <strong>COMPLETED</strong> atau <strong>CANCELLED</strong>. Silakan lakukan proses check-out
-              operasional atau batalkan reservasi yang tidak aktif.
+              Proses closing kasir tidak dapat dilakukan jika masih ada transaksi yang belum selesai (<strong>COMPLETED</strong>) atau belum dibatalkan (<strong>CANCELLED</strong>).
             </p>
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-xs font-semibold text-rose-800 dark:text-rose-300">
-                Booking Belum Selesai:
-              </span>
-              {uncompletedBookings.map((ub) => {
-                const customerName = ub.customer?.customer_name?.trim() || "Customer"
-                return (
-                  <Badge
-                    key={ub.booking_id}
-                    variant="outline"
-                    onClick={() => handleOpenDetail(ub)}
-                    className="border-rose-500/40 bg-background font-mono text-[11px] text-rose-700 dark:text-rose-300 cursor-pointer hover:bg-rose-500/10 transition-colors"
-                    title={`Klik untuk melihat detail ${customerName}-${ub.booking_number}`}
-                  >
-                    {customerName}-{ub.booking_number}
-                  </Badge>
-                )
-              })}
-            </div>
+
+            {uncompletedPartnerBookings.length > 0 && (
+              <div className="rounded-lg border border-purple-500/40 bg-purple-500/15 p-3 space-y-2 text-purple-900 dark:text-purple-200">
+                <div className="flex items-center gap-1.5 font-semibold text-xs">
+                  <Handshake className="size-4 text-purple-700 dark:text-purple-300" />
+                  <span>{uncompletedPartnerBookings.length} Booking Customer Partner Dapat Diatur Plan Payment:</span>
+                </div>
+                <p className="text-[11px] text-purple-800 dark:text-purple-300">
+                  Untuk menghindari transaksi gantung, tentukan tanggal <strong>Plan Payment</strong> agar reservasi dipindahkan ke tanggal rencana bayar dan closing kasir hari ini dapat dilanjutkan.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {uncompletedPartnerBookings.map((pb) => {
+                    const custName = pb.customer?.customer_name?.trim() || "Partner"
+                    return (
+                      <Button
+                        key={pb.booking_id}
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleOpenPlanPayment(pb)}
+                        className="h-7 text-xs gap-1.5 border border-purple-500/40 bg-white/80 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/60"
+                      >
+                        <Handshake className="size-3.5 text-purple-600 dark:text-purple-400" />
+                        Atur Plan Payment ({custName} - {pb.booking_number})
+                      </Button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {uncompletedRegularBookings.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                  Booking Non-Partner yang Belum Selesai ({uncompletedRegularBookings.length}):
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {uncompletedRegularBookings.map((ub) => {
+                    const customerName = ub.customer?.customer_name?.trim() || "Customer"
+                    return (
+                      <Badge
+                        key={ub.booking_id}
+                        variant="outline"
+                        onClick={() => handleOpenDetail(ub)}
+                        className="border-rose-500/40 bg-background font-mono text-[11px] text-rose-700 dark:text-rose-300 cursor-pointer hover:bg-rose-500/10 transition-colors"
+                        title={`Klik untuk melihat detail ${customerName}-${ub.booking_number}`}
+                      >
+                        {customerName}-{ub.booking_number}
+                      </Badge>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -510,6 +638,95 @@ export default function CloseTransaksiPage() {
               Ya, Submit ke Finance
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Plan Payment Modal Dialog untuk Customer Partner */}
+      <Dialog open={planPaymentModalOpen} onOpenChange={setPlanPaymentModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-purple-700 dark:text-purple-300">
+              <Handshake className="size-5" />
+              Atur Plan Payment Partner
+            </DialogTitle>
+            <DialogDescription>
+              Tentukan tanggal rencana pelunasan pembayaran. Tanggal reservasi, operasional, dan payment akan diperbarui ke tanggal yang dipilih agar tidak menggantung dan closing hari ini dapat dilanjutkan.
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedPartnerBooking && (
+            <form onSubmit={handleSubmitPlanPayment} className="space-y-4 py-2">
+              <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">No. Reservasi:</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {selectedPartnerBooking.booking_number}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Customer Partner:</span>
+                  <span className="font-semibold text-foreground">
+                    {selectedPartnerBooking.customer?.customer_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Total Tagihan:</span>
+                  <span className="font-mono font-bold text-orange-600 dark:text-orange-400">
+                    {formatRupiah(selectedPartnerBooking.grand_total)}
+                  </span>
+                </div>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="plan_date">
+                  Tanggal Rencana Bayar (Plan Payment) <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <Input
+                  id="plan_date"
+                  type="date"
+                  value={planPaymentDate}
+                  onChange={(e) => setPlanPaymentDate(e.target.value)}
+                  required
+                  className="font-mono"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Pilih tanggal kesepakatan pelunasan dengan partner (misalnya +3 bulan ke depan).
+                </p>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="plan_notes">
+                  Catatan Kesepakatan <span className="text-xs text-muted-foreground font-normal">(Opsional)</span>
+                </FieldLabel>
+                <Textarea
+                  id="plan_notes"
+                  rows={2}
+                  value={planPaymentNotes}
+                  onChange={(e) => setPlanPaymentNotes(e.target.value)}
+                  placeholder="contoh: Pembayaran ditagihkan tempo invoice 3 bulan"
+                />
+              </Field>
+
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPlanPaymentModalOpen(false)}
+                  disabled={isSubmittingPlan}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmittingPlan}
+                  className="bg-purple-600 text-white hover:bg-purple-700 gap-1.5"
+                >
+                  {isSubmittingPlan ? <Spinner className="size-4" /> : <Handshake className="size-4" />}
+                  Simpan Plan Payment
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>

@@ -27,6 +27,12 @@ const statusFilterOptions = [
   { value: "INACTIVE", label: "Nonaktif" },
 ] as const
 
+const typeFilterOptions = [
+  { value: "ALL", label: "Semua Tipe" },
+  { value: "CUSTOMER_NON_PARTNER", label: "Non-Partner" },
+  { value: "CUSTOMER_PARTNER", label: "Partner" },
+] as const
+
 export default function CustomersPage() {
   const {
     data: customers = [],
@@ -37,6 +43,7 @@ export default function CustomersPage() {
   } = useCustomersQuery()
 
   const [statusFilter, setStatusFilter] = useState<(typeof statusFilterOptions)[number]["value"]>("ALL")
+  const [typeFilter, setTypeFilter] = useState<(typeof typeFilterOptions)[number]["value"]>("ALL")
 
   const error = queryError instanceof ApiError
     ? queryError.message
@@ -58,10 +65,14 @@ export default function CustomersPage() {
   }
 
   const filteredCustomers = useMemo(() => {
-    if (statusFilter === "ALL") return customers
-    if (statusFilter === "ACTIVE") return customers.filter((c) => c.is_active)
-    return customers.filter((c) => !c.is_active)
-  }, [customers, statusFilter])
+    return customers.filter((c) => {
+      if (statusFilter === "ACTIVE" && !c.is_active) return false
+      if (statusFilter === "INACTIVE" && c.is_active) return false
+      const cType = c.customer_type || "CUSTOMER_NON_PARTNER"
+      if (typeFilter !== "ALL" && cType !== typeFilter) return false
+      return true
+    })
+  }, [customers, statusFilter, typeFilter])
 
   const columns: ColumnDef<Customer>[] = [
     {
@@ -111,6 +122,21 @@ export default function CustomersPage() {
           {c.address || "-"}
         </span>
       ),
+    },
+    {
+      key: "customer_type",
+      header: "Tipe",
+      align: "center",
+      cell: (c) =>
+        c.customer_type === "CUSTOMER_PARTNER" ? (
+          <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-inset ring-purple-700/10 dark:bg-purple-950/40 dark:text-purple-300 dark:ring-purple-400/30">
+            Partner
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10 dark:bg-slate-900/40 dark:text-slate-400 dark:ring-slate-400/20">
+            Non-Partner
+          </span>
+        ),
     },
     {
       key: "is_active",
@@ -179,6 +205,20 @@ export default function CustomersPage() {
         searchPlaceholder="Cari nama, kode, no. identitas, atau telepon..."
         filters={[
           {
+            key: "type",
+            label: "Tipe Pelanggan",
+            value: typeFilter,
+            onChange: (val) => setTypeFilter(val as (typeof typeFilterOptions)[number]["value"]),
+            options: typeFilterOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? customers.length
+                  : customers.filter((c) => (c.customer_type || "CUSTOMER_NON_PARTNER") === opt.value).length,
+            })),
+          },
+          {
             key: "status",
             label: "Status Pelanggan",
             value: statusFilter,
@@ -193,7 +233,14 @@ export default function CustomersPage() {
             })),
           },
         ]}
-        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
+        onResetFilters={
+          statusFilter !== "ALL" || typeFilter !== "ALL"
+            ? () => {
+                setStatusFilter("ALL")
+                setTypeFilter("ALL")
+              }
+            : undefined
+        }
         actionSlot={
           <PermissionGate permission="CUSTOMER_MANAGE">
             <Button render={<Link href="/customers/create" />} className="bg-orange-500 text-white hover:bg-orange-600">

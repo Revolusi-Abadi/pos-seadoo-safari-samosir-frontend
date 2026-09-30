@@ -30,6 +30,7 @@ export default function EditCustomerPage({ params }: { params: Promise<{ id: str
 
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [customerName, setCustomerName] = useState("")
+  const [customerType, setCustomerType] = useState<"CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER">("CUSTOMER_NON_PARTNER")
   const [phoneNumber, setPhoneNumber] = useState("")
   const [identityNumber, setIdentityNumber] = useState("")
   const [email, setEmail] = useState("")
@@ -55,6 +56,7 @@ export default function EditCustomerPage({ params }: { params: Promise<{ id: str
 
         setCustomer(current)
         setCustomerName(current.customer_name)
+        setCustomerType(current.customer_type === "CUSTOMER_PARTNER" ? "CUSTOMER_PARTNER" : "CUSTOMER_NON_PARTNER")
         setPhoneNumber(current.phone_number || "")
         setIdentityNumber(current.identity_number || "")
         setEmail(current.email || "")
@@ -77,6 +79,7 @@ export default function EditCustomerPage({ params }: { params: Promise<{ id: str
   const isDirty = Boolean(
     customer && (
       customerName !== customer.customer_name ||
+      customerType !== (customer.customer_type || "CUSTOMER_NON_PARTNER") ||
       phoneNumber !== (customer.phone_number || "") ||
       identityNumber !== (customer.identity_number || "") ||
       email !== (customer.email || "") ||
@@ -109,6 +112,7 @@ export default function EditCustomerPage({ params }: { params: Promise<{ id: str
     try {
       await updateCustomer(customerId, {
         customer_name: customerName.trim(),
+        customer_type: customerType,
         phone_number: phoneNumber.trim() || undefined,
         identity_number: identityNumber.trim() || undefined,
         email: email.trim() || undefined,
@@ -191,6 +195,24 @@ export default function EditCustomerPage({ params }: { params: Promise<{ id: str
                   placeholder="contoh: Budi Santoso"
                   required
                 />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="customer_type">
+                  Tipe Pelanggan <span className="text-rose-500">*</span>
+                </FieldLabel>
+                <Select
+                  value={customerType}
+                  onValueChange={(val) => setCustomerType(val as "CUSTOMER_NON_PARTNER" | "CUSTOMER_PARTNER")}
+                >
+                  <SelectTrigger id="customer_type" className="w-full">
+                    <SelectValue placeholder="Pilih tipe pelanggan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CUSTOMER_NON_PARTNER">Customer Non-Partner (Biasa)</SelectItem>
+                    <SelectItem value="CUSTOMER_PARTNER">Customer Partner</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
 
               <Field>

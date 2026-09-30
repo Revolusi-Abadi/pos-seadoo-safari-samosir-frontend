@@ -10,6 +10,7 @@ import {
   Eye,
   Gauge,
   HandCoins,
+  Handshake,
   MagnifyingGlass,
   NavigationArrow,
   Parachute,
@@ -94,6 +95,7 @@ import {
 import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 
 export function getBookingPaymentInfo(booking: Booking) {
+  const isPartner = booking.customer?.customer_type === "CUSTOMER_PARTNER"
   const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
   const paymentsTotal = validPayments.reduce((sum, p) => sum + p.amount, 0)
   const paidAmount = paymentsTotal > 0 ? paymentsTotal : (booking.order?.paid_amount || 0)
@@ -108,26 +110,33 @@ export function getBookingPaymentInfo(booking: Booking) {
       balanceAmount: 0,
       badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
       isEligibleForCheckIn: true,
+      isPartner,
     }
   } else if (paidAmount > 0 || booking.status === "PAYMENT") {
     return {
       status: "PARTIAL" as const,
       variant: "info" as const,
-      label: `DP: ${formatRupiah(paidAmount)}`,
+      label: isPartner ? `PARTNER (DP: ${formatRupiah(paidAmount)})` : `DP: ${formatRupiah(paidAmount)}`,
       paidAmount,
       balanceAmount: Math.max(0, grandTotal - paidAmount),
-      badgeClass: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
-      isEligibleForCheckIn: false, // Wajib lunas 100% sebelum check-in
+      badgeClass: isPartner
+        ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30"
+        : "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
+      isEligibleForCheckIn: isPartner, // Customer Partner boleh check-in meski belum lunas
+      isPartner,
     }
   } else {
     return {
       status: "UNPAID" as const,
       variant: "danger" as const,
-      label: "BELUM DIBAYAR",
+      label: isPartner ? "PARTNER (BELUM BAYAR)" : "BELUM DIBAYAR",
       paidAmount: 0,
       balanceAmount: grandTotal,
-      badgeClass: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
-      isEligibleForCheckIn: false,
+      badgeClass: isPartner
+        ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30"
+        : "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
+      isEligibleForCheckIn: isPartner, // Customer Partner boleh check-in meski belum bayar
+      isPartner,
     }
   }
 }
@@ -352,9 +361,9 @@ export default function OperasionalPage({
       // - Di Halaman Parasailing: hanya tampil jika kuota Parasailing masih tersisa
       if (type === "PARASAILING" && remainingParasailing === 0) return false
 
-      // Hanya booking yang SUDAH LUNAS (PAID) yang siap Check-In
+      // Hanya booking yang SUDAH LUNAS (PAID) atau CUSTOMER_PARTNER yang siap Check-In
       const payInfo = getBookingPaymentInfo(b)
-      if (payInfo.status !== "PAID") return false
+      if (!payInfo.isEligibleForCheckIn) return false
 
       // Keyword filter
       if (bookingSearch.trim()) {
@@ -627,10 +636,10 @@ export default function OperasionalPage({
     const hasParasailing = parasailingSlots.length > 0
 
     const isNeedDroneJetski = totalDroneJetskiOrdered > 0 && hasJetski
-    const isNeedDroneParasailing = hasParasailing || totalDroneParasailingOrdered > 0
+    const isNeedDroneParasailing = totalDroneParasailingOrdered > 0 && hasParasailing
 
     const totalJetskiDroneUnits = isNeedDroneJetski ? totalDroneJetskiOrdered : 0
-    const totalParasailingDroneUnits = isNeedDroneParasailing ? (totalDroneParasailingOrdered > 0 ? totalDroneParasailingOrdered : 1) : 0
+    const totalParasailingDroneUnits = isNeedDroneParasailing ? totalDroneParasailingOrdered : 0
 
     setCheckInUnits(jetskiSlots)
     setCheckInParasailingUnits(parasailingSlots)
@@ -997,8 +1006,8 @@ export default function OperasionalPage({
           start_time: new Date().toISOString(),
           pilot_parasailing_ids: parsedPDPIDs,
           pilot_parasailing_id: parsedPDPIDs[0],
-          pilot_drone_parasailing_ids: parsedPDPIDs,
-          pilot_drone_parasailing_id: parsedPDPIDs[0],
+          pilot_drone_parasailing_ids: checkInDroneSummary.totalParasailingDroneUnits > 0 ? parsedPDPIDs : [],
+          pilot_drone_parasailing_id: checkInDroneSummary.totalParasailingDroneUnits > 0 && parsedPDPIDs.length > 0 ? parsedPDPIDs[0] : undefined,
           units: parasailingUnitsPayload,
         })
       }
@@ -2316,7 +2325,15 @@ export default function OperasionalPage({
               <WarningCircle className="size-5" weight="fill" />
               <AlertTitle>Pembayaran Belum Diterima</AlertTitle>
               <AlertDescription>
-                Booking <strong>{selectedBookingInModal.booking_number}</strong> ({selectedBookingInModal.customer?.customer_name}) berstatus <strong>BELUM BAYAR</strong>. Tamu wajib menyelesaikan pembayaran DP atau Pelunasan di kasir terlebih dahulu.
+                Booking <strong>{selectedBookingInModal.booking_number}</strong> ({selectedBookingInModal.customer?.customer_name}) berstatus <strong>BELUM BAYAR</strong>. Tamu non-partner wajib menyelesaikan pembayaran DP atau Pelunasan di kasir terlebih dahulu.
+              </AlertDescription>
+            </Alert>
+          ) : selectedBookingInModal && selectedBookingPaymentInfo && selectedBookingPaymentInfo.isPartner && selectedBookingPaymentInfo.status !== "PAID" ? (
+            <Alert className="mb-2 border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300">
+              <Handshake className="size-5 text-purple-600 dark:text-purple-400" />
+              <AlertTitle className="text-purple-800 dark:text-purple-200">Customer Partner (Izin Khusus)</AlertTitle>
+              <AlertDescription>
+                Customer <strong>{selectedBookingInModal.customer?.customer_name}</strong> adalah Partner. Check-in diizinkan meskipun belum lunas ({selectedBookingPaymentInfo.label}). Jadwal plan payment dapat diatur saat Closing Transaksi.
               </AlertDescription>
             </Alert>
           ) : null}
