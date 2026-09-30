@@ -532,9 +532,9 @@ export default function OperasionalPage({
   // Open Check-In Modal from a Booking
   function handleOpenCheckInBooking(booking: Booking) {
     const payInfo = getBookingPaymentInfo(booking)
-    if (payInfo.status !== "PAID") {
+    if (!payInfo.isEligibleForCheckIn) {
       toast.error(
-        `Booking ${booking.booking_number} belum lunas (Sisa: ${formatRupiah(payInfo.balanceAmount)}). Tamu wajib menyelesaikan pelunasan di kasir sebelum dapat melakukan check-in.`
+        `Booking ${booking.booking_number} belum lunas (Sisa: ${formatRupiah(payInfo.balanceAmount)}). Tamu non-partner wajib menyelesaikan pelunasan di kasir sebelum dapat melakukan check-in.`
       )
       return
     }
@@ -1913,6 +1913,11 @@ export default function OperasionalPage({
                       <span className="font-mono font-bold text-orange-600 dark:text-orange-400 text-sm">
                         {bookingCodeDisplay}
                       </span>
+                      {b.customer?.customer_type === "CUSTOMER_PARTNER" ? (
+                        <Badge variant="secondary" className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30 text-[10px] py-0 px-1.5 font-semibold">
+                          Partner
+                        </Badge>
+                      ) : null}
                     </div>
 
                     {/* Customer & Schedule (Stacked Vertically, Left-Aligned) */}
