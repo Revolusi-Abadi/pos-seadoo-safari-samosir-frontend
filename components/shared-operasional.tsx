@@ -636,10 +636,11 @@ export default function OperasionalPage({
     const hasParasailing = parasailingSlots.length > 0
 
     const isNeedDroneJetski = totalDroneJetskiOrdered > 0 && hasJetski
-    const isNeedDroneParasailing = totalDroneParasailingOrdered > 0 && hasParasailing
+    // Setiap booking yang memiliki parasailing selalu memilih pilot drone parasailing (karena dianggap gratis / include)
+    const isNeedDroneParasailing = hasParasailing
 
     const totalJetskiDroneUnits = isNeedDroneJetski ? totalDroneJetskiOrdered : 0
-    const totalParasailingDroneUnits = isNeedDroneParasailing ? totalDroneParasailingOrdered : 0
+    const totalParasailingDroneUnits = isNeedDroneParasailing ? Math.max(totalDroneParasailingOrdered, 1) : 0
 
     setCheckInUnits(jetskiSlots)
     setCheckInParasailingUnits(parasailingSlots)
