@@ -1459,6 +1459,54 @@ export function getCustomerPartnerReport(dateFrom?: string, dateTo?: string, cus
   return apiGet<CustomerPartnerReportResponse>(`/backoffice/reports/customer-partner${qs ? `?${qs}` : ""}`)
 }
 
+export type TopSellingItem = {
+  rank: number
+  category: "JETSKI" | "PARASAILING"
+  rate_id: number
+  package_name: string
+  unit_price: number
+  total_qty_sold: number
+  total_bookings: number
+  total_revenue: number
+  revenue_share_pct: number
+  qty_share_pct: number
+}
+
+export type TopSellingSummary = {
+  top_jetski_package: string
+  top_jetski_qty: number
+  top_jetski_revenue: number
+  top_parasailing_package: string
+  top_parasailing_qty: number
+  top_parasailing_revenue: number
+  total_packages_sold: number
+  total_revenue: number
+  total_jetski_packages_sold: number
+  total_parasailing_sold: number
+}
+
+export type TopSellingReportResponse = {
+  summary: TopSellingSummary
+  items: TopSellingItem[]
+  jetski_items: TopSellingItem[]
+  parasailing_items: TopSellingItem[]
+}
+
+export function getTopSellingReport(params?: {
+  date_from?: string
+  date_to?: string
+  category?: "ALL" | "JETSKI" | "PARASAILING"
+  sort_by?: "qty" | "revenue"
+}) {
+  const search = new URLSearchParams()
+  if (params?.date_from) search.set("date_from", params.date_from)
+  if (params?.date_to) search.set("date_to", params.date_to)
+  if (params?.category && params.category !== "ALL") search.set("category", params.category)
+  if (params?.sort_by) search.set("sort_by", params.sort_by)
+  const qs = search.toString()
+  return apiGet<TopSellingReportResponse>(`/backoffice/reports/top-selling${qs ? `?${qs}` : ""}`)
+}
+
 export function getAuditLogs(
   dateFrom?: string,
   dateTo?: string,
