@@ -454,6 +454,7 @@ export default function LaporanTopSellingPage() {
         columns={columns}
         data={currentItems}
         isLoading={isLoading}
+        getRowKey={(item, index) => `${item.category}-${item.rate_id}-${item.package_name}-${index}`}
         searchPlaceholder="Cari nama paket wisata..."
         searchableKey={(item) => `${item.package_name} ${item.category}`}
         showDateFilter
