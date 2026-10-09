@@ -1,15 +1,12 @@
-"use client"
-
 import {
   ArrowClockwise,
-  CheckCircle,
   CurrencyCircleDollar,
   FileXls,
+  Funnel,
   Medal,
   Package,
   Parachute,
   Printer,
-  Sparkle,
   TrendUp,
   Trophy,
   WarningCircle,
@@ -19,19 +16,9 @@ import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
-import { DatePicker } from "@/components/ui/date-picker"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   getTopSellingReport,
   type TopSellingItem,
@@ -50,7 +37,7 @@ import {
 export default function LaporanTopSellingPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
   const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
-  const [activeTab, setActiveTab] = useState<"ALL" | "JETSKI" | "PARASAILING">("ALL")
+  const [selectedCategory, setSelectedCategory] = useState<"ALL" | "JETSKI" | "PARASAILING">("ALL")
   const [sortBy, setSortBy] = useState<"qty" | "revenue">("qty")
 
   const [isLoading, setIsLoading] = useState(true)
@@ -101,18 +88,13 @@ export default function LaporanTopSellingPage() {
     loadData(start, end, sortBy, false)
   }
 
-  // Pilih list data berdasarkan tab aktif
+  // Pilih list data berdasarkan kategori aktif
   const currentItems = useMemo(() => {
     if (!report) return []
-    if (activeTab === "JETSKI") return report.jetski_items
-    if (activeTab === "PARASAILING") return report.parasailing_items
+    if (selectedCategory === "JETSKI") return report.jetski_items
+    if (selectedCategory === "PARASAILING") return report.parasailing_items
     return report.items
-  }, [report, activeTab])
-
-  // Top 3 Podium
-  const topThree = useMemo(() => {
-    return currentItems.slice(0, 3)
-  }, [currentItems])
+  }, [report, selectedCategory])
 
   function handleExportExcel() {
     if (!report) {
@@ -182,9 +164,9 @@ export default function LaporanTopSellingPage() {
     }
 
     const categoryTitle =
-      activeTab === "JETSKI"
+      selectedCategory === "JETSKI"
         ? "Kategori: Khusus Paket Jetski"
-        : activeTab === "PARASAILING"
+        : selectedCategory === "PARASAILING"
         ? "Kategori: Khusus Paket Parasailing"
         : "Kategori: Semua Paket (Jetski & Parasailing)"
 
@@ -461,141 +443,11 @@ export default function LaporanTopSellingPage() {
         />
       </MetricCardGrid>
 
-      {/* Podium Spotlight Top 3 */}
-      {!isLoading && topThree.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {topThree.map((item, idx) => {
-            const isGold = idx === 0
-            const isSilver = idx === 1
-            const isBronze = idx === 2
-
-            return (
-              <Card
-                key={item.package_name + item.category}
-                className={cn(
-                  "relative overflow-hidden border transition-shadow hover:shadow-md",
-                  isGold && "border-amber-500/40 bg-gradient-to-br from-amber-500/5 to-amber-500/10",
-                  isSilver && "border-slate-400/40 bg-gradient-to-br from-slate-400/5 to-slate-400/10",
-                  isBronze && "border-orange-600/30 bg-gradient-to-br from-orange-600/5 to-orange-600/10"
-                )}
-              >
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold",
-                        isGold && "bg-amber-500 text-white",
-                        isSilver && "bg-slate-500 text-white",
-                        isBronze && "bg-orange-700 text-white"
-                      )}
-                    >
-                      <Trophy className="size-3" weight="fill" /> #{item.rank} {isGold ? "Juara 1" : isSilver ? "Juara 2" : "Juara 3"}
-                    </span>
-                    <span
-                      className={cn(
-                        "text-xs font-semibold px-2 py-0.5 rounded",
-                        item.category === "JETSKI"
-                          ? "bg-orange-500/10 text-orange-600 dark:text-orange-400"
-                          : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                      )}
-                    >
-                      {item.category === "JETSKI" ? "Jetski" : "Parasailing"}
-                    </span>
-                  </div>
-                  <CardTitle className="mt-2 text-lg font-bold text-foreground">
-                    {item.package_name}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between items-center text-muted-foreground">
-                      <span>Harga Satuan</span>
-                      <span className="font-mono font-semibold text-foreground">
-                        {formatRupiah(item.unit_price)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-muted-foreground">
-                      <span>Volume Terjual</span>
-                      <span className="font-mono font-bold text-foreground text-sm">
-                        {item.total_qty_sold} Pax
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center text-muted-foreground">
-                      <span>Total Omzet</span>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                        {formatRupiah(item.total_revenue)}
-                      </span>
-                    </div>
-                    <div className="pt-2 border-t border-border/50 flex justify-between items-center">
-                      <span className="text-[11px] text-muted-foreground">Pangsa Pasar</span>
-                      <span className="font-mono font-semibold text-foreground">
-                        {item.revenue_share_pct}% dari total
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Tabs & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-3">
-        {/* Category Tabs */}
-        <div className="flex items-center gap-1.5 bg-muted/60 p-1 rounded-xl w-fit">
-          <Button
-            size="sm"
-            variant={activeTab === "ALL" ? "default" : "ghost"}
-            onClick={() => setActiveTab("ALL")}
-            className="text-xs h-8 cursor-pointer"
-          >
-            Semua Paket ({report?.items.length || 0})
-          </Button>
-          <Button
-            size="sm"
-            variant={activeTab === "JETSKI" ? "default" : "ghost"}
-            onClick={() => setActiveTab("JETSKI")}
-            className="text-xs h-8 gap-1.5 cursor-pointer"
-          >
-            <Waves className="size-3.5" />
-            Paket Jetski ({report?.jetski_items.length || 0})
-          </Button>
-          <Button
-            size="sm"
-            variant={activeTab === "PARASAILING" ? "default" : "ghost"}
-            onClick={() => setActiveTab("PARASAILING")}
-            className="text-xs h-8 gap-1.5 cursor-pointer"
-          >
-            <Parachute className="size-3.5" />
-            Paket Parasailing ({report?.parasailing_items.length || 0})
-          </Button>
-        </div>
-
-        {/* Sort Filter Selector */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground shrink-0 font-medium">Urutkan:</span>
-          <Select value={sortBy} onValueChange={(val) => setSortBy((val as "qty" | "revenue") ?? "qty")}>
-            <SelectTrigger className="w-48 h-8 text-xs">
-              <SelectValue placeholder="Pilih Urutan" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="qty">Kuantitas Terjual (Terlaris)</SelectItem>
-              <SelectItem value="revenue">Omzet Pendapatan Tertinggi</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Data Table */}
+      {/* Data Table dengan Built-in Date Range Filter & Category Select Filter */}
       <DataTable
-        title={`Peringkat Paket Terlaris — ${
-          activeTab === "JETSKI"
-            ? "Armada Jetski"
-            : activeTab === "PARASAILING"
-            ? "Wahana Parasailing"
-            : "Semua Kategori"
-        }`}
+        title="Peringkat Paket Wisata Terlaris"
+        description="Analisis peringkat paket jetski dan parasailing berdasarkan volume penjualan dan kontribusi omzet"
+        lastUpdated={lastUpdated}
         icon={<Trophy className="size-5 text-amber-500" />}
         columns={columns}
         data={currentItems}
@@ -606,9 +458,55 @@ export default function LaporanTopSellingPage() {
         startDate={startDate}
         endDate={endDate}
         onDateRangeChange={handleDateRangeChange}
+        filters={[
+          {
+            key: "category",
+            label: "Kategori Paket",
+            icon: <Funnel className="size-3.5 text-orange-500" />,
+            value: selectedCategory,
+            onChange: (val) => setSelectedCategory(val as "ALL" | "JETSKI" | "PARASAILING"),
+            width: "w-48",
+            options: [
+              {
+                label: "Semua Kategori",
+                value: "ALL",
+                badgeCount: report?.items.length,
+              },
+              {
+                label: "Paket Jetski",
+                value: "JETSKI",
+                badgeCount: report?.jetski_items.length,
+              },
+              {
+                label: "Paket Parasailing",
+                value: "PARASAILING",
+                badgeCount: report?.parasailing_items.length,
+              },
+            ],
+          },
+          {
+            key: "sort_by",
+            label: "Urutan Peringkat",
+            icon: <Trophy className="size-3.5 text-amber-500" />,
+            value: sortBy,
+            onChange: (val) => setSortBy(val as "qty" | "revenue"),
+            width: "w-56",
+            options: [
+              { label: "Kuantitas Terjual (Terlaris)", value: "qty" },
+              { label: "Omzet Pendapatan Tertinggi", value: "revenue" },
+            ],
+          },
+        ]}
+        onResetFilters={
+          selectedCategory !== "ALL" || sortBy !== "qty"
+            ? () => {
+                setSelectedCategory("ALL")
+                setSortBy("qty")
+              }
+            : undefined
+        }
         emptyTitle="Belum Ada Data Penjualan Paket"
         emptyDescription="Tidak ada data pemesanan pada rentang tanggal dan kategori yang dipilih."
-        lastUpdated={lastUpdated}
       />
     </div>
   )
