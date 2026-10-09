@@ -89,6 +89,7 @@ export const routePermissions: Record<string, Permission> = {
   "/close-transaksi": "PAYMENT_MANAGE",
   "/closing-today": "REPORT_VIEW",
   "/payment-method": "PAYMENT_VIEW",
+  "/bbm": "MASTER_MANAGE",
   "/customers": "CUSTOMER_VIEW",
   "/users": "USER_MANAGE",
   "/roles": "USER_MANAGE",

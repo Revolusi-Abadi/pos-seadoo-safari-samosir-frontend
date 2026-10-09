@@ -1164,6 +1164,57 @@ export function refundPayment(id: number, amount: number, reason: string) {
 }
 
 /* ==========================================
+ * MASTER BBM (BAHAN BAKAR MINYAK)
+ * ========================================== */
+export type BBM = {
+  bbm_id: number
+  bbm_code: string
+  bbm_name: string
+  price_per_liter: number
+  description?: string | null
+  is_active: boolean
+  created_at?: string
+  created_by?: number | null
+}
+
+export type CreateBBMInput = {
+  bbm_code?: string
+  bbm_name: string
+  price_per_liter: number
+  description?: string
+  is_active?: boolean
+}
+
+export type UpdateBBMInput = {
+  bbm_code?: string
+  bbm_name: string
+  price_per_liter: number
+  description?: string
+  is_active?: boolean
+}
+
+export function getBBMList(params?: { is_active?: boolean }) {
+  const qs = params?.is_active !== undefined ? `?is_active=${params.is_active}` : ""
+  return apiGet<BBM[]>(`/backoffice/bbm${qs}`)
+}
+
+export function getBBMByID(id: number) {
+  return apiGet<BBM>(`/backoffice/bbm/${id}`)
+}
+
+export function createBBM(input: CreateBBMInput) {
+  return apiPost<BBM>("/backoffice/bbm", input)
+}
+
+export function updateBBM(id: number, input: UpdateBBMInput) {
+  return apiPut<BBM>(`/backoffice/bbm/${id}`, input)
+}
+
+export function deleteBBM(id: number) {
+  return apiDelete<{ message: string }>(`/backoffice/bbm/${id}`)
+}
+
+/* ==========================================
  * FUEL INVENTORY
  * ========================================== */
 export type FuelTransaction = {
@@ -1172,6 +1223,9 @@ export type FuelTransaction = {
   transaction_date: string
   jetski_id: number
   jetski?: Jetski | null
+  bbm_id?: number | null
+  bbm?: BBM | null
+  price_per_liter?: number | null
   fuel_added: number
   fuel_used: number
   fuel_cost?: number | null
@@ -1183,15 +1237,18 @@ export type FuelTransaction = {
 export type CreateFuelInput = {
   transaction_date: string
   jetski_id: number
+  bbm_id?: number
+  price_per_liter?: number
   fuel_added: number
   fuel_used: number
   fuel_cost?: number
   reference_number?: string
 }
 
-export function getFuelTransactions(params?: { jetski_id?: number; date_from?: string; date_to?: string }) {
+export function getFuelTransactions(params?: { jetski_id?: number; bbm_id?: number; date_from?: string; date_to?: string }) {
   const search = new URLSearchParams()
   if (params?.jetski_id) search.set("jetski_id", String(params.jetski_id))
+  if (params?.bbm_id) search.set("bbm_id", String(params.bbm_id))
   if (params?.date_from) search.set("date_from", params.date_from)
   if (params?.date_to) search.set("date_to", params.date_to)
   const qs = search.toString()

@@ -39,8 +39,10 @@ import { Spinner } from "@/components/ui/spinner"
 import {
   ApiError,
   createFuelTransaction,
+  getBBMList,
   getFuelTransactions,
   getJetskis,
+  type BBM,
   type FuelTransaction,
   type Jetski,
 } from "@/lib/api-client"
@@ -50,6 +52,7 @@ import { cn, formatRupiah } from "@/lib/utils"
 export default function FuelInventoryPage() {
   const [transactions, setTransactions] = useState<FuelTransaction[]>([])
   const [jetskis, setJetskis] = useState<Jetski[]>([])
+  const [bbmList, setBbmList] = useState<BBM[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,20 +61,35 @@ export default function FuelInventoryPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [modalDate, setModalDate] = useState<string>(() => new Date().toISOString().split("T")[0])
   const [modalJetskiId, setModalJetskiId] = useState<string>("")
+  const [modalBBMId, setModalBBMId] = useState<string>("")
   const [modalLiters, setModalLiters] = useState<string>("20")
-  const [modalCost, setModalCost] = useState<string>("308000") // default estimate 20L * 15.400
+  const [modalCost, setModalCost] = useState<string>("274000") // default estimate 20L
   const [modalRef, setModalRef] = useState<string>("")
 
   function loadData() {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([getFuelTransactions(), getJetskis()])
-      .then(([fuelList, jetskiList]) => {
+    Promise.all([getFuelTransactions(), getJetskis(), getBBMList({ is_active: true })])
+      .then(([fuelList, jetskiList, activeBBMList]) => {
         setTransactions(fuelList)
         setJetskis(jetskiList)
+        setBbmList(activeBBMList)
+
         if (jetskiList.length > 0 && !modalJetskiId) {
           setModalJetskiId(String(jetskiList[0].jetski_id))
+        }
+
+        if (activeBBMList.length > 0) {
+          setModalBBMId((prev) => {
+            const current = prev || String(activeBBMList[0].bbm_id)
+            const matchedBbm = activeBBMList.find((b) => String(b.bbm_id) === current) || activeBBMList[0]
+            const litersNum = Number(modalLiters) || 0
+            if (matchedBbm && litersNum > 0) {
+              setModalCost(String(Math.round(litersNum * matchedBbm.price_per_liter)))
+            }
+            return String(matchedBbm.bbm_id)
+          })
         }
       })
       .catch((err) => {
@@ -87,6 +105,24 @@ export default function FuelInventoryPage() {
   useEffect(() => {
     loadData()
   }, [])
+
+  function handleBBMChange(bbmIdStr: string) {
+    setModalBBMId(bbmIdStr)
+    const selectedBBM = bbmList.find((b) => String(b.bbm_id) === bbmIdStr)
+    const litersNum = Number(modalLiters) || 0
+    if (selectedBBM && litersNum > 0) {
+      setModalCost(String(Math.round(litersNum * selectedBBM.price_per_liter)))
+    }
+  }
+
+  function handleLitersChange(val: string) {
+    setModalLiters(val)
+    const litersNum = Number(val) || 0
+    const selectedBBM = bbmList.find((b) => String(b.bbm_id) === modalBBMId)
+    if (selectedBBM && litersNum > 0) {
+      setModalCost(String(Math.round(litersNum * selectedBBM.price_per_liter)))
+    }
+  }
 
   // Summary Metrics
   const stats = useMemo(() => {
@@ -135,6 +171,19 @@ export default function FuelInventoryPage() {
       ),
     },
     {
+      key: "bbm_name",
+      header: "Jenis BBM",
+      cell: (t) => {
+        const name = t.bbm?.bbm_name || (t.bbm_id ? `BBM #${t.bbm_id}` : "-")
+        return (
+          <div className="flex items-center gap-1.5 font-medium text-foreground">
+            <GasPump className="size-3.5 text-orange-500 shrink-0" />
+            <span>{name}</span>
+          </div>
+        )
+      },
+    },
+    {
       key: "fuel_added",
       header: "Liter Masuk",
       accessorKey: "fuel_added",
@@ -142,6 +191,16 @@ export default function FuelInventoryPage() {
       align: "right",
       className: "font-bold text-foreground font-mono",
       cell: (t) => `${(t.fuel_added || 0).toFixed(1)} L`,
+    },
+    {
+      key: "price_per_liter",
+      header: "Harga / L",
+      align: "right",
+      className: "text-xs font-mono text-muted-foreground",
+      cell: (t) => {
+        const price = t.price_per_liter ?? t.bbm?.price_per_liter
+        return price ? formatRupiah(price) : "-"
+      },
     },
     {
       key: "fuel_cost",
@@ -161,10 +220,19 @@ export default function FuelInventoryPage() {
     },
   ]
 
+  const selectedBBM = useMemo(() => {
+    return bbmList.find((b) => String(b.bbm_id) === modalBBMId) || null
+  }, [bbmList, modalBBMId])
+
   async function handleCreateFuel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!modalJetskiId) {
       toast.error("Pilih armada jetski.")
+      return
+    }
+
+    if (!modalBBMId) {
+      toast.error("Pilih jenis BBM.")
       return
     }
 
@@ -179,6 +247,8 @@ export default function FuelInventoryPage() {
       await createFuelTransaction({
         transaction_date: modalDate,
         jetski_id: Number(modalJetskiId),
+        bbm_id: Number(modalBBMId),
+        price_per_liter: selectedBBM?.price_per_liter,
         fuel_added: litersNum,
         fuel_used: 0,
         fuel_cost: modalCost ? Number(modalCost) : undefined,
@@ -265,9 +335,9 @@ export default function FuelInventoryPage() {
           isLoading={isLoading}
         />
         <MetricCard
-          title="Jenis BBM Standar"
-          value="RON 98"
-          description="Pertamax Turbo Recommended"
+          title="Jenis BBM Terdaftar"
+          value={`${bbmList.length} Jenis`}
+          description={selectedBBM ? `${selectedBBM.bbm_name} (${formatRupiah(selectedBBM.price_per_liter)}/L)` : "Master BBM Aktif"}
           tone="purple"
           icon={<Clock className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -299,7 +369,7 @@ export default function FuelInventoryPage() {
           <DialogHeader>
             <DialogTitle>Catat Pengisian Bahan Bakar</DialogTitle>
             <DialogDescription>
-              Input data pengisian BBM untuk unit armada jetski operasional.
+              Input data pengisian BBM untuk unit armada jetski operasional. Biaya total dihitung otomatis berdasarkan jenis BBM.
             </DialogDescription>
           </DialogHeader>
 
@@ -332,6 +402,22 @@ export default function FuelInventoryPage() {
                 </Select>
               </Field>
 
+              <Field>
+                <FieldLabel htmlFor="fuel_bbm">Jenis BBM (Master BBM) *</FieldLabel>
+                <Select value={modalBBMId} onValueChange={(val) => handleBBMChange(val ?? "")}>
+                  <SelectTrigger id="fuel_bbm">
+                    <SelectValue placeholder="Pilih Jenis BBM" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bbmList.map((b) => (
+                      <SelectItem key={b.bbm_id} value={String(b.bbm_id)}>
+                        {b.bbm_name} ({formatRupiah(b.price_per_liter)}/L)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+
               <div className="grid grid-cols-2 gap-3">
                 <Field>
                   <FieldLabel htmlFor="fuel_liters">Volume (Liter) *</FieldLabel>
@@ -341,11 +427,7 @@ export default function FuelInventoryPage() {
                     step="0.1"
                     min="0.1"
                     value={modalLiters}
-                    onChange={(e) => {
-                      const l = Number(e.target.value) || 0
-                      setModalLiters(e.target.value)
-                      setModalCost(String(Math.round(l * 15400)))
-                    }}
+                    onChange={(e) => handleLitersChange(e.target.value)}
                     required
                   />
                 </Field>
@@ -360,6 +442,17 @@ export default function FuelInventoryPage() {
                   />
                 </Field>
               </div>
+
+              {selectedBBM && (
+                <div className="text-xs text-muted-foreground bg-muted/40 rounded-lg p-2.5 border border-border/60">
+                  <span className="font-semibold text-foreground">💡 Kalkulasi Otomatis:</span>{" "}
+                  <span>{modalLiters || 0} L</span> ×{" "}
+                  <span>{formatRupiah(selectedBBM.price_per_liter)}/L</span> ={" "}
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                    {formatRupiah(Number(modalCost) || 0)}
+                  </span>
+                </div>
+              )}
 
               <Field>
                 <FieldLabel htmlFor="fuel_ref">No. Struk SPBU / Referensi</FieldLabel>
