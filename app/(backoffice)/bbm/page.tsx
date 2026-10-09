@@ -55,6 +55,7 @@ export default function MasterBBMPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]["value"]>("ALL")
+  const [deleteTargetBBM, setDeleteTargetBBM] = useState<BBM | null>(null)
 
   // Create Modal State
   const [createModalOpen, setCreateModalOpen] = useState(false)
@@ -215,32 +216,20 @@ export default function MasterBBMPage() {
     }
   }
 
-  async function handleDeleteBBM(b: BBM) {
-    if (!confirm(`Yakin ingin menonaktifkan atau menghapus jenis BBM "${b.bbm_name}"?`)) return
-    try {
-      await deleteBBM(b.bbm_id)
-      toast.success(`Jenis BBM "${b.bbm_name}" berhasil diproses.`)
-      loadData()
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : "Gagal menghapus jenis BBM."
-      toast.error(msg)
-    }
-  }
-
   const columns: ColumnDef<BBM>[] = [
     {
       key: "bbm_code",
       header: "Kode BBM",
       accessorKey: "bbm_code",
       sortable: true,
-      className: "font-mono text-xs font-semibold text-orange-600 dark:text-orange-400",
-      cell: (b) => <span className="px-2 py-0.5 rounded bg-orange-500/10 border border-orange-500/20">{b.bbm_code}</span>,
+      className: "font-semibold text-primary font-mono",
     },
     {
       key: "bbm_name",
-      header: "Jenis BBM",
+      header: "Nama Jenis BBM",
       accessorKey: "bbm_name",
       sortable: true,
+      className: "font-medium text-foreground",
       cell: (b) => (
         <div className="flex items-center gap-2 font-medium text-foreground">
           <GasPump className="size-4 text-orange-500 shrink-0" weight="duotone" />
@@ -254,12 +243,12 @@ export default function MasterBBMPage() {
       accessorKey: "price_per_liter",
       sortable: true,
       align: "right",
-      className: "font-mono font-bold text-emerald-600 dark:text-emerald-400",
+      className: "font-mono font-semibold text-emerald-600 dark:text-emerald-400",
       cell: (b) => `${formatRupiah(b.price_per_liter)} / L`,
     },
     {
       key: "description",
-      header: "Deskripsi / RON",
+      header: "Deskripsi",
       accessorKey: "description",
       className: "text-xs text-muted-foreground",
       cell: (b) => b.description || "-",
@@ -267,35 +256,34 @@ export default function MasterBBMPage() {
     {
       key: "is_active",
       header: "Status",
-      accessorKey: "is_active",
-      sortable: true,
+      align: "center",
       cell: (b) => <StatusBadge active={b.is_active} />,
     },
     {
-      key: "actions",
+      key: "action",
       header: "Aksi",
       align: "center",
-      className: "text-center",
       cell: (b) => (
         <PermissionGate permission="MASTER_MANAGE">
-          <div className="flex items-center justify-center gap-1">
+          <div className="flex items-center justify-center gap-1.5">
             <Button
-              variant="ghost"
               size="sm"
+              variant="outline"
               onClick={() => handleOpenEdit(b)}
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+              className="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
               title="Edit Data BBM"
             >
-              <PencilSimple className="size-4" />
+              <PencilSimple className="size-3.5" /> Edit
             </Button>
+
             <Button
-              variant="ghost"
               size="sm"
-              onClick={() => handleDeleteBBM(b)}
-              className="h-8 w-8 p-0 text-rose-500/80 hover:text-rose-600 hover:bg-rose-500/10"
-              title="Hapus / Nonaktifkan BBM"
+              variant="outline"
+              onClick={() => setDeleteTargetBBM(b)}
+              className="h-8 gap-1 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 cursor-pointer"
+              title="Hapus Jenis BBM"
             >
-              <Trash className="size-4" />
+              <Trash className="size-3.5" /> Hapus
             </Button>
           </div>
         </PermissionGate>
@@ -306,25 +294,29 @@ export default function MasterBBMPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={cn(sectionHeroClass, "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between")}>
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
-          <h1 className="mt-1 font-heading text-3xl font-semibold text-foreground">Master BBM (Bahan Bakar Minyak)</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Kelola daftar jenis bahan bakar armada dan konfigurasi harga per liter untuk perhitungan otomatis biaya transaksi pengisian BBM.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadData(true)} disabled={isLoading} className="gap-1.5 text-xs">
-            <ArrowClockwise className={cn("size-3.5", isLoading && "animate-spin")} />
-            Refresh
-          </Button>
-          <PermissionGate permission="MASTER_MANAGE">
-            <Button onClick={handleOpenCreate} className="gap-1.5 bg-orange-500 text-white hover:bg-orange-600 text-xs font-semibold">
-              <Plus className="size-4" weight="bold" />
-              Tambah Jenis BBM
+      <div className={sectionHeroClass}>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+              MASTER DATA
+            </p>
+            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Master BBM</h1>
+            <p className="text-muted-foreground">
+              Kelola daftar jenis bahan bakar armada dan harga per liter untuk perhitungan otomatis biaya transaksi pengisian BBM.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadData(true)}
+              disabled={isLoading}
+              className="gap-1.5"
+            >
+              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              Segarkan Data
             </Button>
-          </PermissionGate>
+          </div>
         </div>
       </div>
 
@@ -367,37 +359,48 @@ export default function MasterBBMPage() {
       {/* DataTable */}
       <DataTable
         title="Daftar Master BBM"
-        icon={<GasPump className="size-5 text-orange-500" />}
+        icon={<GasPump className="size-5 text-primary" />}
         columns={columns}
         data={filteredBBMs}
         isLoading={isLoading}
-        searchPlaceholder="Cari nama BBM atau kode..."
+        searchPlaceholder="Cari kode atau nama jenis BBM..."
         searchableKey={(item) => `${item.bbm_name} ${item.bbm_code} ${item.description || ""}`}
         filters={[
           {
             key: "status",
-            label: "Status",
+            label: "Status BBM",
             value: statusFilter,
-            onChange: (val: string) => setStatusFilter(val as "ALL" | "ACTIVE" | "INACTIVE"),
-            options: statusOptions.map((o) => ({ label: o.label, value: o.value })),
+            onChange: (val: string) => setStatusFilter(val as (typeof statusOptions)[number]["value"]),
+            options: statusOptions.map((opt) => ({
+              label: opt.label,
+              value: opt.value,
+              badgeCount:
+                opt.value === "ALL"
+                  ? bbmList.length
+                  : opt.value === "ACTIVE"
+                  ? bbmList.filter((b) => b.is_active).length
+                  : bbmList.filter((b) => !b.is_active).length,
+            })),
           },
         ]}
+        onResetFilters={statusFilter !== "ALL" ? () => setStatusFilter("ALL") : undefined}
         emptyTitle="Belum Ada Data Master BBM"
         emptyDescription="Tambahkan jenis bahan bakar seperti Pertamax, Pertalite, atau Solar untuk mulai mencatat pengisian."
         actionSlot={
-          <Button
-            onClick={() => {
-              setNewCode("")
-              setNewName("")
-              setNewPrice("13700")
-              setNewDesc("")
-              setCreateError(null)
-              setCreateModalOpen(true)
-            }}
-            className="bg-orange-500 text-white hover:bg-orange-600 gap-1.5"
-          >
-            <Plus className="size-4" weight="bold" /> Tambah Jenis BBM
-          </Button>
+          <PermissionGate permission="MASTER_MANAGE">
+            <Button
+              onClick={() => {
+                setNewCode("")
+                setNewName("")
+                setNewPrice("13700")
+                setNewDesc("")
+                setCreateError(null)
+                setCreateModalOpen(true)
+              }}
+            >
+              <Plus className="size-4" /> Tambah Jenis BBM
+            </Button>
+          </PermissionGate>
         }
       />
 
@@ -568,6 +571,102 @@ export default function MasterBBMPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL DELETE */}
+      <DeleteBBMDialog
+        open={!!deleteTargetBBM}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetBBM(null)
+        }}
+        bbm={deleteTargetBBM}
+        onSuccess={() => loadData()}
+      />
     </div>
+  )
+}
+
+type DeleteBBMDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  bbm: BBM | null
+  onSuccess: () => void
+}
+
+function DeleteBBMDialog({ open, onOpenChange, bbm, onSuccess }: DeleteBBMDialogProps) {
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  if (!bbm) return null
+
+  async function handleDelete() {
+    if (!bbm) return
+    setIsDeleting(true)
+    try {
+      await deleteBBM(bbm.bbm_id)
+      toast.success(`Jenis BBM "${bbm.bbm_name}" berhasil diproses.`)
+      onOpenChange(false)
+      onSuccess()
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === 409) {
+          toast.warning(err.message, { duration: 6000 })
+          onOpenChange(false)
+          onSuccess()
+          return
+        }
+        toast.error(err.message)
+      } else {
+        toast.error("Gagal menghapus jenis BBM.")
+      }
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader className="flex flex-row items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive dark:bg-destructive/20">
+            <Trash className="size-5" weight="duotone" />
+          </div>
+          <div className="space-y-1">
+            <DialogTitle>Hapus Jenis BBM?</DialogTitle>
+            <DialogDescription>
+              Apakah Anda yakin ingin menghapus{" "}
+              <strong className="text-foreground font-mono">{bbm.bbm_code}</strong> ({bbm.bbm_name})?
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
+          <WarningCircle className="size-4 shrink-0 mt-0.5" weight="fill" />
+          <div>
+            Jika jenis BBM ini sudah tercatat dalam riwayat transaksi pengisian bahan bakar armada, sistem akan menonaktifkannya secara otomatis untuk menjaga integritas data dan riwayat laporan.
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-3 pt-2">
+          <Button variant="outline" type="button" onClick={() => onOpenChange(false)} disabled={isDeleting}>
+            Batal
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            disabled={isDeleting}
+            className="gap-2"
+          >
+            {isDeleting ? (
+              <>
+                <Spinner className="size-4" /> Menghapus...
+              </>
+            ) : (
+              <>
+                <Trash className="size-4" /> Ya, Hapus Jenis BBM
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
