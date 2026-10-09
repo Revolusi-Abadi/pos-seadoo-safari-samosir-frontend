@@ -1164,6 +1164,57 @@ export function refundPayment(id: number, amount: number, reason: string) {
 }
 
 /* ==========================================
+ * MASTER BBM (BAHAN BAKAR MINYAK)
+ * ========================================== */
+export type BBM = {
+  bbm_id: number
+  bbm_code: string
+  bbm_name: string
+  price_per_liter: number
+  description?: string | null
+  is_active: boolean
+  created_at?: string
+  created_by?: number | null
+}
+
+export type CreateBBMInput = {
+  bbm_code?: string
+  bbm_name: string
+  price_per_liter: number
+  description?: string
+  is_active?: boolean
+}
+
+export type UpdateBBMInput = {
+  bbm_code?: string
+  bbm_name: string
+  price_per_liter: number
+  description?: string
+  is_active?: boolean
+}
+
+export function getBBMList(params?: { is_active?: boolean }) {
+  const qs = params?.is_active !== undefined ? `?is_active=${params.is_active}` : ""
+  return apiGet<BBM[]>(`/backoffice/bbm${qs}`)
+}
+
+export function getBBMByID(id: number) {
+  return apiGet<BBM>(`/backoffice/bbm/${id}`)
+}
+
+export function createBBM(input: CreateBBMInput) {
+  return apiPost<BBM>("/backoffice/bbm", input)
+}
+
+export function updateBBM(id: number, input: UpdateBBMInput) {
+  return apiPut<BBM>(`/backoffice/bbm/${id}`, input)
+}
+
+export function deleteBBM(id: number) {
+  return apiDelete<{ message: string }>(`/backoffice/bbm/${id}`)
+}
+
+/* ==========================================
  * FUEL INVENTORY
  * ========================================== */
 export type FuelTransaction = {
@@ -1172,6 +1223,9 @@ export type FuelTransaction = {
   transaction_date: string
   jetski_id: number
   jetski?: Jetski | null
+  bbm_id?: number | null
+  bbm?: BBM | null
+  price_per_liter?: number | null
   fuel_added: number
   fuel_used: number
   fuel_cost?: number | null
@@ -1183,15 +1237,18 @@ export type FuelTransaction = {
 export type CreateFuelInput = {
   transaction_date: string
   jetski_id: number
+  bbm_id?: number
+  price_per_liter?: number
   fuel_added: number
   fuel_used: number
   fuel_cost?: number
   reference_number?: string
 }
 
-export function getFuelTransactions(params?: { jetski_id?: number; date_from?: string; date_to?: string }) {
+export function getFuelTransactions(params?: { jetski_id?: number; bbm_id?: number; date_from?: string; date_to?: string }) {
   const search = new URLSearchParams()
   if (params?.jetski_id) search.set("jetski_id", String(params.jetski_id))
+  if (params?.bbm_id) search.set("bbm_id", String(params.bbm_id))
   if (params?.date_from) search.set("date_from", params.date_from)
   if (params?.date_to) search.set("date_to", params.date_to)
   const qs = search.toString()
@@ -1400,6 +1457,109 @@ export function getCustomerPartnerReport(dateFrom?: string, dateTo?: string, cus
   if (customerId && customerId !== "ALL") search.set("customer_id", customerId)
   const qs = search.toString()
   return apiGet<CustomerPartnerReportResponse>(`/backoffice/reports/customer-partner${qs ? `?${qs}` : ""}`)
+}
+
+export type TopSellingItem = {
+  rank: number
+  category: "JETSKI" | "PARASAILING"
+  rate_id: number
+  package_name: string
+  unit_price: number
+  total_qty_sold: number
+  total_bookings: number
+  total_revenue: number
+  revenue_share_pct: number
+  qty_share_pct: number
+}
+
+export type TopSellingSummary = {
+  top_jetski_package: string
+  top_jetski_qty: number
+  top_jetski_revenue: number
+  top_parasailing_package: string
+  top_parasailing_qty: number
+  top_parasailing_revenue: number
+  total_packages_sold: number
+  total_revenue: number
+  total_jetski_packages_sold: number
+  total_parasailing_sold: number
+}
+
+export type TopSellingReportResponse = {
+  summary: TopSellingSummary
+  items: TopSellingItem[]
+  jetski_items: TopSellingItem[]
+  parasailing_items: TopSellingItem[]
+}
+
+export function getTopSellingReport(params?: {
+  date_from?: string
+  date_to?: string
+  category?: "ALL" | "JETSKI" | "PARASAILING"
+  sort_by?: "qty" | "revenue"
+}) {
+  const search = new URLSearchParams()
+  if (params?.date_from) search.set("date_from", params.date_from)
+  if (params?.date_to) search.set("date_to", params.date_to)
+  if (params?.category && params.category !== "ALL") search.set("category", params.category)
+  if (params?.sort_by) search.set("sort_by", params.sort_by)
+  const qs = search.toString()
+  return apiGet<TopSellingReportResponse>(`/backoffice/reports/top-selling${qs ? `?${qs}` : ""}`)
+}
+
+export type CaptainSummaryDTO = {
+  captain_id: number
+  captain_name: string
+  service_type: "JETSKI" | "PARASAILING"
+  total_clients_handled: number
+  unique_clients_count: number
+  total_sessions_count: number
+  total_duration_minutes: number
+}
+
+export type CaptainDutyDetailDTO = {
+  duty_id: string
+  operation_number: string
+  booking_id?: number | null
+  booking_number: string
+  customer_id: number
+  customer_name: string
+  phone_number: string
+  captain_id: number
+  captain_name: string
+  service_type: "JETSKI" | "PARASAILING"
+  package_name: string
+  fleet_unit: string
+  duty_date: string
+  duration_minutes: number
+  status: string
+}
+
+export type CaptainReportResponse = {
+  total_clients_handled: number
+  total_sessions_count: number
+  active_captains_count: number
+  most_active_jetski_captain: string
+  most_active_jetski_count: number
+  most_active_parasailing_captain: string
+  most_active_parasailing_count: number
+  captain_summaries: CaptainSummaryDTO[]
+  duty_details: CaptainDutyDetailDTO[]
+}
+
+export function getCaptainReport(params?: {
+  date_from?: string
+  date_to?: string
+  service_type?: "ALL" | "JETSKI" | "PARASAILING"
+  captain_id?: string
+}) {
+  const search = new URLSearchParams()
+  if (params?.date_from) search.set("date_from", params.date_from)
+  if (params?.date_to) search.set("date_to", params.date_to)
+  if (params?.service_type && params.service_type !== "ALL") search.set("service_type", params.service_type)
+  if (params?.captain_id && params.captain_id !== "ALL") search.set("captain_id", params.captain_id)
+  const qs = search.toString()
+  return apiGet<CaptainReportResponse>(`/backoffice/reports/captain${qs ? `?${qs}` : ""}`)
 }
 
 export function getAuditLogs(
