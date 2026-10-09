@@ -101,6 +101,7 @@ export const routePermissions: Record<string, Permission> = {
   "/reports/reservasi": "REPORT_VIEW",
   "/reports/pendapatan": "REPORT_VIEW",
   "/reports/top-selling": "REPORT_VIEW",
+  "/reports/captain": "REPORT_VIEW",
   "/reports/utilisasi": "REPORT_VIEW",
   "/reports/bbm": "REPORT_VIEW",
   "/reports/drone": "REPORT_VIEW",
