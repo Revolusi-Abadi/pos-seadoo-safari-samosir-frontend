@@ -158,8 +158,9 @@ export function canAccessRoute(user: AuthUser | null, pathname: string): boolean
     }
   }
 
-  // Kasir & pengguna lain yang memiliki PAYMENT_VIEW diizinkan melihat Laporan Pendapatan (View only)
-  if (pathname === "/reports/pendapatan" || pathname.startsWith("/reports/pendapatan/")) {
+  // Kasir & pengguna lain yang memiliki PAYMENT_VIEW diizinkan melihat Laporan Pendapatan & Laporan Pilot Drone
+  const paymentViewAllowedReports = ["/reports/pendapatan", "/reports/drone"]
+  if (paymentViewAllowedReports.some((route) => pathname === route || pathname.startsWith(route + "/"))) {
     return hasPermission(user, "REPORT_VIEW") || hasPermission(user, "PAYMENT_VIEW")
   }
 
