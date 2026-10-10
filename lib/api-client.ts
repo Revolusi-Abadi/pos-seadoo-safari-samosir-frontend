@@ -1510,7 +1510,6 @@ export function getTopSellingReport(params?: {
 export type CaptainSummaryDTO = {
   captain_id: number
   captain_name: string
-  service_type: "JETSKI" | "PARASAILING"
   total_clients_handled: number
   unique_clients_count: number
   total_sessions_count: number
@@ -1527,7 +1526,6 @@ export type CaptainDutyDetailDTO = {
   phone_number: string
   captain_id: number
   captain_name: string
-  service_type: "JETSKI" | "PARASAILING"
   package_name: string
   fleet_unit: string
   duty_date: string
@@ -1539,10 +1537,8 @@ export type CaptainReportResponse = {
   total_clients_handled: number
   total_sessions_count: number
   active_captains_count: number
-  most_active_jetski_captain: string
-  most_active_jetski_count: number
-  most_active_parasailing_captain: string
-  most_active_parasailing_count: number
+  most_active_captain: string
+  most_active_captain_count: number
   captain_summaries: CaptainSummaryDTO[]
   duty_details: CaptainDutyDetailDTO[]
 }
@@ -1550,13 +1546,11 @@ export type CaptainReportResponse = {
 export function getCaptainReport(params?: {
   date_from?: string
   date_to?: string
-  service_type?: "ALL" | "JETSKI" | "PARASAILING"
   captain_id?: string
 }) {
   const search = new URLSearchParams()
   if (params?.date_from) search.set("date_from", params.date_from)
   if (params?.date_to) search.set("date_to", params.date_to)
-  if (params?.service_type && params.service_type !== "ALL") search.set("service_type", params.service_type)
   if (params?.captain_id && params.captain_id !== "ALL") search.set("captain_id", params.captain_id)
   const qs = search.toString()
   return apiGet<CaptainReportResponse>(`/backoffice/reports/captain${qs ? `?${qs}` : ""}`)

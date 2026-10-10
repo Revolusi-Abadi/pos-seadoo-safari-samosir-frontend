@@ -5,13 +5,11 @@ import {
   Clock,
   FileText,
   FileXls,
-  Funnel,
-  Parachute,
+  IdentificationBadge,
   Printer,
   SteeringWheel,
   Users,
   WarningCircle,
-  Waves,
 } from "@phosphor-icons/react"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -42,7 +40,6 @@ import {
 export default function LaporanKinerjaKaptenPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
   const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
-  const [selectedService, setSelectedService] = useState<"ALL" | "JETSKI" | "PARASAILING">("ALL")
   const [selectedCaptainFilter, setSelectedCaptainFilter] = useState<string>("ALL")
   const [activeTab, setActiveTab] = useState<"SUMMARY" | "DETAILS">("SUMMARY")
 
@@ -54,7 +51,6 @@ export default function LaporanKinerjaKaptenPage() {
   function loadData(
     sDate: string,
     eDate: string,
-    service: "ALL" | "JETSKI" | "PARASAILING" = selectedService,
     captainId = selectedCaptainFilter,
     isManual = false
   ) {
@@ -64,7 +60,6 @@ export default function LaporanKinerjaKaptenPage() {
     getCaptainReport({
       date_from: sDate,
       date_to: eDate,
-      service_type: service,
       captain_id: captainId,
     })
       .then((res: CaptainReportResponse) => {
@@ -91,30 +86,18 @@ export default function LaporanKinerjaKaptenPage() {
   }
 
   useEffect(() => {
-    loadData(startDate, endDate, selectedService, selectedCaptainFilter)
+    loadData(startDate, endDate, selectedCaptainFilter)
   }, [])
 
   function handleDateRangeChange(start: string, end: string) {
     setStartDate(start)
     setEndDate(end)
-    loadData(start, end, selectedService, selectedCaptainFilter, false)
-  }
-
-  function handleServiceChange(newService: string) {
-    const val = newService as "ALL" | "JETSKI" | "PARASAILING"
-    setSelectedService(val)
-    loadData(startDate, endDate, val, selectedCaptainFilter, false)
+    loadData(start, end, selectedCaptainFilter, false)
   }
 
   function handleCaptainFilterChange(captainId: string) {
     setSelectedCaptainFilter(captainId)
-    loadData(startDate, endDate, selectedService, captainId, false)
-  }
-
-  const SERVICE_LABELS: Record<string, string> = {
-    ALL: "Semua Kategori Kapten",
-    JETSKI: "Kapten Jetski",
-    PARASAILING: "Kapten Parasailing",
+    loadData(startDate, endDate, captainId, false)
   }
 
   function formatDuration(minutes: number): string {
@@ -132,21 +115,15 @@ export default function LaporanKinerjaKaptenPage() {
       return
     }
 
-    const serviceSuffix = selectedService !== "ALL" ? `_${selectedService}` : ""
-    const serviceSubtitle =
-      selectedService !== "ALL"
-        ? ` - Kategori: ${SERVICE_LABELS[selectedService] || selectedService}`
-        : ""
-
     exportReportToExcel({
-      filename: `Laporan_Kinerja_Kapten_${startDate}_sd_${endDate}${serviceSuffix}`,
-      title: "LAPORAN KINERJA PENUGASAN KAPTEN",
-      subtitle: `Rekapitulasi penanganan client dan sesi operasional kapten Jetski & Parasailing Seadoo Safari Samosir${serviceSubtitle}`,
+      filename: `Laporan_Kinerja_Kapten_Jetski_${startDate}_sd_${endDate}`,
+      title: "LAPORAN KINERJA PENUGASAN KAPTEN JETSKI",
+      subtitle: `Rekapitulasi penanganan client dan sesi operasional kapten armada Jetski Seadoo Safari Samosir`,
       period: { start: startDate, end: endDate },
       sheets: [
         {
           sheetName: "Rekap Kinerja Kapten",
-          title: "REKAPITULASI PENANGANAN CLIENT PER KAPTEN",
+          title: "REKAPITULASI PENANGANAN CLIENT PER KAPTEN JETSKI",
           kpis: [
             { label: "Total Client Ditangani", value: `${report.total_clients_handled || 0} Orang` },
             { label: "Total Sesi Operasi", value: `${report.total_sessions_count || 0} Sesi` },
@@ -155,7 +132,6 @@ export default function LaporanKinerjaKaptenPage() {
           headers: [
             "Peringkat",
             "Nama Kapten",
-            "Kategori Layanan",
             "Total Client Ditangani (Orang)",
             "Tamu Unik",
             "Total Sesi Operasi",
@@ -164,7 +140,6 @@ export default function LaporanKinerjaKaptenPage() {
           rows: (report.captain_summaries || []).map((c: CaptainSummaryDTO, idx: number) => [
             idx + 1,
             c.captain_name,
-            c.service_type === "JETSKI" ? "Kapten Jetski" : "Kapten Parasailing",
             c.total_clients_handled,
             c.unique_clients_count,
             c.total_sessions_count,
@@ -173,7 +148,7 @@ export default function LaporanKinerjaKaptenPage() {
         },
         {
           sheetName: "Rincian Sesi Operasi",
-          title: "LOG RINCIAN SESI OPERASIONAL KAPTEN",
+          title: "LOG RINCIAN SESI OPERASIONAL KAPTEN JETSKI",
           headers: [
             "Waktu Sesi",
             "No. Operasi",
@@ -181,9 +156,8 @@ export default function LaporanKinerjaKaptenPage() {
             "Nama Client / Tamu",
             "No. HP",
             "Nama Kapten",
-            "Kategori Layanan",
-            "Paket Wisata",
-            "Unit Armada",
+            "Paket Wisata Jetski",
+            "Unit Armada Jetski",
             "Durasi (Menit)",
             "Status",
           ],
@@ -194,7 +168,6 @@ export default function LaporanKinerjaKaptenPage() {
             d.customer_name || "-",
             d.phone_number || "-",
             d.captain_name,
-            d.service_type === "JETSKI" ? "Jetski" : "Parasailing",
             d.package_name || "-",
             d.fleet_unit || "-",
             d.duration_minutes || 0,
@@ -212,14 +185,9 @@ export default function LaporanKinerjaKaptenPage() {
       return
     }
 
-    const serviceSubtitle =
-      selectedService !== "ALL"
-        ? ` - Kategori: ${SERVICE_LABELS[selectedService] || selectedService}`
-        : ""
-
     printReportDocument({
-      title: "Laporan Kinerja Penugasan Kapten",
-      subtitle: `Rekapitulasi penanganan tamu dan sesi operasional kapten Jetski & Parasailing${serviceSubtitle}`,
+      title: "Laporan Kinerja Penugasan Kapten Jetski",
+      subtitle: "Rekapitulasi penanganan tamu dan sesi operasional kapten armada jetski",
       period: { start: startDate, end: endDate },
       orientation: "landscape",
       kpis: [
@@ -231,26 +199,25 @@ export default function LaporanKinerjaKaptenPage() {
         {
           label: "Total Sesi Operasi",
           value: `${report.total_sessions_count || 0} Sesi`,
-          description: "Total kali penugasan operasional",
+          description: "Total kali penugasan operasional jetski",
         },
         {
-          label: "Kapten Jetski Teraktif",
-          value: report.most_active_jetski_captain || "-",
-          description: `${report.most_active_jetski_count || 0} client ditangani`,
+          label: "Kapten Teraktif",
+          value: report.most_active_captain || "-",
+          description: `${report.most_active_captain_count || 0} client ditangani`,
         },
         {
-          label: "Kapten Parasailing Teraktif",
-          value: report.most_active_parasailing_captain || "-",
-          description: `${report.most_active_parasailing_count || 0} client ditangani`,
+          label: "Kapten Aktif Bertugas",
+          value: `${report.active_captains_count || 0} Personil`,
+          description: "Total kapten armada jetski",
         },
       ],
       sections: [
         {
-          title: "Rekapitulasi Kinerja per Kapten",
+          title: "Rekapitulasi Kinerja per Kapten Jetski",
           headers: [
             "Peringkat",
             "Nama Kapten",
-            "Kategori Layanan",
             "Total Client",
             "Tamu Unik",
             "Total Sesi",
@@ -259,18 +226,17 @@ export default function LaporanKinerjaKaptenPage() {
           rows: (report.captain_summaries || []).map((c: CaptainSummaryDTO, idx: number) => [
             `#${idx + 1}`,
             c.captain_name,
-            c.service_type === "JETSKI" ? "Kapten Jetski" : "Kapten Parasailing",
             `${c.total_clients_handled} Orang`,
             `${c.unique_clients_count} Tamu`,
             `${c.total_sessions_count} Sesi`,
             formatDuration(c.total_duration_minutes),
           ]),
-          alignments: ["center", "left", "center", "center", "center", "center", "right"],
+          alignments: ["center", "left", "center", "center", "center", "right"],
         },
       ],
       summaryNotes: [
-        "Laporan ini menghitung total client yang didampingi kapten dari sesi operasional yang telah selesai atau sedang berjalan.",
-        "Data diperbarui secara realtime dari transaksi operasional Jetski dan Parasailing Seadoo Safari Samosir.",
+        "Laporan ini menghitung total client yang didampingi kapten jetski dari sesi operasional yang telah selesai atau sedang berjalan.",
+        "Data diperbarui secara realtime dari transaksi operasional Jetski Seadoo Safari Samosir.",
       ],
     })
   }
@@ -327,39 +293,9 @@ export default function LaporanKinerjaKaptenPage() {
           </div>
           <div>
             <span className="font-semibold text-foreground text-xs block">{item.captain_name}</span>
-            <span className="text-[10px] text-muted-foreground">ID: #{item.captain_id}</span>
+            <span className="text-[10px] text-muted-foreground">ID Kapten: #{item.captain_id}</span>
           </div>
         </div>
-      ),
-    },
-    {
-      key: "service_type",
-      header: "Kategori Layanan",
-      accessorKey: "service_type",
-      sortable: true,
-      align: "center",
-      className: "text-center",
-      cell: (item) => (
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-semibold tracking-wide",
-            item.service_type === "JETSKI"
-              ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/30"
-              : "bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30"
-          )}
-        >
-          {item.service_type === "JETSKI" ? (
-            <>
-              <Waves className="size-3 text-blue-500" />
-              Kapten Jetski
-            </>
-          ) : (
-            <>
-              <Parachute className="size-3 text-purple-500" />
-              Kapten Parasailing
-            </>
-          )}
-        </span>
       ),
     },
     {
@@ -493,25 +429,6 @@ export default function LaporanKinerjaKaptenPage() {
       ),
     },
     {
-      key: "service_type",
-      header: "Kategori",
-      sortable: true,
-      align: "center",
-      className: "text-center",
-      cell: (item) => (
-        <span
-          className={cn(
-            "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase",
-            item.service_type === "JETSKI"
-              ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/30"
-              : "bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30"
-          )}
-        >
-          {item.service_type === "JETSKI" ? "Jetski" : "Parasailing"}
-        </span>
-      ),
-    },
-    {
       key: "package_name",
       header: "Paket Wisata",
       sortable: true,
@@ -519,7 +436,7 @@ export default function LaporanKinerjaKaptenPage() {
     },
     {
       key: "fleet_unit",
-      header: "Unit Armada",
+      header: "Unit Jetski",
       sortable: true,
       cell: (item) => (
         <span className="text-xs font-mono font-medium text-foreground">
@@ -564,10 +481,10 @@ export default function LaporanKinerjaKaptenPage() {
             </div>
             <h1 className="text-2xl font-bold font-heading tracking-tight text-foreground md:text-3xl mt-1 flex items-center gap-2.5">
               <SteeringWheel className="size-7 text-primary" />
-              Laporan Kinerja Kapten
+              Laporan Kinerja Kapten Jetski
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Pantau rekapitulasi jumlah tamu/client yang ditangani dan log penugasan operasional kapten Jetski & Parasailing.
+              Pantau rekapitulasi jumlah tamu/client yang ditangani dan log penugasan operasional kapten armada Jetski.
             </p>
           </div>
 
@@ -575,9 +492,7 @@ export default function LaporanKinerjaKaptenPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                loadData(startDate, endDate, selectedService, selectedCaptainFilter, true)
-              }
+              onClick={() => loadData(startDate, endDate, selectedCaptainFilter, true)}
               disabled={isLoading}
               className="gap-1.5"
             >
@@ -619,7 +534,7 @@ export default function LaporanKinerjaKaptenPage() {
         <MetricCard
           title="Total Client Ditangani"
           value={`${report?.total_clients_handled ?? 0} Orang`}
-          description="Total client didampingi kapten"
+          description="Total client didampingi kapten jetski"
           tone="emerald"
           icon={<Users className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -627,33 +542,29 @@ export default function LaporanKinerjaKaptenPage() {
         <MetricCard
           title="Total Sesi Operasi"
           value={`${report?.total_sessions_count ?? 0} Sesi`}
-          description="Total keberangkatan sesi"
+          description="Total keberangkatan jetski"
           tone="blue"
           icon={<Clock className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Kapten Jetski Teraktif"
-          value={report?.most_active_jetski_captain || "-"}
+          title="Kapten Teraktif"
+          value={report?.most_active_captain || "-"}
           description={
-            report?.most_active_jetski_captain
-              ? `${report.most_active_jetski_count || 0} client ditangani`
+            report?.most_active_captain
+              ? `${report.most_active_captain_count || 0} client ditangani`
               : "Belum ada sesi"
           }
           tone="amber"
-          icon={<Waves className="size-5" weight="duotone" />}
+          icon={<SteeringWheel className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
-          title="Kapten Parasailing Teraktif"
-          value={report?.most_active_parasailing_captain || "-"}
-          description={
-            report?.most_active_parasailing_captain
-              ? `${report.most_active_parasailing_count || 0} client ditangani`
-              : "Belum ada sesi"
-          }
+          title="Kapten Aktif Bertugas"
+          value={`${report?.active_captains_count ?? 0} Personil`}
+          description="Kru kapten armada jetski"
           tone="purple"
-          icon={<Parachute className="size-5" weight="duotone" />}
+          icon={<IdentificationBadge className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
       </MetricCardGrid>
@@ -693,8 +604,8 @@ export default function LaporanKinerjaKaptenPage() {
       {/* VIEW 1: REKAPITULASI PER KAPTEN */}
       {activeTab === "SUMMARY" && (
         <DataTable
-          title="Rekapitulasi Kinerja per Kapten"
-          description="Peringkat dan rangkuman jumlah client yang ditangani oleh masing-masing kapten Jetski dan Parasailing."
+          title="Rekapitulasi Kinerja per Kapten Jetski"
+          description="Peringkat dan rangkuman jumlah client yang ditangani oleh masing-masing kapten armada Jetski."
           lastUpdated={lastUpdated}
           icon={<SteeringWheel className="size-5 text-orange-500" />}
           data={report?.captain_summaries ?? []}
@@ -705,19 +616,6 @@ export default function LaporanKinerjaKaptenPage() {
           endDate={endDate}
           onDateRangeChange={handleDateRangeChange}
           filters={[
-            {
-              key: "service",
-              label: "Kategori Layanan",
-              icon: <Funnel className="size-3.5 text-orange-500" />,
-              value: selectedService,
-              onChange: handleServiceChange,
-              width: "w-48",
-              options: [
-                { label: "Semua Kategori", value: "ALL" },
-                { label: "Kapten Jetski", value: "JETSKI" },
-                { label: "Kapten Parasailing", value: "PARASAILING" },
-              ],
-            },
             ...(uniqueCaptains.length > 0
               ? [
                   {
@@ -739,23 +637,22 @@ export default function LaporanKinerjaKaptenPage() {
               : []),
           ]}
           onResetFilters={() => {
-            setSelectedService("ALL")
             setSelectedCaptainFilter("ALL")
-            loadData(startDate, endDate, "ALL", "ALL", false)
+            loadData(startDate, endDate, "ALL", false)
           }}
-          searchPlaceholder="Cari nama kapten..."
-          searchableKey={(item) => `${item.captain_name} ${item.service_type}`}
-          getRowKey={(item, idx) => `${item.captain_id}_${item.service_type}_${idx}`}
+          searchPlaceholder="Cari nama kapten jetski..."
+          searchableKey={(item) => item.captain_name}
+          getRowKey={(item, idx) => `${item.captain_id}_${idx}`}
           emptyTitle="Tidak Ada Kinerja Kapten"
-          emptyDescription="Tidak ada data sesi operasional kapten yang tercatat pada rentang tanggal atau kategori yang dipilih."
+          emptyDescription="Tidak ada data sesi operasional kapten jetski yang tercatat pada rentang tanggal yang dipilih."
         />
       )}
 
       {/* VIEW 2: LOG RINCIAN SESI OPERASI */}
       {activeTab === "DETAILS" && (
         <DataTable
-          title="Rincian Sesi Operasi per Booking"
-          description="Log detail setiap sesi operasional yang mendampingi client baik Jetski maupun Parasailing."
+          title="Rincian Sesi Operasi Jetski per Booking"
+          description="Log detail setiap sesi operasional jetski yang mendampingi client."
           lastUpdated={lastUpdated}
           icon={<FileText className="size-5 text-orange-500" />}
           data={report?.duty_details ?? []}
@@ -766,19 +663,6 @@ export default function LaporanKinerjaKaptenPage() {
           endDate={endDate}
           onDateRangeChange={handleDateRangeChange}
           filters={[
-            {
-              key: "service",
-              label: "Kategori Layanan",
-              icon: <Funnel className="size-3.5 text-orange-500" />,
-              value: selectedService,
-              onChange: handleServiceChange,
-              width: "w-48",
-              options: [
-                { label: "Semua Kategori", value: "ALL" },
-                { label: "Kapten Jetski", value: "JETSKI" },
-                { label: "Kapten Parasailing", value: "PARASAILING" },
-              ],
-            },
             ...(uniqueCaptains.length > 0
               ? [
                   {
@@ -800,9 +684,8 @@ export default function LaporanKinerjaKaptenPage() {
               : []),
           ]}
           onResetFilters={() => {
-            setSelectedService("ALL")
             setSelectedCaptainFilter("ALL")
-            loadData(startDate, endDate, "ALL", "ALL", false)
+            loadData(startDate, endDate, "ALL", false)
           }}
           searchPlaceholder="Cari no operasi, booking, nama client, kapten, armada..."
           searchableKey={(item) =>
@@ -810,7 +693,7 @@ export default function LaporanKinerjaKaptenPage() {
           }
           getRowKey={(item, idx) => `${item.duty_id || item.operation_number}_${idx}`}
           emptyTitle="Tidak Ada Sesi Operasi"
-          emptyDescription="Tidak ada penugasan operasional kapten tercatat pada periode atau filter yang dipilih."
+          emptyDescription="Tidak ada penugasan operasional kapten jetski tercatat pada periode atau filter yang dipilih."
         />
       )}
     </div>
