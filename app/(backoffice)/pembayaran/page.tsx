@@ -1337,6 +1337,43 @@ export default function PembayaranPage() {
     return splitItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
   }, [splitItems])
 
+  // Perhitungan MDR / Admin Fee untuk Modal Pembayaran
+  const paymentFeeCalculation = useMemo(() => {
+    if (!activeModalBreakdown) {
+      return {
+        singleFeePct: 0,
+        singleBase: 0,
+        singleFeeAmt: 0,
+        singleTotal: 0,
+        splitFeeTotal: 0,
+        splitTotalWithFee: 0,
+      }
+    }
+
+    const singlePm = paymentMethods.find((m) => String(m.payment_method_id) === selectedMethodId)
+    const singleFeePct = Number(singlePm?.fee_percentage || 0)
+    const singleBase = activeModalBreakdown.balanceAmount
+    const singleFeeAmt = singleFeePct > 0 ? (singleBase * singleFeePct) / 100 : 0
+    const singleTotal = singleBase + singleFeeAmt
+
+    const splitFeeTotal = splitItems.reduce((acc, it) => {
+      const pm = paymentMethods.find((m) => String(m.payment_method_id) === it.payment_method_id)
+      const feePct = Number(pm?.fee_percentage || 0)
+      const amt = Number(it.amount) || 0
+      return acc + (feePct > 0 ? (amt * feePct) / 100 : 0)
+    }, 0)
+    const splitTotalWithFee = totalSplitAmount + splitFeeTotal
+
+    return {
+      singleFeePct,
+      singleBase,
+      singleFeeAmt,
+      singleTotal,
+      splitFeeTotal,
+      splitTotalWithFee,
+    }
+  }, [activeModalBreakdown, paymentMethods, selectedMethodId, splitItems, totalSplitAmount])
+
   function recalculateSplitItems(
     items: Array<{ id: string; payment_method_id: string; amount: string; reference_number: string }>,
     targetTotal: number
@@ -1418,7 +1455,9 @@ export default function PembayaranPage() {
       paymentAmount: number,
       methodName: string,
       pType: string = "FULL",
-      receiptNum?: string
+      receiptNum?: string,
+      customAdditionalFee?: number,
+      customAdditionalFeeNote?: string
     ): ReceiptData {
       const breakdown = computeBookingPaymentBreakdown(booking)
       const items: ReceiptItem[] = []
@@ -1469,8 +1508,10 @@ export default function PembayaranPage() {
         })
       }
 
+      const effectiveAdditionalFee = customAdditionalFee !== undefined ? customAdditionalFee : (booking.additional_fee || 0)
+      const effectiveAdditionalFeeNote = customAdditionalFeeNote !== undefined ? customAdditionalFeeNote : (booking.additional_fee_note || undefined)
       const totalPaidSoFar = breakdown.paidAmount + paymentAmount
-      const remainingBalance = Math.max(0, booking.grand_total - totalPaidSoFar)
+      const remainingBalance = Math.max(0, (booking.grand_total + effectiveAdditionalFee) - totalPaidSoFar)
 
       return {
         receiptNumber: receiptNum || `REC-${Date.now().toString().slice(-6)}`,
@@ -1481,9 +1522,9 @@ export default function PembayaranPage() {
         items,
         subtotal: booking.subtotal || booking.grand_total,
         discountAmount: booking.discount_amount || 0,
-        additionalFee: booking.additional_fee || 0,
-        additionalFeeNote: booking.additional_fee_note || undefined,
-        grandTotal: booking.grand_total,
+        additionalFee: effectiveAdditionalFee,
+        additionalFeeNote: effectiveAdditionalFeeNote,
+        grandTotal: booking.grand_total + effectiveAdditionalFee,
         paidAmountThisTime: paymentAmount,
         paymentMethodName: methodName,
         paymentType: pType,
@@ -1539,7 +1580,15 @@ export default function PembayaranPage() {
           if (res) lastCreatedPayment = res
         }
 
-        toast.success(`Berhasil memproses Split Pembayaran (${splitItems.length} metode) senilai ${formatRupiah(totalSplitAmount)} (Lunas)!`)
+        const splitFeeTotal = splitItems.reduce((acc, it) => {
+          const pm = paymentMethods.find((m) => String(m.payment_method_id) === it.payment_method_id)
+          const feePct = Number(pm?.fee_percentage || 0)
+          const baseAmt = Number(it.amount) || 0
+          return acc + (feePct > 0 ? (baseAmt * feePct) / 100 : 0)
+        }, 0)
+        const totalSplitWithFee = totalSplitAmount + splitFeeTotal
+
+        toast.success(`Berhasil memproses Split Pembayaran (${splitItems.length} metode) senilai ${formatRupiah(totalSplitWithFee)} (Lunas)!`)
 
         // Siapkan struk pembayaran
         const methodNames = splitItems
@@ -1547,10 +1596,12 @@ export default function PembayaranPage() {
           .join(" + ")
         const rData = buildReceiptData(
           selectedBookingForPay,
-          totalSplitAmount,
+          totalSplitWithFee,
           `Split (${methodNames})`,
           "FULL",
-          lastCreatedPayment?.payment_number || undefined
+          lastCreatedPayment?.payment_number || undefined,
+          splitFeeTotal > 0 ? splitFeeTotal : undefined,
+          splitFeeTotal > 0 ? "Biaya MDR / Admin Split" : undefined
         )
         setReceiptModalData(rData)
         setReceiptModalOpen(true)
@@ -1575,6 +1626,11 @@ export default function PembayaranPage() {
 
     setIsSubmitting(true)
     try {
+      const selectedPm = paymentMethods.find((pm) => String(pm.payment_method_id) === selectedMethodId)
+      const pmFeePct = Number(selectedPm?.fee_percentage || 0)
+      const pmFeeAmount = pmFeePct > 0 ? (currentBalance * pmFeePct) / 100 : 0
+      const totalAmountWithFee = currentBalance + pmFeeAmount
+
       const res = await createPayment({
         booking_id: selectedBookingForPay.booking_id,
         payment_method_id: Number(selectedMethodId),
@@ -1583,16 +1639,20 @@ export default function PembayaranPage() {
         notes: payNotes || undefined,
       })
 
-      const selectedPm = paymentMethods.find((pm) => String(pm.payment_method_id) === selectedMethodId)
-      toast.success(`Pembayaran Pelunasan ${formatRupiah(currentBalance)} berhasil dicatat!`)
+      const successMsg = pmFeeAmount > 0
+        ? `Pembayaran Pelunasan ${formatRupiah(totalAmountWithFee)} (termasuk Biaya MDR ${pmFeePct}%: ${formatRupiah(pmFeeAmount)}) berhasil dicatat!`
+        : `Pembayaran Pelunasan ${formatRupiah(currentBalance)} berhasil dicatat!`
+      toast.success(successMsg)
 
       // Siapkan struk pembayaran
       const rData = buildReceiptData(
         selectedBookingForPay,
-        currentBalance,
+        totalAmountWithFee,
         selectedPm?.payment_method_name || "Tunai",
         "FULL",
-        res?.payment_number || undefined
+        res?.payment_number || undefined,
+        pmFeeAmount > 0 ? pmFeeAmount : undefined,
+        pmFeeAmount > 0 ? `Biaya MDR / Admin (${pmFeePct}%)` : undefined
       )
       setReceiptModalData(rData)
       setReceiptModalOpen(true)
@@ -1771,6 +1831,11 @@ export default function PembayaranPage() {
 
     const totalPaidSoFar = breakdown.paidAmount
     const remainingBalance = breakdown.balanceAmount
+    const totalPaymentsFee = validPayments.reduce((acc, p) => acc + (p.fee_amount || 0), 0)
+    const effectiveAdditionalFee = (booking.additional_fee || 0) + totalPaymentsFee
+    const effectiveFeeNote = totalPaymentsFee > 0
+      ? (booking.additional_fee_note ? `${booking.additional_fee_note} + Biaya MDR` : "Biaya MDR / Admin")
+      : (booking.additional_fee_note || undefined)
 
     return {
       receiptNumber: effectiveReceiptNum,
@@ -1781,9 +1846,9 @@ export default function PembayaranPage() {
       items,
       subtotal: booking.subtotal || booking.grand_total,
       discountAmount: booking.discount_amount || 0,
-      additionalFee: booking.additional_fee || 0,
-      additionalFeeNote: booking.additional_fee_note || undefined,
-      grandTotal: booking.grand_total,
+      additionalFee: effectiveAdditionalFee,
+      additionalFeeNote: effectiveFeeNote,
+      grandTotal: booking.grand_total + totalPaymentsFee,
       paymentHistory,
       paidAmountThisTime: effectivePaidThisTime,
       paymentMethodName: effectiveMethodName,
@@ -2498,13 +2563,14 @@ export default function PembayaranPage() {
                                   {paymentMethods.filter((m) => m.is_active).map((m) => (
                                     <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
                                       {m.payment_method_name} ({m.payment_method_code})
+                                      {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
                             </div>
                             <div>
-                              <label className="text-xs font-semibold text-muted-foreground">Nominal (Rp) *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Nominal Pokok (Rp) *</label>
                               <div className="mt-1">
                                 <RupiahInput
                                   placeholder="0"
@@ -2514,6 +2580,20 @@ export default function PembayaranPage() {
                                   required
                                 />
                               </div>
+                              {(() => {
+                                const pm = paymentMethods.find((m) => String(m.payment_method_id) === item.payment_method_id)
+                                const feePct = Number(pm?.fee_percentage || 0)
+                                const amt = Number(item.amount) || 0
+                                if (feePct > 0 && amt > 0) {
+                                  const feeAmt = (amt * feePct) / 100
+                                  return (
+                                    <p className="mt-1 text-[11px] text-orange-600 dark:text-orange-400 font-medium">
+                                      + Biaya MDR {feePct}%: {formatRupiah(feeAmt)} (Ditagihkan: {formatRupiah(amt + feeAmt)})
+                                    </p>
+                                  )
+                                }
+                                return null
+                              })()}
                             </div>
                           </div>
 
@@ -2530,17 +2610,31 @@ export default function PembayaranPage() {
                       ))}
                     </div>
 
-                    <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1">
+                    <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5">
                       <div className="flex justify-between text-muted-foreground">
-                        <span>Akumulasi Split:</span>
+                        <span>Akumulasi Tagihan Pokok:</span>
                         <span className="font-mono font-bold text-foreground">{formatRupiah(totalSplitAmount)}</span>
                       </div>
                       <div className="flex justify-between border-t border-orange-500/20 pt-1 font-semibold">
-                        <span>Target Sisa Tagihan:</span>
+                        <span>Target Sisa Tagihan Pokok:</span>
                         <span className="font-mono text-orange-600 dark:text-orange-400">
                           {formatRupiah(activeModalBreakdown.balanceAmount)}
                         </span>
                       </div>
+                      {paymentFeeCalculation.splitFeeTotal > 0 && (
+                        <>
+                          <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium border-t border-orange-500/20 pt-1">
+                            <span>Total Biaya MDR / Admin Split:</span>
+                            <span className="font-mono font-bold">+{formatRupiah(paymentFeeCalculation.splitFeeTotal)}</span>
+                          </div>
+                          <div className="flex justify-between border-t border-orange-500/30 pt-1 font-bold text-foreground">
+                            <span>Total Ditagihkan ke Tamu:</span>
+                            <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
+                              {formatRupiah(paymentFeeCalculation.splitTotalWithFee)}
+                            </span>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -2555,11 +2649,35 @@ export default function PembayaranPage() {
                           {paymentMethods.filter((m) => m.is_active).map((m) => (
                             <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
                               {m.payment_method_name} ({m.payment_method_code})
+                              {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
+
+                    {paymentFeeCalculation.singleFeePct > 0 ? (
+                      <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5">
+                        <div className="flex justify-between text-muted-foreground">
+                          <span>Sisa Tagihan Pokok:</span>
+                          <span className="font-mono font-medium text-foreground">
+                            {formatRupiah(paymentFeeCalculation.singleBase)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium">
+                          <span>Biaya MDR / Admin ({paymentFeeCalculation.singleFeePct}%):</span>
+                          <span className="font-mono font-bold">
+                            +{formatRupiah(paymentFeeCalculation.singleFeeAmt)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between border-t border-orange-500/20 pt-1 font-bold text-foreground">
+                          <span>Total Ditagihkan ke Tamu:</span>
+                          <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
+                            {formatRupiah(paymentFeeCalculation.singleTotal)}
+                          </span>
+                        </div>
+                      </div>
+                    ) : null}
 
                     <div>
                       <label className="text-xs font-semibold text-muted-foreground">No. Referensi / EDC / QRIS ID</label>
@@ -2604,7 +2722,9 @@ export default function PembayaranPage() {
                   ) : (
                     <CurrencyCircleDollar className="size-4" weight="bold" />
                   )}
-                  <span>Proses Bayar ({formatRupiah(activeModalBreakdown.balanceAmount)})</span>
+                  <span>
+                    Proses Bayar ({formatRupiah(isSplitPayment ? paymentFeeCalculation.splitTotalWithFee : paymentFeeCalculation.singleTotal)})
+                  </span>
                 </Button>
               </DialogFooter>
             </form>
@@ -3483,6 +3603,7 @@ export default function PembayaranPage() {
                                 {paymentMethods.filter((m) => m.is_active).map((m) => (
                                   <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
                                     {m.payment_method_name} ({m.payment_method_code})
+                                    {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -3590,6 +3711,7 @@ export default function PembayaranPage() {
                                       {paymentMethods.filter((m) => m.is_active).map((m) => (
                                         <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
                                           {m.payment_method_name} ({m.payment_method_code})
+                                          {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
                                         </SelectItem>
                                       ))}
                                     </SelectContent>
