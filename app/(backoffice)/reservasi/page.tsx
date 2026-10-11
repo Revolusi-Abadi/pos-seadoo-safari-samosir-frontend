@@ -692,6 +692,44 @@ export default function ReservasiPage() {
     return 0
   }, [paymentOption, grandTotal, parsedDpAmount])
 
+  // Perhitungan MDR / Admin Fee untuk Pembayaran Reservasi
+  const reservationFeeCalculation = useMemo(() => {
+    if (paymentOption === "NONE") {
+      return {
+        singleFeePct: 0,
+        singleBase: 0,
+        singleFeeAmt: 0,
+        singleTotal: 0,
+        splitFeeTotal: 0,
+        splitTotalWithFee: 0,
+      }
+    }
+
+    const singlePm = paymentMethods.find((m) => String(m.payment_method_id) === selectedPaymentMethodId)
+    const singleFeePct = Number(singlePm?.fee_percentage || 0)
+    const singleBase = targetPaymentAmount
+    const singleFeeAmt = singleFeePct > 0 ? (singleBase * singleFeePct) / 100 : 0
+    const singleTotal = singleBase + singleFeeAmt
+
+    const splitFeeTotal = splitItems.reduce((acc, it) => {
+      const pm = paymentMethods.find((m) => String(m.payment_method_id) === it.payment_method_id)
+      const feePct = Number(pm?.fee_percentage || 0)
+      const amt = Number(it.amount) || 0
+      return acc + (feePct > 0 ? (amt * feePct) / 100 : 0)
+    }, 0)
+    const totalSplitBase = splitItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0)
+    const splitTotalWithFee = totalSplitBase + splitFeeTotal
+
+    return {
+      singleFeePct,
+      singleBase,
+      singleFeeAmt,
+      singleTotal,
+      splitFeeTotal,
+      splitTotalWithFee,
+    }
+  }, [paymentOption, selectedPaymentMethodId, targetPaymentAmount, paymentMethods, splitItems])
+
   // Estimasi Jam Mulai & Selesai
   const calculatedTimes = useMemo(() => {
     try {
@@ -993,11 +1031,21 @@ export default function ReservasiPage() {
         }
       }
 
+      const effectivePaidWithFee = isSplitPayment
+        ? reservationFeeCalculation.splitTotalWithFee
+        : reservationFeeCalculation.singleTotal
+      const feeMdrAmt = isSplitPayment
+        ? reservationFeeCalculation.splitFeeTotal
+        : reservationFeeCalculation.singleFeeAmt
+      const feeNote = feeMdrAmt > 0
+        ? ` (termasuk Biaya MDR: ${formatRupiah(feeMdrAmt)})`
+        : ""
+
       toast.success(
         paymentOption === "FULL"
-          ? `Reservasi & Pembayaran Lunas (${formatRupiah(grandTotal)}) Berhasil!`
+          ? `Reservasi & Pembayaran Lunas ${formatRupiah(effectivePaidWithFee)}${feeNote} Berhasil!`
           : paymentOption === "DP"
-            ? `Reservasi & DP (${formatRupiah(parsedDpAmount)}) Berhasil! Sisa tagihan: ${formatRupiah(remainingBill)}`
+            ? `Reservasi & DP ${formatRupiah(effectivePaidWithFee)}${feeNote} Berhasil! Sisa pokok: ${formatRupiah(remainingBill)}`
             : `Reservasi Berhasil Dibuat! (Belum Bayar)`
       )
 
@@ -2137,13 +2185,14 @@ export default function ReservasiPage() {
                                   {paymentMethods.filter((m) => m.is_active).map((m) => (
                                     <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
                                       {m.payment_method_name} ({m.payment_method_code})
+                                      {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
                             </div>
                             <div>
-                              <label className="text-xs font-semibold text-muted-foreground">Nominal (Rp) *</label>
+                              <label className="text-xs font-semibold text-muted-foreground">Nominal Pokok (Rp) *</label>
                               <div className="mt-1">
                                 <RupiahInput
                                   placeholder="0"
@@ -2162,6 +2211,20 @@ export default function ReservasiPage() {
                                   required
                                 />
                               </div>
+                              {(() => {
+                                const pm = paymentMethods.find((m) => String(m.payment_method_id) === item.payment_method_id)
+                                const feePct = Number(pm?.fee_percentage || 0)
+                                const amt = Number(item.amount) || 0
+                                if (feePct > 0 && amt > 0) {
+                                  const feeAmt = (amt * feePct) / 100
+                                  return (
+                                    <p className="mt-1 text-[11px] text-orange-600 dark:text-orange-400 font-medium">
+                                      + Biaya MDR {feePct}%: {formatRupiah(feeAmt)} (Ditagihkan: {formatRupiah(amt + feeAmt)})
+                                    </p>
+                                  )
+                                }
+                                return null
+                              })()}
                             </div>
                           </div>
 
@@ -2182,6 +2245,29 @@ export default function ReservasiPage() {
                           </div>
                         </div>
                       ))}
+
+                      {reservationFeeCalculation.splitFeeTotal > 0 ? (
+                        <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5 animate-in fade-in">
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Akumulasi Tagihan Pokok ({paymentOption === "FULL" ? "Pelunasan" : "DP"}):</span>
+                            <span className="font-mono font-bold text-foreground">
+                              {formatRupiah(targetPaymentAmount)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium border-t border-orange-500/20 pt-1">
+                            <span>Total Biaya MDR / Admin Split:</span>
+                            <span className="font-mono font-bold">
+                              +{formatRupiah(reservationFeeCalculation.splitFeeTotal)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between border-t border-orange-500/30 pt-1 font-bold text-foreground">
+                            <span>Total Ditagihkan ke Tamu:</span>
+                            <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
+                              {formatRupiah(reservationFeeCalculation.splitTotalWithFee)}
+                            </span>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -2195,6 +2281,7 @@ export default function ReservasiPage() {
                             {paymentMethods.filter((m) => m.is_active).map((m) => (
                               <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
                                 {m.payment_method_name} ({m.payment_method_code})
+                                {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -2209,6 +2296,29 @@ export default function ReservasiPage() {
                           className="mt-1 bg-card"
                         />
                       </div>
+
+                      {reservationFeeCalculation.singleFeePct > 0 ? (
+                        <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5 animate-in fade-in sm:col-span-2">
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Pokok Pembayaran ({paymentOption === "FULL" ? "Pelunasan" : "DP"}):</span>
+                            <span className="font-mono font-medium text-foreground">
+                              {formatRupiah(reservationFeeCalculation.singleBase)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium">
+                            <span>Biaya MDR / Admin ({reservationFeeCalculation.singleFeePct}%):</span>
+                            <span className="font-mono font-bold">
+                              +{formatRupiah(reservationFeeCalculation.singleFeeAmt)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between border-t border-orange-500/20 pt-1 font-bold text-foreground">
+                            <span>Total Ditagihkan ke Tamu:</span>
+                            <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
+                              {formatRupiah(reservationFeeCalculation.singleTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -2240,9 +2350,9 @@ export default function ReservasiPage() {
               )}
               <span>
                 {paymentOption === "FULL"
-                  ? `Simpan Reservasi & Bayar Lunas (${formatRupiah(grandTotal)})`
+                  ? `Simpan Reservasi & Bayar Lunas (${formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)})`
                   : paymentOption === "DP"
-                    ? `Simpan Reservasi & Catat DP (${formatRupiah(parsedDpAmount)})`
+                    ? `Simpan Reservasi & Catat DP (${formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)})`
                     : `Simpan Reservasi (Bayar Nanti)`}
               </span>
             </Button>
@@ -2425,14 +2535,30 @@ export default function ReservasiPage() {
                 {paymentOption !== "NONE" ? (
                   <div className="space-y-2 pt-1 border-t border-border/50 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">Nominal yang Dibayar Sekarang:</span>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                      <span className="text-muted-foreground">Pokok Tagihan yang Dibayar:</span>
+                      <span className="font-mono font-medium text-foreground">
                         {formatRupiah(targetPaymentAmount)}
                       </span>
                     </div>
 
+                    {(isSplitPayment ? reservationFeeCalculation.splitFeeTotal : reservationFeeCalculation.singleFeeAmt) > 0 ? (
+                      <div className="flex justify-between items-center text-orange-600 dark:text-orange-400 font-semibold">
+                        <span>Biaya MDR / Admin ({isSplitPayment ? "Split" : `${reservationFeeCalculation.singleFeePct}%`}):</span>
+                        <span className="font-mono font-bold">
+                          +{formatRupiah(isSplitPayment ? reservationFeeCalculation.splitFeeTotal : reservationFeeCalculation.singleFeeAmt)}
+                        </span>
+                      </div>
+                    ) : null}
+
+                    <div className="flex justify-between items-center border-t border-border/40 pt-1 font-bold">
+                      <span className="text-foreground">Total Ditagihkan ke Tamu:</span>
+                      <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">
+                        {formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)}
+                      </span>
+                    </div>
+
                     {paymentOption === "DP" ? (
-                      <div className="flex justify-between items-center text-amber-600 dark:text-amber-400 font-semibold">
+                      <div className="flex justify-between items-center text-amber-600 dark:text-amber-400 font-semibold pt-1 border-t border-border/40">
                         <span>Sisa Pelunasan di Lokasi:</span>
                         <span className="font-mono font-bold">{formatRupiah(remainingBill)}</span>
                       </div>
