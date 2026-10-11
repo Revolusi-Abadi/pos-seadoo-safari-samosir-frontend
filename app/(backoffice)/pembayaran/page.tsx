@@ -104,6 +104,8 @@ export type BookingPaymentRow = {
   phone_number?: string | null
   grand_total: number
   paid_amount: number
+  base_paid_amount?: number
+  total_mdr_fee?: number
   balance_amount: number
   status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" | "CANCELLED"
   payment_number?: string | null
@@ -138,11 +140,29 @@ export type EditDroneRow = {
 export function computeBookingPaymentBreakdown(b: Booking) {
   const isCancelled = b.status === "CANCELLED"
   const validPayments = b.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+
+  // Total MDR / Admin Fee dari seluruh pembayaran
+  const totalMdrFee = validPayments.reduce((sum, p) => sum + (p.fee_amount || 0), 0)
+
+  // Pokok pembayaran yang melunasi booking (berdasarkan base_amount jika ada, atau amount - fee_amount)
+  const basePaid = validPayments.reduce((sum, p) => {
+    if (p.base_amount !== undefined && p.base_amount > 0) {
+      return sum + p.base_amount
+    }
+    const fee = p.fee_amount || 0
+    return sum + (p.amount - fee)
+  }, 0) || b.order?.paid_amount || 0
+
+  // Total uang riil yang masuk dari customer (pokok + fee MDR)
   const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b.order?.paid_amount || 0
   const grandTotal = b.grand_total || 0
-  const balance = isCancelled ? 0 : Math.max(0, grandTotal - paid)
+
+  // Sisa tagihan pokok
+  const balance = isCancelled ? 0 : Math.max(0, grandTotal - basePaid)
   const halfDp = Math.round(grandTotal * 0.5)
-  const overpaid = (!isCancelled && paid > grandTotal) ? paid - grandTotal : 0
+
+  // Kelebihan bayar HANYA jika pokok yang disetor melebihi total tagihan sewa
+  const overpaid = (!isCancelled && basePaid > grandTotal) ? basePaid - grandTotal : 0
 
   // Hitung Subtotal Kotor & Total Diskon dari Item Details jika tersedia
   let subtotalGross = 0
@@ -174,11 +194,11 @@ export function computeBookingPaymentBreakdown(b: Booking) {
   } else if (overpaid > 0) {
     statusText = `LEBIH BAYAR (${formatRupiah(overpaid)})`
     badgeVariant = "info"
-  } else if (paid >= grandTotal && grandTotal > 0) {
+  } else if (basePaid >= grandTotal && grandTotal > 0) {
     statusText = "LUNAS"
     badgeVariant = "success"
-  } else if (paid > 0 || b.status === "PAYMENT") {
-    statusText = `DP TERBAYAR (${formatRupiah(paid)})`
+  } else if (basePaid > 0 || b.status === "PAYMENT") {
+    statusText = `DP TERBAYAR (${formatRupiah(basePaid)})`
     badgeVariant = "info"
   }
 
@@ -188,14 +208,16 @@ export function computeBookingPaymentBreakdown(b: Booking) {
     additionalFee,
     grandTotal,
     paidAmount: paid,
+    basePaidAmount: basePaid,
+    totalMdrFee,
     balanceAmount: balance,
     overpaidAmount: overpaid,
     halfDpAmount: halfDp,
     statusText,
     badgeVariant,
     isFullyPaid: !isCancelled && balance <= 0 && grandTotal > 0,
-    isPartial: !isCancelled && paid > 0 && balance > 0,
-    isUnpaid: !isCancelled && paid === 0,
+    isPartial: !isCancelled && basePaid > 0 && balance > 0,
+    isUnpaid: !isCancelled && basePaid === 0,
     canPayDp: !isCancelled && balance > 0,
   }
 }
@@ -439,19 +461,27 @@ export default function PembayaranPage() {
   const tableData: BookingPaymentRow[] = useMemo(() => {
     return pendingBookings.map((b) => {
       const validPayments = b.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+      const totalMdrFee = validPayments.reduce((sum, p) => sum + (p.fee_amount || 0), 0)
+      const basePaid = validPayments.reduce((sum, p) => {
+        if (p.base_amount !== undefined && p.base_amount > 0) {
+          return sum + p.base_amount
+        }
+        const fee = p.fee_amount || 0
+        return sum + (p.amount - fee)
+      }, 0) || b.order?.paid_amount || 0
       const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b.order?.paid_amount || 0
       const grandTotal = b.grand_total || 0
       const isCancelled = b.status === "CANCELLED"
-      const balance = isCancelled ? 0 : Math.max(0, grandTotal - paid)
+      const balance = isCancelled ? 0 : Math.max(0, grandTotal - basePaid)
 
       let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" | "LEBIH_BAYAR" | "CANCELLED" = "BELUM_BAYAR"
       if (isCancelled) {
         status_payment = "CANCELLED"
-      } else if (paid > grandTotal && grandTotal > 0) {
+      } else if (basePaid > grandTotal && grandTotal > 0) {
         status_payment = "LEBIH_BAYAR"
-      } else if (paid >= grandTotal && grandTotal > 0) {
+      } else if (basePaid >= grandTotal && grandTotal > 0) {
         status_payment = "LUNAS"
-      } else if (paid > 0 || b.status === "PAYMENT") {
+      } else if (basePaid > 0 || b.status === "PAYMENT") {
         status_payment = "DP"
       }
 
@@ -468,6 +498,8 @@ export default function PembayaranPage() {
         phone_number: b.customer?.phone_number,
         grand_total: grandTotal,
         paid_amount: paid,
+        base_paid_amount: basePaid,
+        total_mdr_fee: totalMdrFee,
         balance_amount: balance,
         status_payment,
         payment_number: latestPayment?.payment_number || null,
@@ -1922,7 +1954,7 @@ export default function PembayaranPage() {
         if (item.status_payment === "CANCELLED" || item.rawBooking?.status === "CANCELLED") {
           return <Badge variant="neutral">DIBATALKAN</Badge>
         }
-        if (item.status_payment === "LEBIH_BAYAR" || item.paid_amount > item.grand_total) {
+        if (item.status_payment === "LEBIH_BAYAR") {
           return <Badge variant="info">LEBIH BAYAR</Badge>
         }
         if (item.status_payment === "LUNAS") {
@@ -1953,13 +1985,17 @@ export default function PembayaranPage() {
           <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
             {formatRupiah(item.paid_amount)}
           </span>
-          {item.paid_amount > item.grand_total ? (
+          {item.status_payment === "LEBIH_BAYAR" && item.base_paid_amount && item.base_paid_amount > item.grand_total ? (
             <p className="font-mono text-[10px] text-sky-600 dark:text-sky-400 font-bold">
-              Lebih: {formatRupiah(item.paid_amount - item.grand_total)}
+              Lebih: {formatRupiah(item.base_paid_amount - item.grand_total)}
             </p>
           ) : item.balance_amount > 0 ? (
             <p className="font-mono text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
               Sisa: {formatRupiah(item.balance_amount)}
+            </p>
+          ) : item.total_mdr_fee && item.total_mdr_fee > 0 ? (
+            <p className="font-mono text-[10px] text-orange-600 dark:text-orange-400 font-medium">
+              Termasuk Admin: {formatRupiah(item.total_mdr_fee)}
             </p>
           ) : null}
         </div>

@@ -97,11 +97,19 @@ import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
 export function getBookingPaymentInfo(booking: Booking) {
   const isPartner = booking.customer?.customer_type === "CUSTOMER_PARTNER"
   const validPayments = booking.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+  const basePaid = validPayments.reduce((sum, p) => {
+    if (p.base_amount !== undefined && p.base_amount > 0) {
+      return sum + p.base_amount
+    }
+    const fee = p.fee_amount || 0
+    return sum + (p.amount - fee)
+  }, 0)
   const paymentsTotal = validPayments.reduce((sum, p) => sum + p.amount, 0)
   const paidAmount = paymentsTotal > 0 ? paymentsTotal : (booking.order?.paid_amount || 0)
+  const baseAmount = basePaid > 0 ? basePaid : (booking.order?.paid_amount || 0)
   const grandTotal = booking.grand_total || 0
 
-  if (paidAmount >= grandTotal && grandTotal > 0) {
+  if (baseAmount >= grandTotal && grandTotal > 0) {
     return {
       status: "PAID" as const,
       variant: "success" as const,
@@ -112,13 +120,13 @@ export function getBookingPaymentInfo(booking: Booking) {
       isEligibleForCheckIn: true,
       isPartner,
     }
-  } else if (paidAmount > 0 || booking.status === "PAYMENT") {
+  } else if (baseAmount > 0 || booking.status === "PAYMENT") {
     return {
       status: "PARTIAL" as const,
       variant: "info" as const,
-      label: isPartner ? `PARTNER (DP: ${formatRupiah(paidAmount)})` : `DP: ${formatRupiah(paidAmount)}`,
+      label: isPartner ? `PARTNER (DP: ${formatRupiah(baseAmount)})` : `DP: ${formatRupiah(baseAmount)}`,
       paidAmount,
-      balanceAmount: Math.max(0, grandTotal - paidAmount),
+      balanceAmount: Math.max(0, grandTotal - baseAmount),
       badgeClass: isPartner
         ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30"
         : "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
