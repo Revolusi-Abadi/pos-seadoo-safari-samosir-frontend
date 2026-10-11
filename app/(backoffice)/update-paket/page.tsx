@@ -113,14 +113,21 @@ export default function UpdatePaketPage() {
     return requests.map((req) => {
       const b = req.booking
       const validPayments = b?.payments?.filter((p) => p.status !== "VOID" && p.status !== "REFUNDED") || []
+      const basePaid = validPayments.reduce((sum, p) => {
+        if (p.base_amount !== undefined && p.base_amount > 0) {
+          return sum + p.base_amount
+        }
+        const fee = p.fee_amount || 0
+        return sum + (p.amount - fee)
+      }, 0) || b?.order?.paid_amount || 0
       const paid = validPayments.reduce((sum, p) => sum + p.amount, 0) || b?.order?.paid_amount || 0
       const grandTotal = b?.grand_total || 0
-      const balance = Math.max(0, grandTotal - paid)
+      const balance = Math.max(0, grandTotal - basePaid)
 
       let status_payment: "LUNAS" | "DP" | "BELUM_BAYAR" = "BELUM_BAYAR"
-      if (paid >= grandTotal && grandTotal > 0) {
+      if (basePaid >= grandTotal && grandTotal > 0) {
         status_payment = "LUNAS"
-      } else if (paid > 0 || b?.status === "PAYMENT") {
+      } else if (basePaid > 0 || b?.status === "PAYMENT") {
         status_payment = "DP"
       }
 

@@ -424,6 +424,7 @@ export type PaymentMethod = {
   payment_method_id: number
   payment_method_code: string
   payment_method_name: string
+  fee_percentage: number
   is_active: boolean
   created_at?: string
   updated_at?: string
@@ -436,6 +437,7 @@ export function getPaymentMethods() {
 export type CreatePaymentMethodInput = {
   payment_method_code?: string
   payment_method_name: string
+  fee_percentage?: number
 }
 
 export function createPaymentMethod(input: CreatePaymentMethodInput) {
@@ -445,6 +447,7 @@ export function createPaymentMethod(input: CreatePaymentMethodInput) {
 export type UpdatePaymentMethodInput = {
   payment_method_code?: string
   payment_method_name: string
+  fee_percentage?: number
   is_active: boolean
 }
 
@@ -1116,6 +1119,9 @@ export type Payment = {
   payment_method?: PaymentMethod | null
   payment_type?: string | null
   payment_date: string
+  base_amount?: number
+  fee_percentage?: number
+  fee_amount?: number
   amount: number
   reference_number?: string | null
   notes?: string | null

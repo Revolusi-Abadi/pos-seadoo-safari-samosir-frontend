@@ -631,16 +631,31 @@ export function BookingDetailModal({
                 ) : null}
 
                 <div className={cn("flex justify-between items-center pt-1 font-bold", breakdown.totalDiscount > 0 && "border-t border-dashed border-border")}>
-                  <span className="text-foreground">Total Nilai Tagihan:</span>
+                  <span className="text-foreground">Total Nilai Tagihan Paket:</span>
                   <span className="font-mono font-bold text-foreground text-sm">
                     {formatRupiah(breakdown.grandTotal)}
                   </span>
                 </div>
 
+                {/* Biaya MDR / Admin Pembayaran jika ada */}
+                {breakdown.totalMdrFee > 0 ? (
+                  <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium">
+                    <span>Biaya MDR / Admin Pembayaran:</span>
+                    <span className="font-mono font-bold">
+                      + {formatRupiah(breakdown.totalMdrFee)}
+                    </span>
+                  </div>
+                ) : null}
+
                 <div className="flex justify-between items-center text-emerald-700 dark:text-emerald-400 font-semibold">
                   <span>Dana Diterima (DP / Lunas):</span>
                   <span className="font-mono font-bold text-sm">
                     {formatRupiah(breakdown.paidAmount)}
+                    {breakdown.totalMdrFee > 0 ? (
+                      <span className="text-[10px] font-normal text-muted-foreground ml-1.5">
+                        (Pokok: {formatRupiah(breakdown.basePaidAmount)} + Admin: {formatRupiah(breakdown.totalMdrFee)})
+                      </span>
+                    ) : null}
                   </span>
                 </div>
 
@@ -669,7 +684,7 @@ export function BookingDetailModal({
                       <span>LEBIH BAYAR ({formatRupiah(breakdown.overpaidAmount)})</span>
                     </span>
                   ) : (
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 text-xs">
+                    <span className="font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 text-xs font-bold">
                       <CheckCircle className="size-4" weight="fill" />
                       <span>LUNAS 100%</span>
                     </span>
@@ -747,6 +762,13 @@ export function BookingDetailModal({
                           <span className="text-foreground">{formatWibDateTimeFull(p.payment_date)}</span>
                         </div>
                       </div>
+
+                      {p.fee_amount && p.fee_amount > 0 ? (
+                        <div className="text-[10px] text-orange-600 dark:text-orange-400 pt-0.5 flex flex-wrap gap-x-2">
+                          <span>Biaya MDR {p.fee_percentage ? `(${p.fee_percentage}%)` : ""}: <strong className="font-mono">+{formatRupiah(p.fee_amount)}</strong></span>
+                          <span className="text-muted-foreground">· Pokok: <strong className="font-mono">{formatRupiah(p.base_amount || (p.amount - p.fee_amount))}</strong></span>
+                        </div>
+                      ) : null}
 
                       {p.notes ? (
                         <p className="text-[10px] text-muted-foreground italic border-t border-border/50 pt-1">

@@ -65,6 +65,7 @@ export default function PaymentMethodsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [newCode, setNewCode] = useState("")
   const [newName, setNewName] = useState("")
+  const [newFeePercentage, setNewFeePercentage] = useState("0")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
@@ -73,6 +74,7 @@ export default function PaymentMethodsPage() {
   const [editingMethod, setEditingMethod] = useState<PaymentMethod | null>(null)
   const [editCode, setEditCode] = useState("")
   const [editName, setEditName] = useState("")
+  const [editFeePercentage, setEditFeePercentage] = useState("0")
   const [editIsActive, setEditIsActive] = useState(true)
   const [isEditSubmitting, setIsEditSubmitting] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
@@ -129,6 +131,29 @@ export default function PaymentMethodsPage() {
       className: "font-medium text-foreground",
     },
     {
+      key: "fee_percentage",
+      header: "Biaya MDR / Admin",
+      accessorKey: "fee_percentage",
+      sortable: true,
+      align: "center",
+      className: "text-center font-mono text-xs font-semibold whitespace-nowrap",
+      cell: (m) => {
+        const fee = Number(m.fee_percentage || 0)
+        if (fee <= 0) {
+          return (
+            <span className="text-muted-foreground font-normal">
+              0% (Gratis)
+            </span>
+          )
+        }
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold font-mono bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+            +{fee.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%
+          </span>
+        )
+      },
+    },
+    {
       key: "created_at",
       header: "Didaftarkan Pada",
       sortable: true,
@@ -154,6 +179,7 @@ export default function PaymentMethodsPage() {
               setEditingMethod(m)
               setEditCode(m.payment_method_code)
               setEditName(m.payment_method_name)
+              setEditFeePercentage(String(m.fee_percentage ?? 0))
               setEditIsActive(m.is_active !== false)
               setEditError(null)
               setEditModalOpen(true)
@@ -200,6 +226,7 @@ export default function PaymentMethodsPage() {
                 onClick={() => {
                   setNewCode("")
                   setNewName("")
+                  setNewFeePercentage("0")
                   setCreateError(null)
                   setCreateModalOpen(true)
                 }}
@@ -309,6 +336,7 @@ export default function PaymentMethodsPage() {
                 const created = await createPaymentMethod({
                   payment_method_code: newCode.trim().toUpperCase() || undefined,
                   payment_method_name: newName.trim(),
+                  fee_percentage: Number(newFeePercentage) || 0,
                 })
                 toast.success(`Metode pembayaran ${created.payment_method_name} (${created.payment_method_code}) berhasil ditambahkan!`)
                 setCreateModalOpen(false)
@@ -351,6 +379,26 @@ export default function PaymentMethodsPage() {
                 className="text-xs"
                 required
               />
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="new_fee_percentage">
+                Biaya MDR / Admin (%)
+              </FieldLabel>
+              <Input
+                id="new_fee_percentage"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={newFeePercentage}
+                onChange={(e) => setNewFeePercentage(e.target.value)}
+                placeholder="0 (misal: 1.5 untuk 1,5%, 0.3 untuk QRIS)"
+                className="font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Persentase biaya admin/MDR yang ditambahkan otomatis ke tagihan saat metode ini dipilih kasir.
+              </p>
             </Field>
 
             <DialogFooter className="pt-2">
@@ -408,6 +456,7 @@ export default function PaymentMethodsPage() {
                 const updated = await updatePaymentMethod(editingMethod.payment_method_id, {
                   payment_method_code: editCode.trim().toUpperCase(),
                   payment_method_name: editName.trim(),
+                  fee_percentage: Number(editFeePercentage) || 0,
                   is_active: editIsActive,
                 })
                 toast.success(`Metode pembayaran ${updated.payment_method_code} berhasil diperbarui!`)
@@ -453,6 +502,26 @@ export default function PaymentMethodsPage() {
                 className="text-xs"
                 required
               />
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="edit_payment_method_fee">
+                Biaya MDR / Admin (%)
+              </FieldLabel>
+              <Input
+                id="edit_payment_method_fee"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={editFeePercentage}
+                onChange={(e) => setEditFeePercentage(e.target.value)}
+                placeholder="0 (misal: 1.5 untuk 1,5%, 0.3 untuk QRIS)"
+                className="font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Persentase biaya admin/MDR yang ditambahkan otomatis ke tagihan saat metode ini dipilih kasir.
+              </p>
             </Field>
 
             <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3">
