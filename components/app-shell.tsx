@@ -102,6 +102,13 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
+    groupLabel: "Portal Pilot",
+    items: [
+      { href: "/pilot/dashboard", label: "Dashboard Pilot", icon: SquaresFour, permission: "PILOT_DELIVERY" },
+      { href: "/pilot/deliveries", label: "Bukti Kirim Editan", icon: VideoCamera, permission: "PILOT_DELIVERY" },
+    ],
+  },
+  {
     groupLabel: "Transaksi",
     items: [
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
@@ -213,6 +220,8 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reports/customer-partner": ["Reporting", "Laporan Customer Partner"],
   "/reports/bbm": ["Reporting", "Laporan Konsumsi BBM"],
   "/reports/audit": ["Reporting", "Audit Activity Log"],
+  "/pilot/dashboard": ["Portal Pilot", "Dashboard Pilot"],
+  "/pilot/deliveries": ["Portal Pilot", "Bukti Kirim Editan"],
 }
 
 function getPageInfo(pathname: string) {

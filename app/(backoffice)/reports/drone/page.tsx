@@ -3,6 +3,7 @@
 import {
   ArrowClockwise,
   Coins,
+  Eye,
   FileText,
   FileXls,
   Funnel,
@@ -391,6 +392,49 @@ export default function LaporanPilotDronePage() {
       accessorKey: "status",
       sortable: true,
       cell: (item) => <StatusBadge status={item.status} />,
+    },
+    {
+      key: "delivery_status",
+      header: "Bukti Kirim",
+      sortable: true,
+      align: "center",
+      cell: (item) => {
+        if (item.delivery_status === "DELIVERED") {
+          return (
+            <div className="inline-flex flex-col items-center gap-1">
+              {item.proof_file_path ? (
+                <a
+                  href={item.proof_file_path}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:underline"
+                >
+                  <Eye className="size-3" /> Terkirim
+                </a>
+              ) : (
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                  Terkirim
+                </span>
+              )}
+              {item.cloud_link && (
+                <a
+                  href={item.cloud_link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[9px] text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  Link Cloud
+                </a>
+              )}
+            </div>
+          )
+        }
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+            Belum Upload
+          </span>
+        )
+      },
     },
     {
       key: "commission",

@@ -20,10 +20,11 @@ export const permissions = [
   "FUEL_VIEW",
   "REPORT_VIEW",
   "AUDIT_VIEW",
+  "PILOT_DELIVERY",
 ] as const
 
 export type Permission = (typeof permissions)[number]
-export type Role = "ADMIN" | "SPV" | "KASIR" | "OPR" | "FINANCE"
+export type Role = "ADMIN" | "SPV" | "KASIR" | "OPR" | "FINANCE" | "PILOT"
 
 export type RoleDefinition = {
   id: number
@@ -38,6 +39,7 @@ export const ROLES: readonly RoleDefinition[] = [
   { id: 3, code: "KASIR", label: "KASIR", description: "Kasir / Front Desk" },
   { id: 4, code: "OPR", label: "OPR", description: "Operator Lapangan" },
   { id: 5, code: "FINANCE", label: "FINANCE", description: "Finance" },
+  { id: 6, code: "PILOT", label: "PILOT", description: "Pilot Drone" },
 ] as const
 
 export const roleById: Record<number, RoleDefinition> = Object.fromEntries(
@@ -107,6 +109,9 @@ export const routePermissions: Record<string, Permission> = {
   "/reports/drone": "REPORT_VIEW",
   "/reports/customer-partner": "REPORT_VIEW",
   "/reports/audit": "REPORT_VIEW",
+  "/pilot": "PILOT_DELIVERY",
+  "/pilot/dashboard": "PILOT_DELIVERY",
+  "/pilot/deliveries": "PILOT_DELIVERY",
 }
 
 export function getRequiredPermissionForRoute(pathname: string): Permission | null {
@@ -158,10 +163,10 @@ export function canAccessRoute(user: AuthUser | null, pathname: string): boolean
     }
   }
 
-  // Kasir & pengguna lain yang memiliki PAYMENT_VIEW diizinkan melihat Laporan Pendapatan & Laporan Pilot Drone
-  const paymentViewAllowedReports = ["/reports/pendapatan", "/reports/drone"]
-  if (paymentViewAllowedReports.some((route) => pathname === route || pathname.startsWith(route + "/"))) {
-    return hasPermission(user, "REPORT_VIEW") || hasPermission(user, "PAYMENT_VIEW")
+  // Kasir & pengguna lain yang memiliki PAYMENT_VIEW atau BOOKING_VIEW diizinkan melihat Laporan Pendapatan, Laporan Pilot Drone, & Laporan Reservasi
+  const bookingOrPaymentViewAllowedReports = ["/reports/pendapatan", "/reports/drone", "/reports/reservasi"]
+  if (bookingOrPaymentViewAllowedReports.some((route) => pathname === route || pathname.startsWith(route + "/"))) {
+    return hasPermission(user, "REPORT_VIEW") || hasPermission(user, "PAYMENT_VIEW") || hasPermission(user, "BOOKING_VIEW")
   }
 
   const requiredPermission = getRequiredPermissionForRoute(pathname)
@@ -196,6 +201,9 @@ export function getDefaultRoute(user: AuthUser | null) {
 
   const isFinance = user.role_name?.toUpperCase() === "FINANCE" || user.role_id === 5
   if (isFinance) return "/antrean"
+
+  const isPilot = user.role_name?.toUpperCase() === "PILOT" || user.role_id === 6
+  if (isPilot) return "/pilot/dashboard"
 
   if (hasPermission(user, "REPORT_VIEW")) return "/dashboard"
   if (hasPermission(user, "AUTH_VOID")) return "/update-paket"
