@@ -148,7 +148,9 @@ export function subscribeToSession(listener: () => void) {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken()
   const headers = new Headers(options.headers)
-  headers.set("Content-Type", "application/json")
+  if (!(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json")
+  }
   if (token) {
     headers.set("Authorization", `Bearer ${token}`)
   }
@@ -179,6 +181,10 @@ export function apiGet<T>(path: string) {
 
 export function apiPost<T>(path: string, body?: unknown) {
   return request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined })
+}
+
+export function apiUpload<T>(path: string, formData: FormData) {
+  return request<T>(path, { method: "POST", body: formData })
 }
 
 export function apiPut<T>(path: string, body?: unknown) {
@@ -326,6 +332,10 @@ export type BackofficeUser = {
   user_name: string
   role_id: number
   outlet_id?: number | null
+  pilot_drone_jetski_id?: number | null
+  pilot_drone_jetski?: { pilot_drone_jetski_id: number; name: string } | null
+  pilot_drone_parasailing_id?: number | null
+  pilot_drone_parasailing?: { pilot_drone_parasailing_id: number; name: string } | null
   is_active: boolean
   created_at?: string
   created_by?: number | null
@@ -339,7 +349,9 @@ export type CreateUserInput = {
   username: string
   user_name: string
   role_id: number
-  outlet_id: number
+  outlet_id?: number | null
+  pilot_drone_jetski_id?: number | null
+  pilot_drone_parasailing_id?: number | null
   password: string
 }
 
@@ -355,6 +367,8 @@ export type UpdateUserInput = {
   user_name: string
   role_id: number
   outlet_id?: number | null
+  pilot_drone_jetski_id?: number | null
+  pilot_drone_parasailing_id?: number | null
 }
 
 export function updateUser(id: number, input: UpdateUserInput) {
@@ -1349,6 +1363,10 @@ export type DroneDutyDetailDTO = {
   commission: number
   duty_date: string
   status: string
+  delivery_status?: "PENDING" | "DELIVERED"
+  proof_file_path?: string | null
+  cloud_link?: string | null
+  delivered_at?: string | null
 }
 
 export type DroneReportResponse = {
@@ -1748,4 +1766,82 @@ export function getTodayClosingFinance() {
 export function approveClosingFinance(journalId: number) {
   return apiPost<Journal>(`/backoffice/closing/${journalId}/approve`, {})
 }
+
+/* ========================================================================
+ * PILOT DRONE PORTAL API
+ * ======================================================================== */
+export type DocumentationDelivery = {
+  delivery_id: number
+  booking_id?: number | null
+  operation_id?: number | null
+  service_type: "JETSKI" | "PARASAILING"
+  pilot_drone_jetski_id?: number | null
+  pilot_drone_parasailing_id?: number | null
+  proof_file_path: string
+  original_file_name?: string
+  file_size?: number
+  cloud_link?: string | null
+  delivered_at: string
+  notes?: string | null
+  status: string
+  created_at?: string
+  updated_at?: string
+}
+
+export type PilotDutyItem = {
+  id: string
+  booking_id?: number | null
+  booking_number: string
+  operation_id?: number | null
+  operation_number: string
+  service_type: "JETSKI" | "PARASAILING"
+  customer_id?: number | null
+  customer_name: string
+  customer_phone: string
+  session_date: string
+  package_name: string
+  quantity: number
+  delivery_status: "PENDING" | "DELIVERED"
+  delivery?: DocumentationDelivery | null
+}
+
+export type PilotDashboardStats = {
+  total_handled: number
+  pending_uploads: number
+  completed_uploads: number
+  completion_rate: number
+  pilot_name: string
+  recent_pending: PilotDutyItem[]
+}
+
+export function getPilotDashboard() {
+  return apiGet<PilotDashboardStats>("/backoffice/pilot/dashboard")
+}
+
+export function getPilotDeliveries(params?: {
+  status?: string
+  service_type?: string
+  search?: string
+  date_from?: string
+  date_to?: string
+}) {
+  const query = new URLSearchParams()
+  if (params?.status) query.set("status", params.status)
+  if (params?.service_type) query.set("service_type", params.service_type)
+  if (params?.search) query.set("search", params.search)
+  if (params?.date_from) query.set("date_from", params.date_from)
+  if (params?.date_to) query.set("date_to", params.date_to)
+
+  const qs = query.toString()
+  return apiGet<PilotDutyItem[]>(`/backoffice/pilot/deliveries${qs ? `?${qs}` : ""}`)
+}
+
+export function uploadPilotDeliveryProof(formData: FormData) {
+  return apiUpload<DocumentationDelivery>("/backoffice/pilot/deliveries/upload", formData)
+}
+
+export function deletePilotDeliveryProof(deliveryId: number) {
+  return apiDelete(`/backoffice/pilot/deliveries/${deliveryId}/proof`)
+}
+
 

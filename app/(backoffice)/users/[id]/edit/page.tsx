@@ -26,8 +26,12 @@ import {
   ApiError,
   getOutlets,
   getUsers,
+  getPilotDroneJetskis,
+  getPilotDroneParasailings,
   type BackofficeUser,
   type Outlet,
+  type PilotDroneJetski,
+  type PilotDroneParasailing,
   updateUser,
 } from "@/lib/api-client"
 import { ROLES } from "@/lib/rbac"
@@ -41,12 +45,16 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
 
   const [user, setUser] = useState<BackofficeUser | null>(null)
   const [outlets, setOutlets] = useState<Outlet[]>([])
+  const [pilotDroneJetskis, setPilotDroneJetskis] = useState<PilotDroneJetski[]>([])
+  const [pilotDroneParasailings, setPilotDroneParasailings] = useState<PilotDroneParasailing[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
   // Form states
   const [userName, setUserName] = useState("")
   const [roleId, setRoleId] = useState("")
   const [outletId, setOutletId] = useState("")
+  const [pilotDroneJetskiId, setPilotDroneJetskiId] = useState("")
+  const [pilotDroneParasailingId, setPilotDroneParasailingId] = useState("")
 
   const currentUser = useSessionUser()
   const [showCancelDialog, setShowCancelDialog] = useState(false)
@@ -59,8 +67,15 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
     async function loadData() {
       setIsLoading(true)
       try {
-        const [allOutlets, allUsers] = await Promise.all([getOutlets(), getUsers()])
+        const [allOutlets, allUsers, pdjList, pdpList] = await Promise.all([
+          getOutlets(),
+          getUsers(),
+          getPilotDroneJetskis().catch(() => []),
+          getPilotDroneParasailings().catch(() => []),
+        ])
         setOutlets(allOutlets)
+        setPilotDroneJetskis(pdjList)
+        setPilotDroneParasailings(pdpList)
 
         const current = allUsers.find((u) => u.user_id === userId)
         if (!current) {
@@ -73,6 +88,8 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
         setUserName(current.user_name)
         setRoleId(String(current.role_id))
         setOutletId(current.outlet_id ? String(current.outlet_id) : "")
+        setPilotDroneJetskiId(current.pilot_drone_jetski_id ? String(current.pilot_drone_jetski_id) : "")
+        setPilotDroneParasailingId(current.pilot_drone_parasailing_id ? String(current.pilot_drone_parasailing_id) : "")
       } catch (err) {
         const msg = err instanceof ApiError ? err.message : "Gagal memuat data pengguna."
         setError(msg)
@@ -99,9 +116,11 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
     return (
       userName !== user.user_name ||
       roleId !== String(user.role_id) ||
-      outletId !== (user.outlet_id ? String(user.outlet_id) : "")
+      outletId !== (user.outlet_id ? String(user.outlet_id) : "") ||
+      pilotDroneJetskiId !== (user.pilot_drone_jetski_id ? String(user.pilot_drone_jetski_id) : "") ||
+      pilotDroneParasailingId !== (user.pilot_drone_parasailing_id ? String(user.pilot_drone_parasailing_id) : "")
     )
-  }, [user, userName, roleId, outletId])
+  }, [user, userName, roleId, outletId, pilotDroneJetskiId, pilotDroneParasailingId])
 
   function handleCancel() {
     if (isDirty) {
@@ -136,6 +155,8 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
         user_name: userName.trim(),
         role_id: Number(roleId),
         outlet_id: outletId ? Number(outletId) : null,
+        pilot_drone_jetski_id: pilotDroneJetskiId ? Number(pilotDroneJetskiId) : null,
+        pilot_drone_parasailing_id: pilotDroneParasailingId ? Number(pilotDroneParasailingId) : null,
       })
       toast.success(`Akun pengguna ${user?.username || ""} berhasil diperbarui!`)
       router.push("/users")
@@ -263,6 +284,58 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
                   </SelectContent>
                 </Select>
               </Field>
+
+              {roleId === "6" && (
+                <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 space-y-3">
+                  <div>
+                    <p className="text-xs font-semibold text-orange-700 dark:text-orange-400">
+                      Tautkan Akun ke Profil Master Pilot Drone (Opsional)
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Pilih identitas pilot agar penugasan operasional Jetski & Parasailing terhubung otomatis ke akun ini.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <Field>
+                      <FieldLabel className="text-xs font-medium">Pilot Drone Jetski</FieldLabel>
+                      <Select
+                        value={pilotDroneJetskiId}
+                        onValueChange={(val) => setPilotDroneJetskiId(val ?? "")}
+                      >
+                        <SelectTrigger className="w-full text-xs">
+                          <SelectValue placeholder="Pilih Pilot Jetski" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {pilotDroneJetskis.map((pj) => (
+                            <SelectItem key={pj.pilot_drone_jetski_id} value={String(pj.pilot_drone_jetski_id)} className="text-xs">
+                              {pj.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <Field>
+                      <FieldLabel className="text-xs font-medium">Pilot Drone Parasailing</FieldLabel>
+                      <Select
+                        value={pilotDroneParasailingId}
+                        onValueChange={(val) => setPilotDroneParasailingId(val ?? "")}
+                      >
+                        <SelectTrigger className="w-full text-xs">
+                          <SelectValue placeholder="Pilih Pilot Parasailing" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {pilotDroneParasailings.map((pp) => (
+                            <SelectItem key={pp.pilot_drone_parasailing_id} value={String(pp.pilot_drone_parasailing_id)} className="text-xs">
+                              {pp.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  </div>
+                </div>
+              )}
             </FieldGroup>
 
             <div className="flex items-center justify-end gap-3 pt-2">

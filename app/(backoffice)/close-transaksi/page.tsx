@@ -439,15 +439,16 @@ export default function CloseTransaksiPage() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {uncompletedRegularBookings.map((ub) => {
                     const customerName = ub.customer?.customer_name?.trim() || "Customer"
+                    const customerNumber = ub.customer?.phone_number?.trim() || "N/A"
                     return (
                       <Badge
                         key={ub.booking_id}
                         variant="outline"
                         onClick={() => handleOpenDetail(ub)}
                         className="border-rose-500/40 bg-background font-mono text-[11px] text-rose-700 dark:text-rose-300 cursor-pointer hover:bg-rose-500/10 transition-colors"
-                        title={`Klik untuk melihat detail ${customerName}-${ub.booking_number}`}
+                        title={`Klik untuk melihat detail ${customerName}-${customerNumber} (${ub.booking_number})`}
                       >
-                        {customerName}-{ub.booking_number}
+                        {customerName}-{customerNumber} ({ub.booking_number})
                       </Badge>
                     )
                   })}
