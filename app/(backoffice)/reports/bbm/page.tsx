@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   Drop,
@@ -233,16 +234,10 @@ export default function LaporanBBMPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">LAPORAN & AUDIT</p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Laporan BBM & Bahan Bakar</h1>
-            <p className="text-muted-foreground">
-              Pemantauan pengisian bensin, total liter yang terpakai, dan estimasi biaya bahan bakar per unit armada.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -250,7 +245,9 @@ export default function LaporanBBMPage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan
             </Button>
             <Button
@@ -271,9 +268,20 @@ export default function LaporanBBMPage() {
             >
               <Printer className="size-4" /> Cetak Laporan
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          LAPORAN & AUDIT
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Laporan BBM & Bahan Bakar
+        </h1>
+        <p className="text-muted-foreground">
+          Pemantauan pengisian bensin, total liter yang terpakai, dan estimasi biaya
+          bahan bakar per unit armada.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

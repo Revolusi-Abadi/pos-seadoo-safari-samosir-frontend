@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import { ArrowLeft, Check, Key, Trash, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, use, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -179,13 +180,18 @@ export default function EditUserPage({ params }: { params: Promise<{ id: string 
 
   return (
     <div className="space-y-5">
-      <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">
+          MASTER DATA
+        </p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-          Edit Pengguna: <span className="font-mono text-primary">@{user?.username}</span>
+          Edit Pengguna:{" "}
+          <span className="font-mono text-primary">@{user?.username}</span>
         </h1>
-        <p className="text-muted-foreground">Perbarui nama, peran role (RBAC), dan penempatan outlet operator.</p>
-      </div>
+        <p className="text-muted-foreground">
+          Perbarui nama, peran role (RBAC), dan penempatan outlet operator.
+        </p>
+      </PageHeader>
 
       <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Pengguna

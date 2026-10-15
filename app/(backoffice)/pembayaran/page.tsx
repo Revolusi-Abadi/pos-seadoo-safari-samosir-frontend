@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   AirplaneTilt,
   ArrowClockwise,
@@ -319,12 +320,14 @@ export default function PembayaranPage() {
   }, [droneJetskiRates])
 
   // Deteksi Paket Khusus Flyboard & Paddle Board pada Modal Edit Booking
-  const editHasFlyboardSelected = useMemo(() => {
-    return editJetskiRows.some((row) => {
+  const editFlyboardQuota = useMemo(() => {
+    return editJetskiRows.reduce((acc, row) => {
       const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
-      return isFlyboardRate(r?.rate_name)
-    })
+      return isFlyboardRate(r?.rate_name) ? acc + Math.max(1, Number(row.quantity) || 1) : acc
+    }, 0)
   }, [editJetskiRows, jetskiRates])
+
+  const editHasFlyboardSelected = editFlyboardQuota > 0
 
   const editIsOnlyPaddleBoard = useMemo(() => {
     if (editJetskiRows.length === 0 || editParasailingRows.length > 0) return false
@@ -1007,24 +1010,34 @@ export default function PembayaranPage() {
     let droneJetskiGross = 0
     let droneJetskiDisc = 0
     let droneJetskiNet = 0
+    let remainingFreeQuota = editFlyboardQuota
 
     const djItems = editDroneJetskiRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
       const isFO = isDroneFORate(rate?.rate_name)
+      const qty = Math.max(1, Number(row.quantity) || 1)
       
       let price = rate?.price || 0
       let isFreeIncluded = false
       let isSpecialPaddleBoard = false
 
-      if (editHasFlyboardSelected && isFO) {
-        price = 0
-        isFreeIncluded = true
+      if (isFO && remainingFreeQuota > 0) {
+        if (qty <= remainingFreeQuota) {
+          price = 0
+          isFreeIncluded = true
+          remainingFreeQuota -= qty
+        } else {
+          const freeUnits = remainingFreeQuota
+          const paidUnits = qty - freeUnits
+          remainingFreeQuota = 0
+          price = (paidUnits * (rate?.price || 0)) / qty
+          isFreeIncluded = false
+        }
       } else if (editIsOnlyPaddleBoard && isFO) {
         price = 200000
         isSpecialPaddleBoard = true
       }
 
-      const qty = Math.max(1, Number(row.quantity) || 1)
       const gross = price * qty
       const pct = isFreeIncluded ? 0 : Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = isFreeIncluded ? 0 : Math.max(0, Number(row.discount_amount) || 0)
@@ -2123,20 +2136,10 @@ export default function PembayaranPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              KASIR OPERASIONAL POS
-            </p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-              Kasir & Pembayaran
-            </h1>
-            <p className="text-muted-foreground">
-              Kelola dan catat transaksi pelunasan, sisa pembayaran DP, dan monitoring tagihan reservasi.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -2144,12 +2147,25 @@ export default function PembayaranPage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan Data
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          KASIR OPERASIONAL POS
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Kasir & Pembayaran
+        </h1>
+        <p className="text-muted-foreground">
+          Kelola dan catat transaksi pelunasan, sisa pembayaran DP, dan monitoring
+          tagihan reservasi.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">
@@ -3226,18 +3242,20 @@ export default function PembayaranPage() {
                     <div className="space-y-2">
                       {editDroneJetskiRows.map((row, idx) => {
                         const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
-                        const isFO = isDroneFORate(selectedRate?.rate_name)
-                        let effectivePrice = selectedRate?.price || 0
-                        let isFree = false
-                        let isSpecial = false
+                        const breakdownItem = editPreviewCalculation.djItems[idx]
+                        const effectivePrice = breakdownItem?.price ?? (selectedRate?.price || 0)
+                        const isFree = breakdownItem?.isFreeIncluded ?? false
+                        const isSpecial = breakdownItem?.isSpecialPaddleBoard ?? false
 
-                        if (editHasFlyboardSelected && isFO) {
-                          effectivePrice = 0
-                          isFree = true
-                        } else if (editIsOnlyPaddleBoard && isFO) {
-                          effectivePrice = 200000
-                          isSpecial = true
-                        }
+                        // Hitung sisa kuota untuk baris ke-idx guna tampilan dropdown yang akurat
+                        const freeUsedBeforeThisRow = editDroneJetskiRows.slice(0, idx).reduce((acc, prevRow) => {
+                          const prevRate = droneRates.find((r) => String(r.drone_rate_id) === prevRow.drone_rate_id)
+                          if (isDroneFORate(prevRate?.rate_name)) {
+                            return acc + Math.max(1, Number(prevRow.quantity) || 1)
+                          }
+                          return acc
+                        }, 0)
+                        const remainingQuotaForThisRow = Math.max(0, editFlyboardQuota - freeUsedBeforeThisRow)
 
                         return (
                           <div key={row.id} className="rounded-lg border border-orange-500/20 bg-background p-2.5 space-y-2 text-xs">
@@ -3276,7 +3294,7 @@ export default function PembayaranPage() {
                                     {editSelectableDroneJetskiRates.map((dr) => {
                                       const isDrFO = isDroneFORate(dr.rate_name)
                                       let displayPrice = dr.price
-                                      if (editHasFlyboardSelected && isDrFO) displayPrice = 0
+                                      if (isDrFO && remainingQuotaForThisRow > 0) displayPrice = 0
                                       else if (editIsOnlyPaddleBoard && isDrFO) displayPrice = 200000
 
                                       return (

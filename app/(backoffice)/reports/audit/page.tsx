@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   Eye,
@@ -472,16 +473,10 @@ export default function LaporanAuditPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">LAPORAN & AUDIT</p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Audit Activity Log</h1>
-            <p className="text-muted-foreground">
-              Rekam jejak seluruh aktivitas sistem, perubahan data, transaksi, dan aksi pengguna backoffice.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -489,7 +484,12 @@ export default function LaporanAuditPage() {
               disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
+              <ArrowClockwise
+                className={cn(
+                  "size-4",
+                  (isLoading || isFetching) && "animate-spin",
+                )}
+              />
               Segarkan
             </Button>
             <Button
@@ -510,9 +510,20 @@ export default function LaporanAuditPage() {
             >
               <Printer className="size-4" /> Cetak Laporan
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          LAPORAN & AUDIT
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Audit Activity Log
+        </h1>
+        <p className="text-muted-foreground">
+          Rekam jejak seluruh aktivitas sistem, perubahan data, transaksi, dan aksi
+          pengguna backoffice.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   Buildings,
@@ -130,18 +131,10 @@ export default function OutletsPage() {
 
   return (
     <div className="space-y-6">
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-              MASTER DATA
-            </p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Outlet</h1>
-            <p className="text-muted-foreground">
-              Kelola cabang operasional, pos dermaga, dan lokasi rental Seadoo Safari Samosir.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -149,12 +142,25 @@ export default function OutletsPage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+          MASTER DATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Outlet
+        </h1>
+        <p className="text-muted-foreground">
+          Kelola cabang operasional, pos dermaga, dan lokasi rental Seadoo Safari
+          Samosir.
+        </p>
+      </PageHeader>
 
       <MetricCardGrid cols={3}>
         <MetricCard

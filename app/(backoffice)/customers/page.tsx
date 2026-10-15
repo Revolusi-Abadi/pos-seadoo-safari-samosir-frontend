@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   PencilSimple,
@@ -166,14 +167,10 @@ export default function CustomersPage() {
   return (
     <div className="space-y-5">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">MASTER DATA</p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Pelanggan</h1>
-            <p className="text-muted-foreground">Kelola informasi pelanggan untuk proses reservasi dan transaksi.</p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -181,12 +178,27 @@ export default function CustomersPage() {
               disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
+              <ArrowClockwise
+                className={cn(
+                  "size-4",
+                  (isLoading || isFetching) && "animate-spin",
+                )}
+              />
               Segarkan Data
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          MASTER DATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Pelanggan
+        </h1>
+        <p className="text-muted-foreground">
+          Kelola informasi pelanggan untuk proses reservasi dan transaksi.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

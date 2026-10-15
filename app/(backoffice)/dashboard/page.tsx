@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   ArrowRight,
@@ -81,20 +82,10 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              {todayDateLabel}
-            </p>
-            <h1 className="mt-1 font-heading text-3xl font-semibold leading-tight text-foreground md:text-4xl">
-              Halo, {user?.user_name || user?.username || "Operator"}!
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Berikut ringkasan performa pendapatan, pemesanan, dan status operasional armada jetski secara real-time.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -102,12 +93,28 @@ export default function DashboardPage() {
               disabled={isLoading || isFetching}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", (isLoading || isFetching) && "animate-spin")} />
+              <ArrowClockwise
+                className={cn(
+                  "size-4",
+                  (isLoading || isFetching) && "animate-spin",
+                )}
+              />
               Segarkan Data
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          {todayDateLabel}
+        </p>
+        <h1 className="mt-1 font-heading text-3xl font-semibold leading-tight text-foreground md:text-4xl">
+          Halo, {user?.user_name || user?.username || "Operator"}!
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Berikut ringkasan performa pendapatan, pemesanan, dan status operasional
+          armada jetski secara real-time.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

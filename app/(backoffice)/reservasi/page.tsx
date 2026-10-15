@@ -174,13 +174,15 @@ export default function ReservasiPage() {
   const [droneParasailingRows, setDroneParasailingRows] = useState<DroneRowItem[]>([])
 
   // Deteksi Paket Khusus: Flyboard & Paddle Board
-  const hasFlyboardSelected = useMemo(() => {
-    if (!enableJetski) return false
-    return jetskiRows.some((row) => {
+  const flyboardQuota = useMemo(() => {
+    if (!enableJetski) return 0
+    return jetskiRows.reduce((acc, row) => {
       const r = jetskiRates.find((rate) => String(rate.jetski_rate_id) === row.jetski_rate_id)
-      return isFlyboardRate(r?.rate_name)
-    })
+      return isFlyboardRate(r?.rate_name) ? acc + Math.max(1, Number(row.quantity) || 1) : acc
+    }, 0)
   }, [enableJetski, jetskiRows, jetskiRates])
+
+  const hasFlyboardSelected = flyboardQuota > 0
 
   const hasPaddleBoardSelected = useMemo(() => {
     if (!enableJetski) return false
@@ -555,25 +557,35 @@ export default function ReservasiPage() {
     let totalDisc = 0
     let totalNet = 0
     let totalQty = 0
+    let remainingFreeQuota = flyboardQuota
 
     const items = droneJetskiRows.map((row) => {
       const rate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id) ?? droneRates[0]
       const isFO = isDroneFORate(rate?.rate_name)
+      const qty = Math.max(1, Number(row.quantity) || 1)
+      totalQty += qty
       
       let price = rate?.price || 0
       let isFreeIncluded = false
       let isSpecialPaddleBoard = false
 
-      if (hasFlyboardSelected && isFO) {
-        price = 0
-        isFreeIncluded = true
+      if (isFO && remainingFreeQuota > 0) {
+        if (qty <= remainingFreeQuota) {
+          price = 0
+          isFreeIncluded = true
+          remainingFreeQuota -= qty
+        } else {
+          const freeUnits = remainingFreeQuota
+          const paidUnits = qty - freeUnits
+          remainingFreeQuota = 0
+          price = (paidUnits * (rate?.price || 0)) / qty
+          isFreeIncluded = false
+        }
       } else if (isOnlyPaddleBoard && isFO) {
         price = 200000
         isSpecialPaddleBoard = true
       }
 
-      const qty = Math.max(1, Number(row.quantity) || 1)
-      totalQty += qty
       const gross = price * qty
       const pct = isFreeIncluded ? 0 : Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
       const amt = isFreeIncluded ? 0 : Math.max(0, Number(row.discount_amount) || 0)
@@ -599,7 +611,7 @@ export default function ReservasiPage() {
     })
 
     return { items, totalGross, totalDisc, totalNet, totalQty }
-  }, [enableDroneJetski, droneJetskiRows, droneRates, hasFlyboardSelected, isOnlyPaddleBoard])
+  }, [enableDroneJetski, droneJetskiRows, droneRates, flyboardQuota, isOnlyPaddleBoard])
 
   const droneParasailingBreakdown = useMemo(() => {
     if (!enableDroneParasailing || droneParasailingRows.length === 0) {
@@ -1461,23 +1473,24 @@ export default function ReservasiPage() {
                   <div className="space-y-2 pt-0.5">
                     {droneJetskiRows.map((row, idx) => {
                       const selectedRate = droneRates.find((r) => String(r.drone_rate_id) === row.drone_rate_id)
-                      const isFO = isDroneFORate(selectedRate?.rate_name)
-                      let effectiveUnitPrice = selectedRate?.price || 0
-                      let isFreeFlyboard = false
-                      let isSpecialPaddle = false
+                      const breakdownItem = droneJetskiBreakdown.items[idx]
+                      const effectiveUnitPrice = breakdownItem?.price ?? (selectedRate?.price || 0)
+                      const isFreeFlyboard = breakdownItem?.isFreeIncluded ?? false
+                      const isSpecialPaddle = breakdownItem?.isSpecialPaddleBoard ?? false
 
-                      if (hasFlyboardSelected && isFO) {
-                        effectiveUnitPrice = 0
-                        isFreeFlyboard = true
-                      } else if (isOnlyPaddleBoard && isFO) {
-                        effectiveUnitPrice = 200000
-                        isSpecialPaddle = true
-                      }
+                      const linePrice = breakdownItem?.gross ?? (effectiveUnitPrice * (row.quantity || 1))
+                      const disc = breakdownItem?.disc ?? 0
+                      const lineNet = breakdownItem?.net ?? Math.max(0, linePrice - disc)
 
-                      const linePrice = effectiveUnitPrice * (row.quantity || 1)
-                      const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
-                      const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
-                      const lineNet = Math.max(0, linePrice - disc)
+                      // Hitung sisa kuota untuk baris ke-idx guna tampilan dropdown yang akurat
+                      const freeUsedBeforeThisRow = droneJetskiRows.slice(0, idx).reduce((acc, prevRow) => {
+                        const prevRate = droneRates.find((r) => String(r.drone_rate_id) === prevRow.drone_rate_id)
+                        if (isDroneFORate(prevRate?.rate_name)) {
+                          return acc + Math.max(1, Number(prevRow.quantity) || 1)
+                        }
+                        return acc
+                      }, 0)
+                      const remainingQuotaForThisRow = Math.max(0, flyboardQuota - freeUsedBeforeThisRow)
 
                       return (
                         <div
@@ -1532,7 +1545,7 @@ export default function ReservasiPage() {
                                   {selectableDroneJetskiRates.map((dr) => {
                                     const isDrFO = isDroneFORate(dr.rate_name)
                                     let displayPrice = dr.price
-                                    if (hasFlyboardSelected && isDrFO) displayPrice = 0
+                                    if (isDrFO && remainingQuotaForThisRow > 0) displayPrice = 0
                                     else if (isOnlyPaddleBoard && isDrFO) displayPrice = 200000
 
                                     return (

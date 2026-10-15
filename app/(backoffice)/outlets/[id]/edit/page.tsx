@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -128,13 +129,18 @@ export default function EditOutletPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-5">
-      <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">
+          MASTER DATA
+        </p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-          Edit Outlet: <span className="font-mono text-primary">{outlet?.outlet_code}</span>
+          Edit Outlet:{" "}
+          <span className="font-mono text-primary">{outlet?.outlet_code}</span>
         </h1>
-        <p className="text-muted-foreground">Perbarui informasi pos dermaga, kontak, dan alamat operasional.</p>
-      </div>
+        <p className="text-muted-foreground">
+          Perbarui informasi pos dermaga, kontak, dan alamat operasional.
+        </p>
+      </PageHeader>
 
       <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Outlet
