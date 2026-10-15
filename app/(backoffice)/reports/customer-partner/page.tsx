@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   FileText,
@@ -426,22 +427,10 @@ export default function LaporanCustomerPartnerPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              REPORTING & FINANCE
-            </p>
-            <h1 className="mt-2 font-heading text-3xl font-semibold text-foreground flex items-center gap-2.5">
-              <Handshake className="size-8 text-purple-600 dark:text-purple-400" />
-              Laporan Customer Partner
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              Rekapitulasi paket yang dipesan oleh Customer Partner untuk dasar perhitungan komisi dan fee kerja sama.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -467,22 +456,32 @@ export default function LaporanCustomerPartnerPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadData(startDate, endDate, selectedPartnerFilter, true)}
+              onClick={() =>
+                loadData(startDate, endDate, selectedPartnerFilter, true)
+              }
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan
             </Button>
-          </div>
-        </div>
-
-        {lastUpdated ? (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Terakhir diperbarui: <span className="font-medium text-foreground">{lastUpdated} WIB</span>
-          </p>
-        ) : null}
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          REPORTING & FINANCE
+        </p>
+        <h1 className="mt-2 font-heading text-3xl font-semibold text-foreground flex items-center gap-2.5">
+          <Handshake className="size-8 text-purple-600 dark:text-purple-400" />
+          Laporan Customer Partner
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Rekapitulasi paket yang dipesan oleh Customer Partner untuk dasar
+          perhitungan komisi dan fee kerja sama.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

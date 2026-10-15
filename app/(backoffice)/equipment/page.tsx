@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   CheckCircle,
@@ -155,18 +156,10 @@ export default function EquipmentPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              MASTER DATA
-            </p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Equipment</h1>
-            <p className="text-muted-foreground">
-              Kelola katalog perlengkapan pelampung, helm, add-on, dan peralatan pendukung penyewaan jetski.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -174,12 +167,25 @@ export default function EquipmentPage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan Data
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          MASTER DATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Equipment
+        </h1>
+        <p className="text-muted-foreground">
+          Kelola katalog perlengkapan pelampung, helm, add-on, dan peralatan
+          pendukung penyewaan jetski.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

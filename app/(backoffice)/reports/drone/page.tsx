@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   Coins,
@@ -450,23 +451,10 @@ export default function LaporanPilotDronePage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                Reporting & Kru
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold font-heading tracking-tight text-foreground md:text-3xl mt-1">
-              Laporan Penugasan & Komisi Pilot Drone
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Rekapitulasi frekuensi bertugas pilot drone di setiap booking beserta perolehan komisi.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -474,7 +462,9 @@ export default function LaporanPilotDronePage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan
             </Button>
             <Button
@@ -484,7 +474,8 @@ export default function LaporanPilotDronePage() {
               disabled={isLoading || !report}
               className="gap-1.5"
             >
-              <FileXls className="size-4 text-emerald-600 dark:text-emerald-400" /> Export Excel
+              <FileXls className="size-4 text-emerald-600 dark:text-emerald-400" />{" "}
+              Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}
@@ -495,9 +486,22 @@ export default function LaporanPilotDronePage() {
             >
               <Printer className="size-4" /> Cetak Laporan
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+            Reporting & Kru
+          </span>
         </div>
-      </div>
+        <h1 className="text-2xl font-bold font-heading tracking-tight text-foreground md:text-3xl mt-1">
+          Laporan Penugasan & Komisi Pilot Drone
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Rekapitulasi frekuensi bertugas pilot drone di setiap booking beserta
+          perolehan komisi.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

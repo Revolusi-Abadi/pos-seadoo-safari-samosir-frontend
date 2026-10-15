@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -136,13 +137,20 @@ export default function EditPaymentMethodPage({ params }: { params: Promise<{ id
 
   return (
     <div className="space-y-5">
-      <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">
+          MASTER DATA
+        </p>
         <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-          Edit Metode Pembayaran: <span className="font-mono text-primary">{method?.payment_method_code}</span>
+          Edit Metode Pembayaran:{" "}
+          <span className="font-mono text-primary">
+            {method?.payment_method_code}
+          </span>
         </h1>
-        <p className="text-muted-foreground">Perbarui nama kanal transfer, QRIS, EDC, atau status aktif kasir.</p>
-      </div>
+        <p className="text-muted-foreground">
+          Perbarui nama kanal transfer, QRIS, EDC, atau status aktif kasir.
+        </p>
+      </PageHeader>
 
       <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Metode Pembayaran

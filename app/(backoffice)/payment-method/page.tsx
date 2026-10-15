@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   CheckCircle,
@@ -196,20 +197,10 @@ export default function PaymentMethodsPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              MASTER DATA
-            </p>
-            <h1 className="mt-1 font-heading text-3xl font-semibold text-foreground md:text-4xl">
-              Metode Pembayaran
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Kelola kanal dan metode pembayaran yang diterima dalam transaksi reservasi dan kasir.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -217,18 +208,20 @@ export default function PaymentMethodsPage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan Data
             </Button>
             <PermissionGate permission="PAYMENT_MANAGE">
               <Button
                 size="sm"
                 onClick={() => {
-                  setNewCode("")
-                  setNewName("")
-                  setNewFeePercentage("0")
-                  setCreateError(null)
-                  setCreateModalOpen(true)
+                  setNewCode("");
+                  setNewName("");
+                  setNewFeePercentage("0");
+                  setCreateError(null);
+                  setCreateModalOpen(true);
                 }}
                 className="bg-orange-500 hover:bg-orange-600 text-white gap-1.5 shadow-xs font-semibold"
               >
@@ -236,9 +229,20 @@ export default function PaymentMethodsPage() {
                 Tambah Metode
               </Button>
             </PermissionGate>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          MASTER DATA
+        </p>
+        <h1 className="mt-1 font-heading text-3xl font-semibold text-foreground md:text-4xl">
+          Metode Pembayaran
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Kelola kanal dan metode pembayaran yang diterima dalam transaksi reservasi
+          dan kasir.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

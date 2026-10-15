@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import { ArrowLeft, Check, Eye, EyeSlash, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -175,11 +176,17 @@ export default function CreateUserPage() {
 
   return (
     <div className="space-y-5">
-      <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-primary">MASTER DATA</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Tambah Pengguna</h1>
-        <p className="text-muted-foreground">Buat akun operator baru beserta role akses untuk outlet.</p>
-      </div>
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary">
+          MASTER DATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Tambah Pengguna
+        </h1>
+        <p className="text-muted-foreground">
+          Buat akun operator baru beserta role akses untuk outlet.
+        </p>
+      </PageHeader>
 
       <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Pengguna

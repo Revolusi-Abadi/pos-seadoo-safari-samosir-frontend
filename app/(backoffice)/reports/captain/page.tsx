@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   ArrowClockwise,
   Clock,
@@ -471,32 +472,22 @@ export default function LaporanKinerjaKaptenPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                Reporting & Operasional
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold font-heading tracking-tight text-foreground md:text-3xl mt-1 flex items-center gap-2.5">
-              <SteeringWheel className="size-7 text-primary" />
-              Laporan Kinerja Kapten Jetski
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Pantau rekapitulasi jumlah tamu/client yang ditangani dan log penugasan operasional kapten armada Jetski.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => loadData(startDate, endDate, selectedCaptainFilter, true)}
+              onClick={() =>
+                loadData(startDate, endDate, selectedCaptainFilter, true)
+              }
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan
             </Button>
             <Button
@@ -506,7 +497,8 @@ export default function LaporanKinerjaKaptenPage() {
               disabled={isLoading || !report}
               className="gap-1.5"
             >
-              <FileXls className="size-4 text-emerald-600 dark:text-emerald-400" /> Export Excel
+              <FileXls className="size-4 text-emerald-600 dark:text-emerald-400" />{" "}
+              Export Excel
             </Button>
             <Button
               onClick={handlePrintReport}
@@ -517,9 +509,23 @@ export default function LaporanKinerjaKaptenPage() {
             >
               <Printer className="size-4" /> Cetak Laporan
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+            Reporting & Operasional
+          </span>
         </div>
-      </div>
+        <h1 className="text-2xl font-bold font-heading tracking-tight text-foreground md:text-3xl mt-1 flex items-center gap-2.5">
+          <SteeringWheel className="size-7 text-primary" />
+          Laporan Kinerja Kapten Jetski
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Pantau rekapitulasi jumlah tamu/client yang ditangani dan log penugasan
+          operasional kapten armada Jetski.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -131,11 +132,17 @@ export default function CreateEquipmentPage() {
 
   return (
     <div className="space-y-5">
-      <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Tambah Equipment</h1>
-        <p className="text-muted-foreground">Daftarkan perlengkapan keselamatan atau aksesoris sewa pendukung.</p>
-      </div>
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">
+          MASTER DATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Tambah Equipment
+        </h1>
+        <p className="text-muted-foreground">
+          Daftarkan perlengkapan keselamatan atau aksesoris sewa pendukung.
+        </p>
+      </PageHeader>
 
       <Card className={sectionCardClass}>
         <CardHeader className="gap-3 border-b border-border/80">

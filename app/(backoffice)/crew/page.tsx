@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   AirplaneTilt,
   ArrowClockwise,
@@ -302,20 +303,10 @@ export default function MasterCrewPage() {
   return (
     <div className="space-y-6">
       {/* Hero Header */}
-      <div className={sectionHeroClass}>
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
-              MASTER DATA PERSONIL
-            </p>
-            <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
-              Captain & Pilot Drone
-            </h1>
-            <p className="text-muted-foreground">
-              Kelola master data personil: Captain Jetski, Pilot Drone Jetski, dan Pilot Drone Parasailing.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        className={sectionHeroClass}
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -323,12 +314,25 @@ export default function MasterCrewPage() {
               disabled={isLoading}
               className="gap-1.5"
             >
-              <ArrowClockwise className={cn("size-4", isLoading && "animate-spin")} />
+              <ArrowClockwise
+                className={cn("size-4", isLoading && "animate-spin")}
+              />
               Segarkan Data
             </Button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          MASTER DATA PERSONIL
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Captain & Pilot Drone
+        </h1>
+        <p className="text-muted-foreground">
+          Kelola master data personil: Captain Jetski, Pilot Drone Jetski, dan Pilot
+          Drone Parasailing.
+        </p>
+      </PageHeader>
 
       {error ? (
         <Alert variant="destructive">

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import { ArrowLeft, Check, WarningCircle } from "@phosphor-icons/react"
 import { type FormEvent, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -117,11 +118,17 @@ export default function CreateJetskiPage() {
 
   return (
     <div className="space-y-5">
-      <div className={sectionHeroClass}>
-        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">MASTER DATA</p>
-        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">Tambah Jetski</h1>
-        <p className="text-muted-foreground">Daftarkan unit armada jetski baru untuk operasional outlet.</p>
-      </div>
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500">
+          MASTER DATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Tambah Jetski
+        </h1>
+        <p className="text-muted-foreground">
+          Daftarkan unit armada jetski baru untuk operasional outlet.
+        </p>
+      </PageHeader>
 
       <Button variant="outline" type="button" onClick={handleCancel}>
         <ArrowLeft className="size-4" /> Kembali ke Daftar Jetski
