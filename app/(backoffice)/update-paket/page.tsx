@@ -347,6 +347,7 @@ export default function UpdatePaketPage() {
         icon={<Receipt className="size-5 text-emerald-500" />}
         columns={columns}
         data={tableData}
+        getRowKey={(item) => item.request_id}
         isLoading={isLoading}
         showDateFilter
         dateKey="booking_date"
