@@ -44,12 +44,21 @@ import {
   type Booking,
 } from "@/lib/api-client"
 import { queryKeys } from "@/lib/query-keys"
-import { cn, formatRupiah, formatWibDateFull, formatWibTime } from "@/lib/utils"
+import {
+  cn,
+  formatRupiah,
+  formatWibDate,
+  formatWibDateFull,
+  formatWibTime,
+  getTodayWibDateString,
+} from "@/lib/utils"
 
 export default function CloseTransaksiPage() {
   const queryClient = useQueryClient()
   const user = useSessionUser()
+  const todayWib = useMemo(() => getTodayWibDateString(), [])
 
+  const [selectedDate, setSelectedDate] = useState<string>(() => getTodayWibDateString())
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
@@ -62,10 +71,10 @@ export default function CloseTransaksiPage() {
   const [planPaymentNotes, setPlanPaymentNotes] = useState("")
   const [isSubmittingPlan, setIsSubmittingPlan] = useState(false)
 
-  // 1. Fetch data closing hari ini untuk kasir
+  // 1. Fetch data closing untuk kasir pada tanggal yang dipilih
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: queryKeys.closing.cashierToday,
-    queryFn: getTodayClosingCashier,
+    queryKey: queryKeys.closing.cashierByDate(selectedDate),
+    queryFn: () => getTodayClosingCashier(selectedDate),
   })
 
   // 2. Filter booking yang belum selesai (bukan COMPLETED dan bukan CANCELLED)
@@ -135,7 +144,11 @@ export default function CloseTransaksiPage() {
 
   // 3. Mutation submit closing ke Finance
   const submitMutation = useMutation({
-    mutationFn: () => submitClosingCashier({ notes: notes.trim() || undefined }),
+    mutationFn: () =>
+      submitClosingCashier({
+        date: selectedDate,
+        notes: notes.trim() || undefined,
+      }),
     onSuccess: (res) => {
       toast.success("Berhasil submit closing transaksi ke Finance!", {
         description: `Nomor Jurnal: ${res.journal_number}`,
@@ -153,6 +166,7 @@ export default function CloseTransaksiPage() {
   const journal = data?.journal
   const isSubmitted = Boolean(data?.is_submitted && journal)
   const isApproved = journal?.status === "APPROVED"
+  const isPastDate = selectedDate < todayWib
 
   const handleOpenDetail = (booking: Booking) => {
     setSelectedBooking(booking)
@@ -331,15 +345,58 @@ export default function CloseTransaksiPage() {
       {/* Header Halaman */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Close Transaksi (Kasir)
-          </h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Close Transaksi (Kasir)
+            </h1>
+            {isPastDate && (
+              <Badge
+                variant="outline"
+                className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs font-semibold"
+              >
+                Tanggal Lampau (Backdated)
+              </Badge>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">
-            Rekapitulasi seluruh reservasi & transaksi hari ini untuk diserahkan ke tim Finance.
+            Rekapitulasi seluruh reservasi & transaksi harian untuk diserahkan ke tim Finance.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-lg border bg-card px-2.5 py-1 shadow-xs">
+            <CalendarBlank className="size-4 text-muted-foreground shrink-0" />
+            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+              Tanggal Closing:
+            </span>
+            <Input
+              type="date"
+              value={selectedDate}
+              max={todayWib}
+              onChange={(e) => {
+                const val = e.target.value
+                if (!val) return
+                if (val > todayWib) {
+                  toast.error("Tidak dapat memilih tanggal masa depan untuk closing transaksi.")
+                  return
+                }
+                setSelectedDate(val)
+              }}
+              className="h-7 w-[142px] border-0 bg-transparent px-1 py-0 font-mono text-xs font-semibold focus-visible:ring-0"
+            />
+            {selectedDate !== todayWib && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectedDate(todayWib)}
+                className="h-6 px-2 text-[11px]"
+              >
+                Hari Ini
+              </Button>
+            )}
+          </div>
+
           <Button
             variant="outline"
             size="sm"
@@ -358,13 +415,15 @@ export default function CloseTransaksiPage() {
         isApproved ? (
           <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200">
             <CheckCircle className="size-5 text-emerald-600 dark:text-emerald-400" />
-            <AlertTitle className="font-semibold">Closing Hari Ini Telah Disetujui (Closed)</AlertTitle>
+            <AlertTitle className="font-semibold">
+              Closing Tanggal {formatWibDateFull(data?.date || selectedDate)} Telah Disetujui (Closed)
+            </AlertTitle>
             <AlertDescription className="text-xs sm:text-sm mt-1">
               Nomor Jurnal: <strong className="font-mono">{journal.journal_number}</strong>. Telah
               diverifikasi dan disetujui oleh Finance (
               <strong>{journal.approver?.user_name || "Tim Finance"}</strong>) pada{" "}
-              {journal.approved_at ? formatWibTime(journal.approved_at) : "-"}. Transaksi hari ini
-              telah terkunci.
+              {journal.approved_at ? formatWibTime(journal.approved_at) : "-"}. Transaksi pada
+              tanggal ini telah terkunci.
             </AlertDescription>
           </Alert>
         ) : (
@@ -381,10 +440,13 @@ export default function CloseTransaksiPage() {
       ) : (
         <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
           <WarningCircle className="size-5 text-amber-600 dark:text-amber-400" />
-          <AlertTitle className="font-semibold">Belum Disubmit ke Finance</AlertTitle>
+          <AlertTitle className="font-semibold">
+            Belum Disubmit ke Finance ({formatWibDateFull(data?.date || selectedDate)})
+          </AlertTitle>
           <AlertDescription className="text-xs sm:text-sm mt-1">
-            Transaksi hari ini belum ditutup (*closing*). Silakan periksa daftar reservasi di bawah, lalu
-            klik tombol <strong>Submit to Finance</strong> untuk menyerahkan rekapitulasi harian.
+            Transaksi untuk tanggal <strong>{formatWibDateFull(data?.date || selectedDate)}</strong>{" "}
+            belum ditutup (*closing*). Silakan periksa daftar reservasi di bawah, lalu klik tombol{" "}
+            <strong>Submit to Finance</strong> untuk menyerahkan rekapitulasi.
           </AlertDescription>
         </Alert>
       )}
@@ -408,7 +470,7 @@ export default function CloseTransaksiPage() {
                   <span>{uncompletedPartnerBookings.length} Booking Customer Partner Dapat Diatur Plan Payment:</span>
                 </div>
                 <p className="text-[11px] text-purple-800 dark:text-purple-300">
-                  Untuk menghindari transaksi gantung, tentukan tanggal <strong>Plan Payment</strong> agar reservasi dipindahkan ke tanggal rencana bayar dan closing kasir hari ini dapat dilanjutkan.
+                  Untuk menghindari transaksi gantung, tentukan tanggal <strong>Plan Payment</strong> agar reservasi dipindahkan ke tanggal rencana bayar dan closing kasir dapat dilanjutkan.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {uncompletedPartnerBookings.map((pb) => {
@@ -463,7 +525,7 @@ export default function CloseTransaksiPage() {
       <MetricCardGrid className="grid-cols-1 md:grid-cols-3">
         <MetricCard
           title="Tanggal Transaksi"
-          value={formatWibDateFull(data?.date || new Date().toISOString())}
+          value={formatWibDateFull(data?.date || selectedDate)}
           icon={<CalendarBlank className="size-5" />}
           description={`Kasir: ${user?.user_name ?? "User"} (${user?.role_name ?? "Kasir"})`}
         />
@@ -486,7 +548,7 @@ export default function CloseTransaksiPage() {
         />
       </MetricCardGrid>
 
-      {/* DataTable Reservasi Hari Ini */}
+      {/* DataTable Reservasi */}
       {isError ? (
         <Alert variant="destructive">
           <WarningCircle className="size-5" />
@@ -497,8 +559,8 @@ export default function CloseTransaksiPage() {
         </Alert>
       ) : (
         <DataTable<Booking>
-          title="Daftar Reservasi Hari Ini"
-          description="Hanya menampilkan data booking untuk tanggal hari ini"
+          title={`Daftar Reservasi (${formatWibDateFull(data?.date || selectedDate)})`}
+          description="Menampilkan data booking sesuai tanggal operasional yang dipilih"
           badgeCount={`${data?.bookings?.length ?? 0} Booking`}
           columns={columns}
           data={data?.bookings ?? []}
@@ -508,7 +570,7 @@ export default function CloseTransaksiPage() {
             `${b.booking_number} ${b.customer?.customer_name ?? ""} ${b.customer?.phone_number ?? ""}`
           }
           emptyTitle="Tidak ada transaksi reservasi"
-          emptyDescription="Tidak ada data reservasi untuk tanggal hari ini."
+          emptyDescription="Tidak ada data reservasi untuk tanggal yang dipilih."
           pageSize={10}
         />
       )}
@@ -588,8 +650,8 @@ export default function CloseTransaksiPage() {
               Konfirmasi Submit Closing Transaksi
             </DialogTitle>
             <DialogDescription>
-              Pastikan seluruh transaksi reservasi dan pembayaran hari ini telah sesuai sebelum
-              diserahkan ke tim Finance.
+              Pastikan seluruh transaksi reservasi dan pembayaran pada tanggal yang dipilih telah
+              sesuai sebelum diserahkan ke tim Finance.
             </DialogDescription>
           </DialogHeader>
 
@@ -598,7 +660,7 @@ export default function CloseTransaksiPage() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Tanggal:</span>
                 <span className="font-medium">
-                  {formatWibDateFull(data?.date || new Date().toISOString())}
+                  {formatWibDateFull(data?.date || selectedDate)}
                 </span>
               </div>
               <div className="flex justify-between">

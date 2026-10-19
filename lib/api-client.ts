@@ -1818,16 +1818,22 @@ export type ClosingFinanceData = {
   total_transactions: number
 }
 
-export function getTodayClosingCashier() {
-  return apiGet<ClosingCashierData>("/backoffice/closing/today/cashier")
+export function getTodayClosingCashier(date?: string) {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : ""
+  return apiGet<ClosingCashierData>(`/backoffice/closing/today/cashier${qs}`)
 }
 
-export function submitClosingCashier(data?: { notes?: string; outlet_id?: number | null }) {
+export function submitClosingCashier(data?: {
+  date?: string
+  notes?: string
+  outlet_id?: number | null
+}) {
   return apiPost<Journal>("/backoffice/closing/submit", data ?? {})
 }
 
-export function getTodayClosingFinance() {
-  return apiGet<ClosingFinanceData>("/backoffice/closing/today/finance")
+export function getTodayClosingFinance(date?: string) {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : ""
+  return apiGet<ClosingFinanceData>(`/backoffice/closing/today/finance${qs}`)
 }
 
 export function approveClosingFinance(journalId: number) {
