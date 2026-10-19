@@ -763,6 +763,19 @@ export type BookingCrew = {
   pilot_drone_parasailing?: PilotDroneParasailing | null
 }
 
+export type TransactionAction = {
+  transaction_action_id: number
+  action_number: string
+  entity_type: string
+  entity_id: number
+  action_type: string
+  amount?: number | null
+  reason: string
+  created_at: string
+  created_by?: number | null
+  creator?: User | null
+}
+
 export type Booking = {
   booking_id: number
   booking_number: string
@@ -787,6 +800,8 @@ export type Booking = {
   payments?: Payment[]
   jetski_operations?: JetskiOperation[]
   parasailing_operations?: ParasailingOperation[]
+  transaction_actions?: TransactionAction[]
+  activity_logs?: SystemActivityLog[]
   created_at?: string
   created_by?: number | null
   creator?: User | null
@@ -1086,6 +1101,58 @@ export function checkOutParasailing(input: ParasailingCheckOutReq) {
 
 export function swapJetski(input: SwapJetskiReq) {
   return apiPost<{ old_operation: JetskiOperation; new_operation: JetskiOperation }>("/backoffice/operations/jetski/swap", input)
+}
+
+export type UndoOperationReq = {
+  booking_id?: number
+  jetski_operation_id?: number
+  parasailing_operation_id?: number
+  service_type?: "ALL" | "JETSKI" | "PARASAILING"
+  reason: string
+}
+
+export function undoCheckInOperation(input: UndoOperationReq) {
+  return apiPost<{
+    booking_id: number
+    undone_jetski_count: number
+    undone_parasailing_count: number
+    reason: string
+  }>("/backoffice/operations/jetski/undo-checkin", input)
+}
+
+export function undoCheckOutOperation(input: UndoOperationReq) {
+  return apiPost<{
+    booking_id: number
+    reopened_jetski_count: number
+    reopened_parasailing_count: number
+    reason: string
+  }>("/backoffice/operations/jetski/undo-checkout", input)
+}
+
+export function undoCheckInJetski(input: UndoOperationReq) {
+  return undoCheckInOperation({ ...input, service_type: input.service_type || "JETSKI" })
+}
+
+export function undoCheckOutJetski(input: UndoOperationReq) {
+  return undoCheckOutOperation({ ...input, service_type: input.service_type || "JETSKI" })
+}
+
+export function undoCheckInParasailing(input: UndoOperationReq) {
+  return apiPost<{
+    booking_id: number
+    undone_jetski_count: number
+    undone_parasailing_count: number
+    reason: string
+  }>("/backoffice/operations/parasailing/undo-checkin", input)
+}
+
+export function undoCheckOutParasailing(input: UndoOperationReq) {
+  return apiPost<{
+    booking_id: number
+    reopened_jetski_count: number
+    reopened_parasailing_count: number
+    reason: string
+  }>("/backoffice/operations/parasailing/undo-checkout", input)
 }
 
 export type ExtendBookingInput = {

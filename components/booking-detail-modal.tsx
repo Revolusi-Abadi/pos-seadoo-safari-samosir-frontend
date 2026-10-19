@@ -2,6 +2,7 @@
 
 import {
   AirplaneTilt,
+  ArrowCounterClockwise,
   Calendar,
   CheckCircle,
   Clock,
@@ -22,7 +23,7 @@ import {
   Waves,
   X,
 } from "@phosphor-icons/react"
-import { useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,10 +35,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { PermissionGate } from "@/components/permission-gate"
 import { CancelBookingDialog } from "@/components/cancel-booking-dialog"
-import { type Booking, type Payment } from "@/lib/api-client"
+import {
+  ApiError,
+  getBookingById,
+  undoCheckInOperation,
+  undoCheckOutOperation,
+  type Booking,
+  type Payment,
+} from "@/lib/api-client"
 import { cn, formatRupiah, formatWibDate, formatWibDateFull, formatWibTime, formatWibDateTimeFull, isDroneFORate } from "@/lib/utils"
 import { computeBookingPaymentBreakdown } from "@/app/(backoffice)/pembayaran/page"
 
@@ -54,17 +63,91 @@ interface BookingDetailModalProps {
 export function BookingDetailModal({
   open,
   onOpenChange,
-  booking,
+  booking: bookingProp,
   onOpenEdit,
   onDeleted,
   onUpdated,
   hidePricing = false,
 }: BookingDetailModalProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [undoMode, setUndoMode] = useState<"CHECKIN" | "CHECKOUT" | null>(null)
+  const [undoReason, setUndoReason] = useState("")
+  const [isUndoing, setIsUndoing] = useState(false)
+  const [freshBooking, setFreshBooking] = useState<Booking | null>(null)
+
+  useEffect(() => {
+    if (!open || !bookingProp?.booking_id) {
+      setFreshBooking(null)
+      setUndoMode(null)
+      setUndoReason("")
+      return
+    }
+    let active = true
+    getBookingById(bookingProp.booking_id)
+      .then((res) => {
+        if (active && res) {
+          setFreshBooking(res)
+        }
+      })
+      .catch(() => {
+        // Fallback ke prop booking jika gagal memuat detail terbaru
+      })
+    return () => {
+      active = false
+    }
+  }, [open, bookingProp?.booking_id, bookingProp?.status, bookingProp?.updated_at])
+
+  const booking =
+    freshBooking && bookingProp && freshBooking.booking_id === bookingProp.booking_id
+      ? {
+          ...bookingProp,
+          ...freshBooking,
+          transaction_actions: freshBooking.transaction_actions ?? bookingProp.transaction_actions,
+          activity_logs: freshBooking.activity_logs ?? bookingProp.activity_logs,
+        }
+      : bookingProp
 
   if (!booking) return null
 
   const isDeletable = (booking.status as string) !== "IN_USE" && (booking.status as string) !== "CANCELLED"
+  const canUndoCheckIn = booking.status === "CHECKED_IN"
+  const canUndoCheckOut = booking.status === "COMPLETED" || booking.status === "UNSETTLED"
+
+  async function handleConfirmUndo(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!booking || !undoMode) return
+    if (undoReason.trim().length < 3) {
+      toast.error("Alasan wajib diisi minimal 3 karakter.")
+      return
+    }
+    setIsUndoing(true)
+    try {
+      if (undoMode === "CHECKIN") {
+        await undoCheckInOperation({
+          booking_id: booking.booking_id,
+          service_type: "ALL",
+          reason: undoReason.trim(),
+        })
+        toast.success(`Check-in booking ${booking.booking_number.slice(-7)} berhasil dibatalkan!`)
+      } else {
+        await undoCheckOutOperation({
+          booking_id: booking.booking_id,
+          service_type: "ALL",
+          reason: undoReason.trim(),
+        })
+        toast.success(`Check-out booking ${booking.booking_number.slice(-7)} berhasil dibatalkan!`)
+      }
+      setUndoMode(null)
+      setUndoReason("")
+      onOpenChange(false)
+      onUpdated?.()
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal memproses pembatalan operasional."
+      toast.error(msg)
+    } finally {
+      setIsUndoing(false)
+    }
+  }
 
   const breakdown = computeBookingPaymentBreakdown(booking)
   const isFlexible = booking.notes?.includes("[FLEKSIBEL]") ?? false
@@ -782,11 +865,11 @@ export function BookingDetailModal({
             </div>
           ) : null}
 
-          {/* Riwayat Pembuatan & Pembaruan Booking */}
-          <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2 text-xs">
+          {/* Riwayat Pembuatan, Pembaruan & Perjalanan Aktivitas Booking */}
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-3 text-xs">
             <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
               <Clock className="size-3.5 text-orange-500" />
-              <span>Riwayat Sistem & Jejak Audit</span>
+              <span>Riwayat Perjalanan / Aktivitas Booking & Jejak Audit</span>
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5 text-muted-foreground text-[11px]">
               <div className="rounded-lg bg-background/60 border border-border/50 p-2.5 space-y-1">
@@ -821,19 +904,376 @@ export function BookingDetailModal({
                 </span>
               </div>
             </div>
+
+            {/* Daftar Kronologis Aktivitas / Pembatalan pada Booking */}
+            {(() => {
+              const parseJsonSafe = (val: unknown): Record<string, any> | null => {
+                if (!val) return null
+                if (typeof val === "object") return val as Record<string, any>
+                if (typeof val === "string") {
+                  try {
+                    return JSON.parse(val)
+                  } catch {
+                    return null
+                  }
+                }
+                return null
+              }
+
+              type JourneyEntry = {
+                id: string
+                code: string
+                label: string
+                tone: "rose" | "amber" | "emerald" | "blue" | "slate"
+                createdAt: string
+                operatorName: string
+                reason?: string
+                statusChange?: string
+                unitSummary?: string
+              }
+
+              const normalizeJourneyCode = (raw?: string | null): string => {
+                const upper = (raw || "").trim().toUpperCase()
+                switch (upper) {
+                  case "RENTAL_UNDO_CHECKIN":
+                  case "RENTAL_UNDO_CHECK_IN":
+                  case "UNDO_CHECKIN":
+                  case "UNDO_CHECK_IN":
+                    return "RENTAL_UNDO_CHECK_IN"
+                  case "RENTAL_UNDO_CHECKOUT":
+                  case "RENTAL_UNDO_CHECK_OUT":
+                  case "UNDO_CHECKOUT":
+                  case "UNDO_CHECK_OUT":
+                    return "RENTAL_UNDO_CHECK_OUT"
+                  case "BOOKING_CANCEL":
+                  case "CANCEL":
+                  case "VOID":
+                    return "BOOKING_CANCEL"
+                  case "RENTAL_START":
+                  case "OPERATION_CHECKIN":
+                    return "RENTAL_START"
+                  case "RENTAL_FINISH":
+                  case "OPERATION_CHECKOUT":
+                    return "RENTAL_FINISH"
+                  default:
+                    return upper
+                }
+              }
+
+              const getJourneyMeta = (
+                canonicalCode: string
+              ): { label: string; tone: JourneyEntry["tone"] } => {
+                switch (canonicalCode) {
+                  case "RENTAL_UNDO_CHECK_IN":
+                    return { label: "Batal Check-In Operasional", tone: "rose" }
+                  case "RENTAL_UNDO_CHECK_OUT":
+                    return { label: "Batal Check-Out Operasional", tone: "amber" }
+                  case "BOOKING_CANCEL":
+                    return { label: "Pembatalan Reservasi", tone: "rose" }
+                  case "BOOKING_DELETE":
+                    return { label: "Penghapusan Reservasi", tone: "rose" }
+                  case "BOOKING_CONFIRM":
+                    return { label: "Konfirmasi Reservasi", tone: "emerald" }
+                  case "BOOKING_UPDATE":
+                    return { label: "Perubahan Jadwal / Data Reservasi", tone: "blue" }
+                  case "BOOKING_CREATE":
+                    return { label: "Reservasi Dibuat", tone: "emerald" }
+                  case "BOOKING_EXTEND":
+                    return { label: "Perpanjangan Durasi Sewa (Extra Time)", tone: "blue" }
+                  case "RENTAL_START":
+                    return { label: "Check-In Operasional Dimulai", tone: "emerald" }
+                  case "RENTAL_FINISH":
+                    return { label: "Check-Out Operasional Selesai", tone: "emerald" }
+                  case "RENTAL_SWAP_UNIT":
+                    return { label: "Pergantian Unit Armada (Swap Unit)", tone: "amber" }
+                  default: {
+                    const fallbackLabel = canonicalCode
+                      .toLowerCase()
+                      .replace(/_/g, " ")
+                      .replace(/\b\w/g, (ch) => ch.toUpperCase())
+                    return { label: fallbackLabel || "Aktivitas Sistem", tone: "slate" }
+                  }
+                }
+              }
+
+              const entries: JourneyEntry[] = []
+              const rawLogs = booking.activity_logs || []
+              const rawActions = booking.transaction_actions || []
+
+              for (const lg of rawLogs) {
+                const canonicalCode = normalizeJourneyCode(lg.activity_code)
+                const meta = getJourneyMeta(canonicalCode)
+                const beforeObj = parseJsonSafe(lg.before_data)
+                const afterObj = parseJsonSafe(lg.after_data)
+                const opFromAfter = afterObj?.operator?.user_name || afterObj?.operator?.username
+                const opFromBefore = beforeObj?.operator?.user_name || beforeObj?.operator?.username
+                const operatorName =
+                  lg.user?.user_name ||
+                  lg.user?.username ||
+                  opFromAfter ||
+                  opFromBefore ||
+                  booking.updater?.user_name ||
+                  booking.creator?.user_name ||
+                  "Petugas POS"
+
+                const reason =
+                  typeof afterObj?.reason === "string" && afterObj.reason.trim()
+                    ? afterObj.reason.trim()
+                    : undefined
+
+                const beforeStatus = beforeObj?.booking_status || beforeObj?.status
+                const afterStatus = afterObj?.booking_status || afterObj?.status
+                const statusChange =
+                  beforeStatus && afterStatus && beforeStatus !== afterStatus
+                    ? `${beforeStatus} → ${afterStatus}`
+                    : undefined
+
+                let unitSummary: string | undefined
+                if (Array.isArray(beforeObj?.units) && Array.isArray(afterObj?.units) && afterObj.units.length > 0) {
+                  const parts: string[] = []
+                  for (let i = 0; i < afterObj.units.length; i++) {
+                    const uBefore = beforeObj.units[i]
+                    const uAfter = afterObj.units[i]
+                    if (uAfter) {
+                      const uName = uAfter.jetski_name || uAfter.jetski_code || `Unit #${uAfter.jetski_id}`
+                      const stPart =
+                        uBefore?.status && uAfter.status && uBefore.status !== uAfter.status
+                          ? `${uBefore.status} → ${uAfter.status}`
+                          : uAfter.status
+                      const hmPart =
+                        uBefore?.hour_meter !== undefined &&
+                        uAfter.hour_meter !== undefined &&
+                        uBefore.hour_meter !== uAfter.hour_meter
+                          ? `HM: ${uBefore.hour_meter} → ${uAfter.hour_meter}`
+                          : uAfter.hour_meter !== undefined
+                          ? `HM: ${uAfter.hour_meter}`
+                          : ""
+                      parts.push([uName, stPart, hmPart].filter(Boolean).join(" · "))
+                    }
+                  }
+                  if (parts.length > 0) {
+                    unitSummary = parts.join(" | ")
+                  }
+                }
+
+                entries.push({
+                  id: `log-${lg.log_id}`,
+                  code: canonicalCode,
+                  label: meta.label,
+                  tone: meta.tone,
+                  createdAt: lg.created_at,
+                  operatorName,
+                  reason,
+                  statusChange,
+                  unitSummary,
+                })
+              }
+
+              // Fallback untuk TransactionAction yang belum memiliki pasangan di activity_logs
+              for (const act of rawActions) {
+                const canonicalCode = normalizeJourneyCode(act.action_type)
+                const meta = getJourneyMeta(canonicalCode)
+                const actReason = act.reason?.trim() || undefined
+                const actTime = new Date(act.created_at).getTime()
+
+                const matchingEntry = entries.find((e) => {
+                  if (e.code !== canonicalCode) return false
+                  const timeDiff = Math.abs(new Date(e.createdAt).getTime() - actTime)
+                  if (timeDiff <= 30000) return true
+                  if (actReason && e.reason && e.reason.trim() === actReason && timeDiff <= 120000) {
+                    return true
+                  }
+                  return false
+                })
+
+                if (matchingEntry) {
+                  if (!matchingEntry.reason && actReason) {
+                    matchingEntry.reason = actReason
+                  }
+                  continue
+                }
+
+                entries.push({
+                  id: `act-${act.transaction_action_id}`,
+                  code: canonicalCode,
+                  label: meta.label,
+                  tone: meta.tone,
+                  createdAt: act.created_at,
+                  operatorName:
+                    act.creator?.user_name ||
+                    act.creator?.username ||
+                    booking.updater?.user_name ||
+                    booking.creator?.user_name ||
+                    "Petugas POS",
+                  reason: actReason,
+                })
+              }
+
+              entries.sort(
+                (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+              )
+
+              if (entries.length === 0) return null
+
+              return (
+                <div className="space-y-2 pt-1 border-t border-border/60">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Daftar Aktivitas & Riwayat Pembatalan ({entries.length})
+                  </span>
+                  <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                    {entries.map((item) => (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          "rounded-lg border p-2.5 text-[11px] space-y-1",
+                          item.tone === "rose"
+                            ? "border-rose-500/35 bg-rose-500/5"
+                            : item.tone === "amber"
+                            ? "border-amber-500/35 bg-amber-500/5"
+                            : item.tone === "emerald"
+                            ? "border-emerald-500/30 bg-emerald-500/5"
+                            : item.tone === "blue"
+                            ? "border-sky-500/30 bg-sky-500/5"
+                            : "border-border/60 bg-background/70"
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "font-mono text-[10px] px-1.5 py-0 font-bold",
+                                item.tone === "rose"
+                                  ? "border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/10"
+                                  : item.tone === "amber"
+                                  ? "border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10"
+                                  : item.tone === "emerald"
+                                  ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                                  : item.tone === "blue"
+                                  ? "border-sky-500/40 text-sky-700 dark:text-sky-300 bg-sky-500/10"
+                                  : "border-border text-muted-foreground"
+                              )}
+                            >
+                              {item.code}
+                            </Badge>
+                            <span className="font-bold text-foreground">{item.label}</span>
+                          </div>
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            {formatWibDateTimeFull(item.createdAt)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <User className="size-3 text-orange-500 shrink-0" />
+                            <span>Petugas:</span>
+                            <strong className="text-foreground">{item.operatorName}</strong>
+                          </span>
+                          {item.statusChange ? (
+                            <span className="font-mono text-[10px] text-foreground bg-muted/60 px-1.5 py-0.5 rounded">
+                              Status: {item.statusChange}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {item.unitSummary ? (
+                          <p className="text-[10px] font-mono text-muted-foreground">
+                            Armada: <span className="text-foreground font-semibold">{item.unitSummary}</span>
+                          </p>
+                        ) : null}
+
+                        {item.reason ? (
+                          <p className="text-[11px] text-foreground bg-background/80 border border-border/50 rounded px-2 py-1 mt-0.5">
+                            <span className="font-semibold text-muted-foreground">Alasan: </span>
+                            <span>{item.reason}</span>
+                          </p>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })()}
           </div>
 
           {/* Catatan Booking */}
           {booking.notes ? (
             <div className="rounded-lg border border-border bg-muted/20 p-2.5 text-[11px] text-muted-foreground">
               <span className="font-semibold text-foreground block mb-0.5">Catatan Reservasi:</span>
-              <p>{booking.notes.replace("[EDIT_UNLOCKED]", "").trim() || "-"}</p>
+              <p className="whitespace-pre-line">{booking.notes.replace("[EDIT_UNLOCKED]", "").trim() || "-"}</p>
             </div>
+          ) : null}
+
+          {/* Form Konfirmasi Inline Batal Check-In / Batal Check-Out */}
+          {undoMode ? (
+            <form
+              onSubmit={handleConfirmUndo}
+              className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2.5 text-xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <ArrowCounterClockwise className="size-4" weight="bold" />
+                  <span>
+                    {undoMode === "CHECKIN"
+                      ? "Konfirmasi Batal Check-In (Kembalikan ke Antrean)"
+                      : "Konfirmasi Batal Check-Out (Buka Kembali Sesi Aktif)"}
+                  </span>
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-700 dark:text-amber-300/90">
+                {undoMode === "CHECKIN"
+                  ? "Status armada akan dikembalikan ke AVAILABLE dan status booking kembali menjadi CONFIRMED."
+                  : "Sesi operasional akan dibuka kembali (IN_USE) dan Hour Meter dikembalikan ke angka awal (hanya berlaku di hari yang sama sebelum closing)."}
+              </p>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-foreground">
+                  Alasan Pembatalan (minimal 3 karakter) *
+                </label>
+                <Input
+                  value={undoReason}
+                  onChange={(e) => setUndoReason(e.target.value)}
+                  placeholder="Contoh: Salah klik booking / koreksi Hour Meter..."
+                  required
+                  className="h-8 text-xs bg-background"
+                  autoFocus
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setUndoMode(null)
+                    setUndoReason("")
+                  }}
+                  className="h-7 text-xs"
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isUndoing || undoReason.trim().length < 3}
+                  className={cn(
+                    "h-7 text-xs text-white font-semibold gap-1 cursor-pointer",
+                    undoMode === "CHECKIN"
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-amber-600 hover:bg-amber-700"
+                  )}
+                >
+                  {isUndoing ? <Spinner className="size-3.5" /> : <ArrowCounterClockwise className="size-3.5" />}
+                  <span>
+                    {undoMode === "CHECKIN" ? "Konfirmasi Batal Check-In" : "Konfirmasi Batal Check-Out"}
+                  </span>
+                </Button>
+              </div>
+            </form>
           ) : null}
         </div>
 
         <DialogFooter className="gap-2 pt-2 flex flex-col sm:flex-row justify-between items-center">
-          <div>
+          <div className="flex flex-wrap items-center gap-1.5">
             {isDeletable ? (
               <PermissionGate permission="AUTH_VOID">
                 <Button
@@ -845,6 +1285,42 @@ export function BookingDetailModal({
                 >
                   <Trash className="size-4" />
                   <span>Hapus Booking</span>
+                </Button>
+              </PermissionGate>
+            ) : null}
+
+            {canUndoCheckIn && !undoMode ? (
+              <PermissionGate permission="OPERATION_EXECUTE">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setUndoMode("CHECKIN")
+                    setUndoReason("")
+                  }}
+                  className="border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold gap-1.5 cursor-pointer"
+                >
+                  <ArrowCounterClockwise className="size-4" />
+                  <span>Batal Check-In</span>
+                </Button>
+              </PermissionGate>
+            ) : null}
+
+            {canUndoCheckOut && !undoMode ? (
+              <PermissionGate permission="OPERATION_EXECUTE">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setUndoMode("CHECKOUT")
+                    setUndoReason("")
+                  }}
+                  className="border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 font-semibold gap-1.5 cursor-pointer"
+                >
+                  <ArrowCounterClockwise className="size-4" />
+                  <span>Batal Check-Out</span>
                 </Button>
               </PermissionGate>
             ) : null}

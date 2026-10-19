@@ -90,6 +90,14 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   unit_price: "Harga Satuan",
   unit_price_snapshot: "Harga Satuan (Snapshot)",
   quantity: "Jumlah (Qty)",
+  booking_status: "Status Booking",
+  units: "Kondisi Unit Armada",
+  operator: "Petugas Pelaksana",
+  reason: "Alasan Pembatalan / Aksi",
+  undone_jetski_count: "Jumlah Unit Jetski Dibatalkan Check-In",
+  undone_parasailing_count: "Jumlah Sesi Parasailing Dibatalkan Check-In",
+  reopened_jetski_count: "Jumlah Unit Jetski Dibuka Kembali",
+  reopened_parasailing_count: "Jumlah Sesi Parasailing Dibuka Kembali",
 }
 
 const CURRENCY_KEYS = new Set([
@@ -347,6 +355,18 @@ export function generateAuditNarrativeStory(
   const target = entityCode ? `${entityType} #${entityCode}` : `${entityType} #${entityId || "-"}`
   const timeStr = formatWibDateTime(createdAt)
 
+  if (activityCode === "RENTAL_UNDO_CHECK_IN" || activityCode === "RENTAL_UNDO_CHECKIN") {
+    const reasonDiff = diffs.find((d) => d.key === "reason")
+    const reasonText = reasonDiff?.afterDisplay ? ` dengan alasan "${reasonDiff.afterDisplay}"` : ""
+    return `${actor} membatalkan Check-In operasional pada ${target} (${timeStr})${reasonText}.`
+  }
+
+  if (activityCode === "RENTAL_UNDO_CHECK_OUT" || activityCode === "RENTAL_UNDO_CHECKOUT") {
+    const reasonDiff = diffs.find((d) => d.key === "reason")
+    const reasonText = reasonDiff?.afterDisplay ? ` dengan alasan "${reasonDiff.afterDisplay}"` : ""
+    return `${actor} membatalkan Check-Out (membuka kembali sesi) pada ${target} (${timeStr})${reasonText}.`
+  }
+
   if (activityCode === "BOOKING_UPDATE" || (entityType === "BOOKING" && diffs.length > 0)) {
     const changedFields = diffs.map((d) => d.label)
     let detailsSnippet = ""
@@ -387,11 +407,11 @@ export function generateAuditNarrativeStory(
     return `${actor} membatalkan (VOID) transaksi pembayaran ${target} (${timeStr}).`
   }
 
-  if (activityCode === "OPERATION_CHECKIN") {
+  if (activityCode === "OPERATION_CHECKIN" || activityCode === "RENTAL_START") {
     return `${actor} melakukan Check-In operasional untuk ${target} (${timeStr}).`
   }
 
-  if (activityCode === "OPERATION_CHECKOUT") {
+  if (activityCode === "OPERATION_CHECKOUT" || activityCode === "RENTAL_FINISH") {
     return `${actor} menyelesaikan (Check-Out) sesi operasional untuk ${target} (${timeStr}).`
   }
 

@@ -3,6 +3,7 @@
 import {
   AirplaneTilt,
   ArrowClockwise,
+  ArrowCounterClockwise,
   CalendarCheck,
   CheckCircle,
   Clock,
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { PermissionGate } from "@/components/permission-gate"
 import { type ColumnDef, DataTable } from "@/components/ui/data-table"
 import {
@@ -76,6 +78,8 @@ import {
   checkInParasailing,
   checkOutJetski,
   checkOutParasailing,
+  undoCheckInOperation,
+  undoCheckOutOperation,
   updateJetski,
   swapJetski,
   type Booking,
@@ -271,6 +275,13 @@ export default function OperasionalPage({
   const [extendMinutes, setExtendMinutes] = useState<number>(30)
   const [extendAmount, setExtendAmount] = useState<number>(750000)
   const [extendReason, setExtendReason] = useState<string>("Permintaan perpanjangan oleh customer")
+
+  // Undo Check-In & Undo Check-Out Modal States
+  const [undoCheckInModalOpen, setUndoCheckInModalOpen] = useState(false)
+  const [undoCheckOutModalOpen, setUndoCheckOutModalOpen] = useState(false)
+  const [selectedBookingForUndo, setSelectedBookingForUndo] = useState<Booking | null>(null)
+  const [undoReasonPreset, setUndoReasonPreset] = useState<string>("")
+  const [undoCustomReason, setUndoCustomReason] = useState<string>("")
 
   // 1. Muat Data Operasional Dinamis (Operations & Bookings) dan Master Data jika belum ada
   async function loadAllData(forceMaster = false) {
@@ -479,6 +490,44 @@ export default function OperasionalPage({
     }
     return activeSailingBookings
   }, [activeSailingBookings, sailingServiceFilter, operations])
+
+  // Sesi yang baru selesai (Check-Out) pada hari ini (WIB) untuk mendukung fitur Undo Check-Out
+  const completedTodayBookings = useMemo(() => {
+    const todayWib = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date())
+
+    const completedBookingIdsToday = new Set(
+      operations
+        .filter((op) => {
+          if (op.status !== "COMPLETED" || !op.booking_id) return false
+          if (type === "JETSKI" && op.service_type !== "JETSKI" && !op.jetski_id) return false
+          if (type === "PARASAILING" && op.service_type !== "PARASAILING") return false
+          const refDateStr = op.check_out_time || op.check_in_time
+          if (!refDateStr) return false
+          const d = new Date(refDateStr)
+          if (isNaN(d.getTime())) return false
+          const opDateWib = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Jakarta",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(d)
+          return opDateWib === todayWib
+        })
+        .map((op) => op.booking_id)
+    )
+
+    return activeBookings.filter(
+      (b) =>
+        b.status !== "CANCELLED" &&
+        completedBookingIdsToday.has(b.booking_id) &&
+        !operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
+    )
+  }, [activeBookings, operations, type])
 
   // Count ready bookings that are PAID or have DP
   const readyPaidBookingsCount = useMemo(() => {
@@ -1217,6 +1266,110 @@ export default function OperasionalPage({
     }
   }
 
+  const effectiveUndoReason =
+    undoReasonPreset === "LAINNYA"
+      ? undoCustomReason.trim()
+      : undoCustomReason.trim()
+        ? `${undoReasonPreset} — ${undoCustomReason.trim()}`
+        : undoReasonPreset.trim()
+  const isUndoReasonValid = effectiveUndoReason.length >= 3
+
+  // Buka Modal Konfirmasi Batal Check-In
+  function handleOpenUndoCheckIn(booking: Booking) {
+    setSelectedBookingForUndo(booking)
+    setUndoReasonPreset("Salah klik booking / unit oleh petugas")
+    setUndoCustomReason("")
+    setUndoCheckInModalOpen(true)
+  }
+
+  // Eksekusi Batal Check-In
+  async function handleSubmitUndoCheckIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedBookingForUndo) return
+
+    const finalReason =
+      undoReasonPreset === "LAINNYA"
+        ? undoCustomReason.trim()
+        : undoCustomReason.trim()
+          ? `${undoReasonPreset} — ${undoCustomReason.trim()}`
+          : undoReasonPreset.trim()
+
+    if (finalReason.length < 3) {
+      toast.error("Alasan pembatalan check-in wajib diisi (minimal 3 karakter).")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await undoCheckInOperation({
+        booking_id: selectedBookingForUndo.booking_id,
+        service_type: type,
+        reason: finalReason,
+      })
+
+      toast.success(
+        `Check-in untuk booking ${selectedBookingForUndo.booking_number.slice(-7)} berhasil dibatalkan!`,
+        { description: "Armada telah dikembalikan ke status Available dan booking kembali ke antrean." }
+      )
+      setUndoCheckInModalOpen(false)
+      setSelectedBookingForUndo(null)
+      loadAllData()
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal membatalkan check-in."
+      toast.error(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Buka Modal Konfirmasi Batal Check-Out
+  function handleOpenUndoCheckOut(booking: Booking) {
+    setSelectedBookingForUndo(booking)
+    setUndoReasonPreset("Salah klik unit / booking saat check-out")
+    setUndoCustomReason("")
+    setUndoCheckOutModalOpen(true)
+  }
+
+  // Eksekusi Batal Check-Out
+  async function handleSubmitUndoCheckOut(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedBookingForUndo) return
+
+    const finalReason =
+      undoReasonPreset === "LAINNYA"
+        ? undoCustomReason.trim()
+        : undoCustomReason.trim()
+          ? `${undoReasonPreset} — ${undoCustomReason.trim()}`
+          : undoReasonPreset.trim()
+
+    if (finalReason.length < 3) {
+      toast.error("Alasan pembatalan check-out wajib diisi (minimal 3 karakter).")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await undoCheckOutOperation({
+        booking_id: selectedBookingForUndo.booking_id,
+        service_type: type,
+        reason: finalReason,
+      })
+
+      toast.success(
+        `Check-out untuk booking ${selectedBookingForUndo.booking_number.slice(-7)} berhasil dibatalkan!`,
+        { description: "Sesi operasional kembali aktif (IN_USE) dan metrik armada siap dikoreksi." }
+      )
+      setUndoCheckOutModalOpen(false)
+      setSelectedBookingForUndo(null)
+      loadAllData()
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal membatalkan check-out."
+      toast.error(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   // Definisi Kolom Tabel Antrean Booking (Mode Tabel)
   const antreanColumns: ColumnDef<Booking>[] = [
     {
@@ -1440,8 +1593,18 @@ export default function OperasionalPage({
           <PermissionGate permission="OPERATION_EXECUTE">
             <Button
               size="sm"
+              variant="outline"
+              onClick={() => handleOpenUndoCheckIn(b)}
+              className="border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold gap-1 text-xs h-8 cursor-pointer"
+              title="Batalkan Check-In & kembalikan unit ke Available"
+            >
+              <ArrowCounterClockwise className="size-3.5" />
+              <span>Batal Check-In</span>
+            </Button>
+            <Button
+              size="sm"
               onClick={() => handleOpenCheckOutBooking(b)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs h-8"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs h-8 cursor-pointer"
             >
               <CheckCircle className="size-3.5" /> Check-Out
             </Button>
@@ -2146,14 +2309,14 @@ export default function OperasionalPage({
                       <Button
                         size="sm"
                         onClick={() => handleOpenCheckOutBooking(b)}
-                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs shadow-xs"
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1 text-xs shadow-xs cursor-pointer"
                       >
                         <CheckCircle className="size-3.5" />
                         <span>Check-Out (Selesai)</span>
                       </Button>
                     </PermissionGate>
 
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5">
                       <Button
                         size="sm"
                         variant="outline"
@@ -2161,7 +2324,7 @@ export default function OperasionalPage({
                           setSelectedBookingForDetail(b)
                           setDetailModalOpen(true)
                         }}
-                        className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                        className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50 cursor-pointer"
                       >
                         <Eye className="size-3.5" />
                         <span>Detail</span>
@@ -2171,10 +2334,22 @@ export default function OperasionalPage({
                           size="sm"
                           variant="secondary"
                           onClick={() => handleOpenExtend(b)}
-                          className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50"
+                          className="w-full font-semibold gap-1 text-xs shadow-xs border border-border/50 cursor-pointer"
                         >
                           <Clock className="size-3.5" />
                           <span>Extend</span>
+                        </Button>
+                      </PermissionGate>
+                      <PermissionGate permission="OPERATION_EXECUTE">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenUndoCheckIn(b)}
+                          className="w-full font-semibold gap-1 text-xs shadow-xs border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                          title="Batalkan Check-In & kembalikan ke Antrean"
+                        >
+                          <ArrowCounterClockwise className="size-3.5" />
+                          <span>Batal</span>
                         </Button>
                       </PermissionGate>
                     </div>
@@ -2183,6 +2358,117 @@ export default function OperasionalPage({
               )
             }}
           />
+
+          {/* Riwayat Sesi Selesai Hari Ini (Mendukung Batal Check-Out / Koreksi Sesi) */}
+          {completedTodayBookings.length > 0 ? (
+            <Card className={cn(sectionCardClass, "border-border/80")}>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/60 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="size-5 text-emerald-500" weight="duotone" />
+                  <div>
+                    <CardTitle className="text-base font-bold text-foreground">
+                      Sesi Selesai Hari Ini (Riwayat Check-Out)
+                    </CardTitle>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Daftar sesi yang telah selesai (Check-Out) hari ini. Jika terjadi salah klik atau salah input Hour Meter, Anda dapat membuka kembali sesi selama unit belum dipakai tamu lain dan transaksi belum di-closing.
+                    </p>
+                  </div>
+                </div>
+                <CardAction>
+                  <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
+                    {completedTodayBookings.length} Selesai Hari Ini
+                  </Badge>
+                </CardAction>
+              </CardHeader>
+              <CardContent className="pt-3">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>No. Booking</TableHead>
+                      <TableHead>Nama Tamu</TableHead>
+                      <TableHead>Layanan Selesai</TableHead>
+                      <TableHead>Waktu Selesai</TableHead>
+                      <TableHead className="text-right">Aksi Koreksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {completedTodayBookings.map((b) => {
+                      const doneOps = operations.filter(
+                        (op) => op.booking_id === b.booking_id && op.status === "COMPLETED"
+                      )
+                      const doneJetskiCount = doneOps.filter(
+                        (op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)
+                      ).length
+                      const doneParasailingCount = doneOps.filter(
+                        (op) => op.service_type === "PARASAILING"
+                      ).length
+                      const lastCheckOut = doneOps.find((op) => op.check_out_time || op.end_time)
+
+                      return (
+                        <TableRow key={b.booking_id}>
+                          <TableCell className="font-mono font-semibold text-primary text-xs">
+                            {b.booking_number ? b.booking_number.slice(-7) : "-"}
+                          </TableCell>
+                          <TableCell className="font-medium text-foreground text-xs">
+                            {b.customer?.customer_name || "Tamu"}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {(type === "ALL" || type === "JETSKI") && doneJetskiCount > 0 ? (
+                                <Badge variant="jetski" size="sm">
+                                  <Waves className="size-3 mr-1" />
+                                  <span>{doneJetskiCount} Jetski</span>
+                                </Badge>
+                              ) : null}
+                              {(type === "ALL" || type === "PARASAILING") && doneParasailingCount > 0 ? (
+                                <Badge variant="parasailing" size="sm">
+                                  <Parachute className="size-3 mr-1" />
+                                  <span>{doneParasailingCount} Parasailing</span>
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {lastCheckOut?.check_out_time || lastCheckOut?.end_time
+                              ? `${formatWibTime(lastCheckOut.check_out_time || lastCheckOut.end_time)} WIB`
+                              : "-"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedBookingForDetail(b)
+                                  setDetailModalOpen(true)
+                                }}
+                                className="h-8 text-xs gap-1 font-semibold cursor-pointer"
+                              >
+                                <Eye className="size-3.5" />
+                                <span>Detail</span>
+                              </Button>
+                              <PermissionGate permission="OPERATION_EXECUTE">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenUndoCheckOut(b)}
+                                  className="h-8 text-xs gap-1 font-semibold border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                                  title="Batalkan Check-Out & buka kembali sesi aktif"
+                                >
+                                  <ArrowCounterClockwise className="size-3.5" />
+                                  <span>Batal Check-Out</span>
+                                </Button>
+                              </PermissionGate>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       )}
 
@@ -3089,12 +3375,183 @@ export default function OperasionalPage({
         </DialogContent>
       </Dialog>
 
+      {/* Dialog Konfirmasi Batal Check-In (Undo Check-In) */}
+      <Dialog open={undoCheckInModalOpen} onOpenChange={setUndoCheckInModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+              <ArrowCounterClockwise className="size-5" weight="bold" />
+              <span>Batalkan Check-In Operasional</span>
+            </DialogTitle>
+            <DialogDescription>
+              Anda akan membatalkan status check-in untuk booking{" "}
+              <strong className="font-mono text-foreground">{selectedBookingForUndo?.booking_number}</strong> (
+              {selectedBookingForUndo?.customer?.customer_name || "Tamu"}).
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmitUndoCheckIn} className="space-y-4">
+            <Alert className="border-amber-500/40 bg-amber-500/10 text-xs">
+              <WarningCircle className="size-4 text-amber-600 dark:text-amber-400" />
+              <AlertTitle className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                Dampak Pembatalan Check-In:
+              </AlertTitle>
+              <AlertDescription className="text-[11px] text-amber-700 dark:text-amber-300/90 space-y-1 mt-1">
+                <p>• Status unit armada dikembalikan menjadi <strong>AVAILABLE</strong>.</p>
+                <p>• Sesi berlayar aktif dihapus sehingga tidak mengotori laporan jam terbang kru.</p>
+                <p>• Booking kembali ke status <strong>CONFIRMED</strong> (Antrean) dan jadwalnya dapat diubah ulang.</p>
+              </AlertDescription>
+            </Alert>
+
+            <FieldGroup className="space-y-3">
+              <Field>
+                <FieldLabel htmlFor="undo_checkin_preset">Pilih Alasan Pembatalan *</FieldLabel>
+                <Select value={undoReasonPreset} onValueChange={(v) => setUndoReasonPreset(v || "")}>
+                  <SelectTrigger id="undo_checkin_preset">
+                    <SelectValue placeholder="Pilih alasan pembatalan check-in" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Salah klik booking / unit oleh petugas">
+                      Salah klik booking / unit oleh petugas
+                    </SelectItem>
+                    <SelectItem value="Cuaca buruk mendadak sebelum berlayar">
+                      Cuaca buruk mendadak sebelum berlayar
+                    </SelectItem>
+                    <SelectItem value="Kendala teknis armada saat akan berangkat">
+                      Kendala teknis armada saat akan berangkat
+                    </SelectItem>
+                    <SelectItem value="Tamu batal naik & meminta pindah jadwal (Reschedule)">
+                      Tamu batal naik & meminta pindah jadwal (Reschedule)
+                    </SelectItem>
+                    <SelectItem value="LAINNYA">Alasan lainnya (tulis manual)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="undo_checkin_custom">
+                  {undoReasonPreset === "LAINNYA" ? "Detail Alasan Wajib *" : "Catatan Tambahan (Opsional)"}
+                </FieldLabel>
+                <Textarea
+                  id="undo_checkin_custom"
+                  rows={2}
+                  value={undoCustomReason}
+                  onChange={(e) => setUndoCustomReason(e.target.value)}
+                  placeholder="Tuliskan keterangan alasan pembatalan check-in..."
+                  required={undoReasonPreset === "LAINNYA"}
+                  className="text-xs"
+                />
+              </Field>
+            </FieldGroup>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setUndoCheckInModalOpen(false)}>
+                Tutup
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={isSubmitting || !isUndoReasonValid}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 cursor-pointer"
+              >
+                {isSubmitting ? <Spinner className="size-4" /> : <ArrowCounterClockwise className="size-4" />}
+                <span>Konfirmasi Batal Check-In</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Konfirmasi Batal Check-Out (Undo Check-Out) */}
+      <Dialog open={undoCheckOutModalOpen} onOpenChange={setUndoCheckOutModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <ArrowCounterClockwise className="size-5" weight="bold" />
+              <span>Batalkan Check-Out (Buka Kembali Sesi)</span>
+            </DialogTitle>
+            <DialogDescription>
+              Anda akan membuka kembali sesi yang telah selesai untuk booking{" "}
+              <strong className="font-mono text-foreground">{selectedBookingForUndo?.booking_number}</strong> (
+              {selectedBookingForUndo?.customer?.customer_name || "Tamu"}).
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmitUndoCheckOut} className="space-y-4">
+            <Alert className="border-amber-500/40 bg-amber-500/10 text-xs">
+              <WarningCircle className="size-4 text-amber-600 dark:text-amber-400" />
+              <AlertTitle className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                Syarat & Dampak Batal Check-Out:
+              </AlertTitle>
+              <AlertDescription className="text-[11px] text-amber-700 dark:text-amber-300/90 space-y-1 mt-1">
+                <p>• Hanya diizinkan di hari yang sama sebelum <strong>Closing Transaksi</strong> kasir.</p>
+                <p>• Unit Jetski terkait belum dipakai berlayar oleh tamu berikutnya.</p>
+                <p>• Status sesi kembali menjadi <strong>IN_USE</strong> dan Hour Meter dikembalikan ke angka awal.</p>
+              </AlertDescription>
+            </Alert>
+
+            <FieldGroup className="space-y-3">
+              <Field>
+                <FieldLabel htmlFor="undo_checkout_preset">Pilih Alasan Batal Check-Out *</FieldLabel>
+                <Select value={undoReasonPreset} onValueChange={(v) => setUndoReasonPreset(v || "")}>
+                  <SelectTrigger id="undo_checkout_preset">
+                    <SelectValue placeholder="Pilih alasan batal check-out" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Salah klik unit / booking saat check-out">
+                      Salah klik unit / booking saat check-out
+                    </SelectItem>
+                    <SelectItem value="Koreksi input angka Hour Meter / BBM akhir">
+                      Koreksi input angka Hour Meter / BBM akhir
+                    </SelectItem>
+                    <SelectItem value="Tamu masih melanjutkan sesi berlayar di danau">
+                      Tamu masih melanjutkan sesi berlayar di danau
+                    </SelectItem>
+                    <SelectItem value="LAINNYA">Alasan lainnya (tulis manual)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="undo_checkout_custom">
+                  {undoReasonPreset === "LAINNYA" ? "Detail Alasan Wajib *" : "Catatan Tambahan (Opsional)"}
+                </FieldLabel>
+                <Textarea
+                  id="undo_checkout_custom"
+                  rows={2}
+                  value={undoCustomReason}
+                  onChange={(e) => setUndoCustomReason(e.target.value)}
+                  placeholder="Tuliskan keterangan alasan pembukaan kembali check-out..."
+                  required={undoReasonPreset === "LAINNYA"}
+                  className="text-xs"
+                />
+              </Field>
+            </FieldGroup>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setUndoCheckOutModalOpen(false)}>
+                Tutup
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting || !isUndoReasonValid}
+                className="bg-amber-600 hover:bg-amber-700 text-white font-semibold gap-1.5 cursor-pointer"
+              >
+                {isSubmitting ? <Spinner className="size-4" /> : <ArrowCounterClockwise className="size-4" />}
+                <span>Konfirmasi Batal Check-Out</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* POP-UP MODAL: DETAIL OPERASIONAL & RESERVASI LENGKAP */}
       <BookingDetailModal
         booking={selectedBookingForDetail}
         open={detailModalOpen}
         hidePricing={true}
         onDeleted={() => loadAllData()}
+        onUpdated={() => loadAllData()}
         onOpenChange={(open) => {
           setDetailModalOpen(open)
           if (!open) setSelectedBookingForDetail(null)
