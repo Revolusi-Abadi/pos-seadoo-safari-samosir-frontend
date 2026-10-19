@@ -68,6 +68,8 @@ export const queryKeys = {
     ] as const,
   closing: {
     cashierToday: ["closing", "today", "cashier"] as const,
+    cashierByDate: (date?: string) => ["closing", "today", "cashier", { date }] as const,
     financeToday: ["closing", "today", "finance"] as const,
+    financeByDate: (date?: string) => ["closing", "today", "finance", { date }] as const,
   },
 }

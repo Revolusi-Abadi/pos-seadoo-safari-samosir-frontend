@@ -1,13 +1,16 @@
 "use client"
 
+import { PageHeader } from "@/components/page-header"
 import {
   AirplaneTilt,
   CalendarCheck,
+  CaretDown,
   CheckCircle,
   Clock,
   CreditCard,
   CurrencyCircleDollar,
   Info,
+  MagnifyingGlass,
   Minus,
   Parachute,
   Percent,
@@ -150,8 +153,60 @@ export default function ReservasiPage() {
   // Form State - Customer
   const [customerMode, setCustomerMode] = useState<"EXISTING" | "NEW">("EXISTING")
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("")
+  const [customerSearchQuery, setCustomerSearchQuery] = useState<string>("")
+  const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState<boolean>(false)
+  const [highlightedCustomerIndex, setHighlightedCustomerIndex] = useState<number>(0)
+  const customerDropdownRef = useRef<HTMLDivElement>(null)
+  const customerSearchInputRef = useRef<HTMLInputElement>(null)
   const [newCustomerName, setNewCustomerName] = useState<string>("")
   const [newCustomerPhone, setNewCustomerPhone] = useState<string>("")
+
+  const selectedCustomerObj = useMemo(
+    () => customers.find((c) => String(c.customer_id) === selectedCustomerId) || null,
+    [customers, selectedCustomerId]
+  )
+
+  const formatCustomerDisplay = (c: Customer) => c.customer_name || ""
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearchQuery.trim().toLowerCase()
+    if (!q) return customers
+    if (
+      selectedCustomerObj &&
+      q === formatCustomerDisplay(selectedCustomerObj).toLowerCase()
+    ) {
+      return customers
+    }
+    return customers.filter((c) => {
+      const name = (c.customer_name || "").toLowerCase()
+      const phone = (c.phone_number || "").toLowerCase()
+      const fullDisplay = formatCustomerDisplay(c).toLowerCase()
+      const isPartner = c.customer_type === "CUSTOMER_PARTNER"
+      const partnerTag = isPartner ? "partner mitra" : "reguler regular"
+      return (
+        name.includes(q) ||
+        phone.includes(q) ||
+        fullDisplay.includes(q) ||
+        partnerTag.includes(q)
+      )
+    })
+  }, [customers, customerSearchQuery, selectedCustomerObj])
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        customerDropdownRef.current &&
+        !customerDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsCustomerDropdownOpen(false)
+        if (selectedCustomerObj) {
+          setCustomerSearchQuery(formatCustomerDisplay(selectedCustomerObj))
+        }
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [selectedCustomerObj])
 
   // Form State - Schedule
   const [isFlexibleSchedule, setIsFlexibleSchedule] = useState<boolean>(false)
@@ -310,6 +365,7 @@ export default function ReservasiPage() {
         setCustomers(custList || [])
         if (custList && custList.length > 0) {
           setSelectedCustomerId(String(custList[0].customer_id))
+          setCustomerSearchQuery(formatCustomerDisplay(custList[0]))
         }
 
         setJetskiRates(jRates || [])
@@ -1074,35 +1130,31 @@ export default function ReservasiPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className={cn(sectionHeroClass, "p-5 sm:p-6")}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
-              <CalendarCheck className="size-6" weight="duotone" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold tracking-wider text-orange-500 uppercase">
-                FORMULIR RESERVASI WISATA
-              </p>
-              <h1 className="font-heading text-2xl sm:text-3xl font-bold text-foreground">
-                Reservasi Baru
-              </h1>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Hero Header */}
+      <PageHeader className={sectionHeroClass}>
+        <p className="text-xs font-semibold tracking-[0.16em] text-orange-500 uppercase">
+          FORMULIR RESERVASI WISATA
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-semibold text-foreground">
+          Reservasi Baru
+        </h1>
+        <p className="text-muted-foreground">
+          Buat jadwal reservasi wahana Jetski, Parasailing, dan dokumentasi Drone untuk tamu terdaftar maupun tamu baru.
+        </p>
+      </PageHeader>
 
       <PermissionGate permission="BOOKING_MANAGE">
-        <form onSubmit={handleCreateBooking} className="max-w-4xl mx-auto space-y-5 pb-12">
+        <form onSubmit={handleCreateBooking} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-12">
+          {/* KOLOM KIRI: INPUT PELANGGAN, JADWAL, & PAKET WISATA */}
+          <div className="lg:col-span-7 xl:col-span-8 space-y-5">
 
           {/* 1. DATA PELANGGAN */}
-          <Card className={cn(sectionCardClass, "border-border shadow-xs")}>
+          <Card className={cn(sectionCardClass, "border-border shadow-xs overflow-visible relative z-20")}>
             <CardHeader className="pb-3 border-b border-border/50">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                <CardTitle className="text-sm font-bold text-foreground tracking-wider flex items-center gap-2">
                   <User className="size-4 text-orange-500" weight="bold" />
-                  <span>1. Data Pelanggan *</span>
+                  <span>Data Pelanggan</span>
                 </CardTitle>
                 <div className="grid grid-cols-2 gap-1 p-1 bg-muted/60 rounded-lg border border-border/60 text-xs sm:w-auto">
                   <button
@@ -1134,23 +1186,222 @@ export default function ReservasiPage() {
             </CardHeader>
             <CardContent className="pt-4">
               {customerMode === "EXISTING" ? (
-                <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Pilih Pelanggan Terdaftar</label>
-                  <Select value={selectedCustomerId} onValueChange={(val) => setSelectedCustomerId(val ?? "")}>
-                    <SelectTrigger className="mt-1 bg-background text-xs font-medium">
-                      <SelectValue placeholder="Pilih Pelanggan" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((c) => (
-                        <SelectItem key={c.customer_id} value={String(c.customer_id)}>
-                          <span className="font-medium text-foreground">{c.customer_name}</span>
-                          <span className="text-muted-foreground font-mono text-xs"> — {c.phone_number || "No HP -"}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div ref={customerDropdownRef} className="relative">
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    Pilih / Cari Pelanggan Terdaftar
+                  </label>
+
+                  {/* Input Pencarian / Trigger */}
+                  <div className="relative mt-1">
+                    <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                    <Input
+                      ref={customerSearchInputRef}
+                      type="text"
+                      value={customerSearchQuery}
+                      placeholder="Ketik nama pelanggan, nomor HP, atau 'partner'..."
+                      onFocus={() => {
+                        if (!customerSearchQuery && selectedCustomerObj) {
+                          setCustomerSearchQuery(formatCustomerDisplay(selectedCustomerObj))
+                        }
+                        setIsCustomerDropdownOpen(true)
+                        setHighlightedCustomerIndex(0)
+                      }}
+                      onChange={(e) => {
+                        setCustomerSearchQuery(e.target.value)
+                        setIsCustomerDropdownOpen(true)
+                        setHighlightedCustomerIndex(0)
+                      }}
+                      onKeyDown={(e) => {
+                        if (!isCustomerDropdownOpen && (e.key === "ArrowDown" || e.key === "Enter")) {
+                          e.preventDefault()
+                          setIsCustomerDropdownOpen(true)
+                          return
+                        }
+                        if (e.key === "ArrowDown") {
+                          e.preventDefault()
+                          setHighlightedCustomerIndex((prev) =>
+                            filteredCustomers.length > 0
+                              ? Math.min(prev + 1, filteredCustomers.length - 1)
+                              : 0
+                          )
+                        } else if (e.key === "ArrowUp") {
+                          e.preventDefault()
+                          setHighlightedCustomerIndex((prev) => Math.max(prev - 1, 0))
+                        } else if (e.key === "Enter" && isCustomerDropdownOpen) {
+                          e.preventDefault()
+                          const picked = filteredCustomers[highlightedCustomerIndex]
+                          if (picked) {
+                            setSelectedCustomerId(String(picked.customer_id))
+                            setCustomerSearchQuery(formatCustomerDisplay(picked))
+                            setIsCustomerDropdownOpen(false)
+                          }
+                        } else if (e.key === "Escape") {
+                          setIsCustomerDropdownOpen(false)
+                          if (selectedCustomerObj) {
+                            setCustomerSearchQuery(formatCustomerDisplay(selectedCustomerObj))
+                          }
+                        }
+                      }}
+                      className={cn(
+                        "bg-background pl-9 pr-16 text-xs font-medium",
+                        selectedCustomerObj && !isCustomerDropdownOpen && "border-orange-500/50 font-semibold text-foreground"
+                      )}
+                    />
+
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                      {selectedCustomerObj?.phone_number && !isCustomerDropdownOpen && (
+                        <span className="font-mono text-xs text-muted-foreground hidden sm:inline">
+                          {selectedCustomerObj.phone_number}
+                        </span>
+                      )}
+                      {selectedCustomerObj?.customer_type === "CUSTOMER_PARTNER" && !isCustomerDropdownOpen && (
+                        <Badge
+                          variant="secondary"
+                          className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30 text-[10px] py-0 px-1.5 font-semibold"
+                        >
+                          Partner
+                        </Badge>
+                      )}
+                      {(customerSearchQuery || selectedCustomerId) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCustomerId("")
+                            setCustomerSearchQuery("")
+                            setIsCustomerDropdownOpen(true)
+                            customerSearchInputRef.current?.focus()
+                          }}
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                          title="Hapus pilihan / bersihkan pencarian"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomerDropdownOpen((prev) => !prev)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                        tabIndex={-1}
+                      >
+                        <CaretDown
+                          className={cn(
+                            "size-3.5 transition-transform duration-150",
+                            isCustomerDropdownOpen && "rotate-180"
+                          )}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Dropdown Hasil Pencarian */}
+                  {isCustomerDropdownOpen && (
+                    <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
+                      <div className="flex items-center justify-between border-b border-border/60 bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+                        <span>
+                          Menampilkan <strong>{filteredCustomers.length}</strong> dari{" "}
+                          {customers.length} pelanggan
+                        </span>
+                        {customerSearchQuery.trim() &&
+                          (!selectedCustomerObj ||
+                            customerSearchQuery.trim().toLowerCase() !==
+                              formatCustomerDisplay(selectedCustomerObj).toLowerCase()) && (
+                            <span className="font-mono text-[10px] text-orange-600 dark:text-orange-400">
+                              Filter: &ldquo;{customerSearchQuery.trim()}&rdquo;
+                            </span>
+                          )}
+                      </div>
+
+                      <div className="max-h-64 overflow-y-auto divide-y divide-border/40">
+                        {filteredCustomers.length > 0 ? (
+                          filteredCustomers.map((c, idx) => {
+                            const isSelected = String(c.customer_id) === selectedCustomerId
+                            const isHighlighted = idx === highlightedCustomerIndex
+                            const isPartner = c.customer_type === "CUSTOMER_PARTNER"
+                            return (
+                              <button
+                                key={c.customer_id}
+                                type="button"
+                                onMouseEnter={() => setHighlightedCustomerIndex(idx)}
+                                onClick={() => {
+                                  setSelectedCustomerId(String(c.customer_id))
+                                  setCustomerSearchQuery(formatCustomerDisplay(c))
+                                  setIsCustomerDropdownOpen(false)
+                                }}
+                                className={cn(
+                                  "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer",
+                                  isHighlighted
+                                    ? "bg-orange-500/10 text-foreground"
+                                    : "hover:bg-muted/60",
+                                  isSelected && "bg-orange-500/15 font-semibold"
+                                )}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="truncate font-medium text-foreground">
+                                    {c.customer_name}
+                                  </span>
+                                  {isPartner && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30 text-[10px] py-0 px-1.5 font-semibold shrink-0"
+                                    >
+                                      Partner
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="font-mono text-xs text-muted-foreground">
+                                    {c.phone_number || "No HP -"}
+                                  </span>
+                                  {isSelected && (
+                                    <CheckCircle
+                                      className="size-4 text-orange-500 shrink-0"
+                                      weight="fill"
+                                    />
+                                  )}
+                                </div>
+                              </button>
+                            )
+                          })
+                        ) : (
+                          <div className="p-4 text-center space-y-2.5">
+                            <p className="text-xs text-muted-foreground">
+                              Tidak ditemukan pelanggan dengan kata kunci{" "}
+                              <strong className="text-foreground">
+                                &ldquo;{customerSearchQuery}&rdquo;
+                              </strong>
+                              .
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                const q = customerSearchQuery.trim()
+                                const isNumeric = /^[0-9+\-\s]+$/.test(q)
+                                if (isNumeric) {
+                                  setNewCustomerPhone(q)
+                                } else {
+                                  setNewCustomerName(q)
+                                }
+                                setCustomerMode("NEW")
+                                setIsCustomerDropdownOpen(false)
+                              }}
+                              className="h-7 gap-1.5 text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/10"
+                            >
+                              <Plus className="size-3.5" />
+                              Buat Pelanggan Baru &ldquo;{customerSearchQuery.trim()}&rdquo;
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <p className="text-[11px] text-muted-foreground mt-1.5">
-                    Format tampilan: <span className="font-semibold text-foreground">Nama Pelanggan – Nomor HP</span>
+                    Ketik <span className="font-semibold text-foreground">Nama Pelanggan</span>,{" "}
+                    <span className="font-semibold text-foreground">Nomor HP</span>, atau{" "}
+                    <span className="font-semibold text-purple-600 dark:text-purple-400">Partner</span>{" "}
+                    untuk mencari cepat.
                   </p>
                 </div>
               ) : (
@@ -1949,426 +2200,442 @@ export default function ReservasiPage() {
               </div>
             </div>
           </div>
-
-          {/* 4. RINGKASAN TAGIHAN */}
-          <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 space-y-2.5">
-            <p className="text-xs font-bold text-orange-600 dark:text-orange-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Receipt className="size-4" />
-              <span>Ringkasan Rincian Tagihan</span>
-            </p>
-
-            <div className="space-y-1.5 text-xs">
-              {jetskiBreakdown.items.map((it, idx) => (
-                <div key={it.row.id} className="flex justify-between text-muted-foreground">
-                  <span>Jetski #{idx + 1} ({it.qty} Unit · {it.rate?.rate_name || "-"}):</span>
-                  <span className="font-mono font-medium text-foreground">
-                    {it.disc > 0 ? (
-                      <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
-                    ) : null}
-                    {formatRupiah(it.net)}
-                  </span>
-                </div>
-              ))}
-
-              {parasailingBreakdown.items.map((it, idx) => (
-                <div key={it.row.id} className="flex justify-between text-muted-foreground">
-                  <span>Parasailing #{idx + 1} ({it.qty} Tiket · {it.rate?.rate_name || "-"}):</span>
-                  <span className="font-mono font-medium text-foreground">
-                    {it.disc > 0 ? (
-                      <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
-                    ) : null}
-                    {formatRupiah(it.net)}
-                  </span>
-                </div>
-              ))}
-
-              {droneJetskiBreakdown.items.map((it, idx) => (
-                <div key={it.row.id} className="flex justify-between text-muted-foreground">
-                  <span>Drone Jetski #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
-                  <span className="font-mono font-medium text-foreground">
-                    {it.disc > 0 ? (
-                      <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
-                    ) : null}
-                    {formatRupiah(it.net)}
-                  </span>
-                </div>
-              ))}
-
-              {droneParasailingBreakdown.items.map((it, idx) => (
-                <div key={it.row.id} className="flex justify-between text-muted-foreground">
-                  <span>Drone Parasailing #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
-                  <span className="font-mono font-medium text-foreground">
-                    {it.disc > 0 ? (
-                      <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
-                    ) : null}
-                    {formatRupiah(it.net)}
-                  </span>
-                </div>
-              ))}
-
-              {parsedAdditionalFee > 0 ? (
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Biaya Tambahan ({additionalFeeNote || "Kustom"}):</span>
-                  <span className="font-mono font-medium text-foreground">{formatRupiah(parsedAdditionalFee)}</span>
-                </div>
-              ) : null}
-
-              {totalItemDiscounts > 0 ? (
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 border-t border-border/60 pt-1 font-semibold">
-                  <span>Total Potongan Diskon:</span>
-                  <span className="font-mono">- {formatRupiah(totalItemDiscounts)}</span>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="border-t border-orange-500/30 pt-2 flex items-center justify-between text-sm sm:text-base font-bold text-foreground">
-              <span>Total Tagihan Reservasi:</span>
-              <span className="font-mono text-orange-600 dark:text-orange-400 text-lg sm:text-xl">
-                {formatRupiah(grandTotal)}
-              </span>
-            </div>
           </div>
 
-          {/* 5. PEMBAYARAN & DP (DOWN PAYMENT) */}
-          <Card className={cn(sectionCardClass, "border-emerald-500/30 bg-emerald-500/5 shadow-xs")}>
-            <CardHeader className="pb-3 border-b border-emerald-500/20">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-                  <CurrencyCircleDollar className="size-5 text-emerald-600 dark:text-emerald-400" weight="bold" />
-                  <span>5. Status Pembayaran & Uang Muka (DP)</span>
-                </CardTitle>
-                <div className="grid grid-cols-3 gap-1 p-1 bg-card rounded-lg border border-border text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentOption("NONE")}
-                    className={cn(
-                      "py-1 px-2.5 rounded-md font-semibold text-xs transition-all cursor-pointer",
-                      paymentOption === "NONE" ? "bg-muted text-foreground font-bold shadow-xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Bayar Nanti
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentOption("DP")}
-                    className={cn(
-                      "py-1 px-2.5 rounded-md font-semibold text-xs transition-all cursor-pointer",
-                      paymentOption === "DP" ? "bg-amber-500 text-white font-bold shadow-xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Uang Muka (DP)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentOption("FULL")}
-                    className={cn(
-                      "py-1 px-2.5 rounded-md font-semibold text-xs transition-all cursor-pointer",
-                      paymentOption === "FULL" ? "bg-emerald-600 text-white font-bold shadow-xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Bayar Lunas
-                  </button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-4">
-              {paymentOption === "NONE" ? (
-                <p className="text-xs text-muted-foreground">
-                  Reservasi akan disimpan dengan status <span className="font-semibold text-foreground">CONFIRMED (Belum Bayar)</span>. Tamu dapat melunasi atau membayar DP di kasir sebelum jadwal berlayar.
-                </p>
-              ) : (
-                <div className="space-y-3.5">
-                  {/* Field Input DP jika memilih opsi DP */}
-                  {paymentOption === "DP" ? (
-                    <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2">
-                      <label className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center justify-between">
-                        <span>Nominal DP (Uang Muka) Mandatory *</span>
-                        <span className="text-[11px] font-normal">Wajib diisi jika belum lunas</span>
-                      </label>
-                      <RupiahInput
-                        placeholder="Masukkan nominal DP"
-                        value={dpAmount}
-                        onChange={(e) => setDpAmount(e.target.value)}
-                        className="font-mono text-sm font-bold bg-background"
-                        quickPresets={[
-                          { label: `DP 50% (${formatRupiah(Math.round(grandTotal * 0.5))})`, value: Math.round(grandTotal * 0.5) },
-                          { label: `DP 30% (${formatRupiah(Math.round(grandTotal * 0.3))})`, value: Math.round(grandTotal * 0.3) },
-                          { label: `Lunas (${formatRupiah(grandTotal)})`, value: grandTotal },
-                        ]}
-                        required
-                      />
-                      {parsedDpAmount > 0 ? (
-                        <div className="flex justify-between text-xs font-medium text-amber-900 dark:text-amber-200 pt-1">
-                          <span>Sisa Tagihan yang Harus Dilunasi Nanti:</span>
-                          <span className="font-mono font-bold">{formatRupiah(remainingBill)}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+          {/* KOLOM KANAN: RINGKASAN TAGIHAN, PEMBAYARAN & SUBMIT (STICKY DI DESKTOP) */}
+          <div className="lg:col-span-5 xl:col-span-4 space-y-5 lg:sticky lg:top-6">
+            {/* 4. RINGKASAN TAGIHAN */}
+            <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 space-y-3 shadow-xs">
+              <p className="text-xs font-bold text-orange-600 dark:text-orange-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Receipt className="size-4" weight="bold" />
+                <span>4. Ringkasan Rincian Tagihan</span>
+              </p>
 
-                  {/* Toggle Split Payment */}
-                  <div className="flex items-center justify-between bg-card p-2.5 rounded-lg border border-border">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <SplitHorizontal className="size-4 text-orange-500" /> Split Metode Pembayaran
+              <div className="space-y-1.5 text-xs">
+                {jetskiBreakdown.items.length === 0 &&
+                parasailingBreakdown.items.length === 0 &&
+                droneJetskiBreakdown.items.length === 0 &&
+                droneParasailingBreakdown.items.length === 0 &&
+                parsedAdditionalFee <= 0 ? (
+                  <p className="text-muted-foreground italic py-2 text-center border border-dashed border-orange-500/20 rounded-lg bg-background/50">
+                    Belum ada paket wisata yang dipilih.
+                  </p>
+                ) : null}
+
+                {jetskiBreakdown.items.map((it, idx) => (
+                  <div key={it.row.id} className="flex justify-between gap-2 text-muted-foreground">
+                    <span className="truncate">Jetski #{idx + 1} ({it.qty} Unit · {it.rate?.rate_name || "-"}):</span>
+                    <span className="font-mono font-medium text-foreground shrink-0">
+                      {it.disc > 0 ? (
+                        <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
+                      ) : null}
+                      {formatRupiah(it.net)}
                     </span>
+                  </div>
+                ))}
+
+                {parasailingBreakdown.items.map((it, idx) => (
+                  <div key={it.row.id} className="flex justify-between gap-2 text-muted-foreground">
+                    <span className="truncate">Parasailing #{idx + 1} ({it.qty} Tiket · {it.rate?.rate_name || "-"}):</span>
+                    <span className="font-mono font-medium text-foreground shrink-0">
+                      {it.disc > 0 ? (
+                        <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
+                      ) : null}
+                      {formatRupiah(it.net)}
+                    </span>
+                  </div>
+                ))}
+
+                {droneJetskiBreakdown.items.map((it, idx) => (
+                  <div key={it.row.id} className="flex justify-between gap-2 text-muted-foreground">
+                    <span className="truncate">Drone Jetski #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
+                    <span className="font-mono font-medium text-foreground shrink-0">
+                      {it.disc > 0 ? (
+                        <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
+                      ) : null}
+                      {formatRupiah(it.net)}
+                    </span>
+                  </div>
+                ))}
+
+                {droneParasailingBreakdown.items.map((it, idx) => (
+                  <div key={it.row.id} className="flex justify-between gap-2 text-muted-foreground">
+                    <span className="truncate">Drone Parasailing #{idx + 1} ({it.qty} Sesi · {it.rate?.rate_name || "-"}):</span>
+                    <span className="font-mono font-medium text-foreground shrink-0">
+                      {it.disc > 0 ? (
+                        <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
+                      ) : null}
+                      {formatRupiah(it.net)}
+                    </span>
+                  </div>
+                ))}
+
+                {parsedAdditionalFee > 0 ? (
+                  <div className="flex justify-between gap-2 text-muted-foreground">
+                    <span className="truncate">Biaya Tambahan ({additionalFeeNote || "Kustom"}):</span>
+                    <span className="font-mono font-medium text-foreground shrink-0">{formatRupiah(parsedAdditionalFee)}</span>
+                  </div>
+                ) : null}
+
+                {totalItemDiscounts > 0 ? (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 border-t border-border/60 pt-1 font-semibold">
+                    <span>Total Potongan Diskon:</span>
+                    <span className="font-mono">- {formatRupiah(totalItemDiscounts)}</span>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="border-t border-orange-500/30 pt-2.5 flex items-center justify-between text-sm font-bold text-foreground">
+                <span>Total Tagihan Reservasi:</span>
+                <span className="font-mono text-orange-600 dark:text-orange-400 text-lg sm:text-xl">
+                  {formatRupiah(grandTotal)}
+                </span>
+              </div>
+            </div>
+
+            {/* 5. PEMBAYARAN & DP (DOWN PAYMENT) */}
+            <Card className={cn(sectionCardClass, "border-emerald-500/30 bg-emerald-500/5 shadow-xs")}>
+              <CardHeader className="pb-3 border-b border-emerald-500/20">
+                <div className="flex flex-col gap-2.5">
+                  <CardTitle className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                    <CurrencyCircleDollar className="size-5 text-emerald-600 dark:text-emerald-400" weight="bold" />
+                    <span>5. Status Pembayaran & DP</span>
+                  </CardTitle>
+                  <div className="grid grid-cols-3 gap-1 p-1 bg-card rounded-lg border border-border text-xs">
                     <button
                       type="button"
-                      onClick={() => setIsSplitPayment(!isSplitPayment)}
+                      onClick={() => setPaymentOption("NONE")}
                       className={cn(
-                        "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out",
-                        isSplitPayment ? "bg-orange-500" : "bg-muted"
+                        "py-1.5 px-2 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                        paymentOption === "NONE" ? "bg-muted text-foreground font-bold shadow-xs" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      <span
-                        className={cn(
-                          "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-lg transform transition duration-200 ease-in-out",
-                          isSplitPayment ? "translate-x-4" : "translate-x-0"
-                        )}
-                      />
+                      Bayar Nanti
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentOption("DP")}
+                      className={cn(
+                        "py-1.5 px-2 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                        paymentOption === "DP" ? "bg-amber-500 text-white font-bold shadow-xs" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      Uang Muka (DP)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentOption("FULL")}
+                      className={cn(
+                        "py-1.5 px-2 rounded-md font-semibold text-xs transition-all cursor-pointer",
+                        paymentOption === "FULL" ? "bg-emerald-600 text-white font-bold shadow-xs" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      Bayar Lunas
                     </button>
                   </div>
-
-                  {isSplitPayment ? (
-                    <div className="space-y-2.5 bg-card p-3 rounded-lg border border-border">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground">Rincian Split Pembayaran</span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            if (splitItems.length >= 5) {
-                              toast.error("Maksimal 5 metode pembayaran split.")
-                              return
-                            }
-                            const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
-                            setSplitItems((prev) => {
-                              const next = [
-                                ...prev,
-                                { id: String(Date.now()), payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
-                              ]
-                              return recalculateSplitList(next, targetPaymentAmount)
-                            })
-                          }}
-                          className="h-6 text-[10px] gap-1 text-orange-600 dark:text-orange-400"
-                        >
-                          <Plus className="size-3" /> Tambah Split
-                        </Button>
-                      </div>
-
-                      {splitItems.map((item, idx) => (
-                        <div key={item.id} className="p-2.5 rounded-lg border border-border/80 bg-background space-y-2 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-orange-600 dark:text-orange-400">
-                              Split #{idx + 1}
-                            </span>
-                            {splitItems.length > 2 ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSplitItems((prev) => {
-                                    const filtered = prev.filter((_, i) => i !== idx)
-                                    return recalculateSplitList(filtered, targetPaymentAmount)
-                                  })
-                                }}
-                                className="text-rose-500 hover:text-rose-700"
-                              >
-                                <Trash className="size-3.5" />
-                              </button>
-                            ) : null}
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4 space-y-4">
+                {paymentOption === "NONE" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Reservasi akan disimpan dengan status <span className="font-semibold text-foreground">CONFIRMED (Belum Bayar)</span>. Tamu dapat melunasi atau membayar DP di kasir sebelum jadwal berlayar.
+                  </p>
+                ) : (
+                  <div className="space-y-3.5">
+                    {/* Field Input DP jika memilih opsi DP */}
+                    {paymentOption === "DP" ? (
+                      <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2">
+                        <label className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                          <span>Nominal DP (Uang Muka) Mandatory *</span>
+                          <span className="text-[11px] font-normal">Wajib diisi</span>
+                        </label>
+                        <RupiahInput
+                          placeholder="Masukkan nominal DP"
+                          value={dpAmount}
+                          onChange={(e) => setDpAmount(e.target.value)}
+                          className="font-mono text-sm font-bold bg-background"
+                          quickPresets={[
+                            { label: `DP 50% (${formatRupiah(Math.round(grandTotal * 0.5))})`, value: Math.round(grandTotal * 0.5) },
+                            { label: `DP 30% (${formatRupiah(Math.round(grandTotal * 0.3))})`, value: Math.round(grandTotal * 0.3) },
+                            { label: `Lunas (${formatRupiah(grandTotal)})`, value: grandTotal },
+                          ]}
+                          required
+                        />
+                        {parsedDpAmount > 0 ? (
+                          <div className="flex justify-between text-xs font-medium text-amber-900 dark:text-amber-200 pt-1">
+                            <span>Sisa Tagihan Nanti:</span>
+                            <span className="font-mono font-bold">{formatRupiah(remainingBill)}</span>
                           </div>
+                        ) : null}
+                      </div>
+                    ) : null}
 
-                          <div className="grid gap-2.5 sm:grid-cols-2">
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
-                              <Select
-                                value={item.payment_method_id}
-                                onValueChange={(val) => {
-                                  setSplitItems((prev) => {
-                                    const next = [...prev]
-                                    next[idx] = { ...next[idx], payment_method_id: val ?? "" }
-                                    return next
-                                  })
-                                }}
-                              >
-                                <SelectTrigger className="mt-1 bg-card">
-                                  <SelectValue placeholder="Pilih Metode" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {paymentMethods.filter((m) => m.is_active).map((m) => (
-                                    <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
-                                      {m.payment_method_name} ({m.payment_method_code})
-                                      {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                    {/* Toggle Split Payment */}
+                    <div className="flex items-center justify-between bg-card p-2.5 rounded-lg border border-border">
+                      <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                        <SplitHorizontal className="size-4 text-orange-500" /> Split Metode Pembayaran
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsSplitPayment(!isSplitPayment)}
+                        className={cn(
+                          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out",
+                          isSplitPayment ? "bg-orange-500" : "bg-muted"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-lg transform transition duration-200 ease-in-out",
+                            isSplitPayment ? "translate-x-4" : "translate-x-0"
+                          )}
+                        />
+                      </button>
+                    </div>
+
+                    {isSplitPayment ? (
+                      <div className="space-y-2.5 bg-card p-3 rounded-lg border border-border">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-foreground">Rincian Split Pembayaran</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (splitItems.length >= 5) {
+                                toast.error("Maksimal 5 metode pembayaran split.")
+                                return
+                              }
+                              const defaultMethod = paymentMethods.find((m) => m.is_active)?.payment_method_id ?? ""
+                              setSplitItems((prev) => {
+                                const next = [
+                                  ...prev,
+                                  { id: String(Date.now()), payment_method_id: String(defaultMethod), amount: "", reference_number: "" },
+                                ]
+                                return recalculateSplitList(next, targetPaymentAmount)
+                              })
+                            }}
+                            className="h-6 text-[10px] gap-1 text-orange-600 dark:text-orange-400"
+                          >
+                            <Plus className="size-3" /> Tambah Split
+                          </Button>
+                        </div>
+
+                        {splitItems.map((item, idx) => (
+                          <div key={item.id} className="p-2.5 rounded-lg border border-border/80 bg-background space-y-2 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-orange-600 dark:text-orange-400">
+                                Split #{idx + 1}
+                              </span>
+                              {splitItems.length > 2 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSplitItems((prev) => {
+                                      const filtered = prev.filter((_, i) => i !== idx)
+                                      return recalculateSplitList(filtered, targetPaymentAmount)
+                                    })
+                                  }}
+                                  className="text-rose-500 hover:text-rose-700"
+                                >
+                                  <Trash className="size-3.5" />
+                                </button>
+                              ) : null}
                             </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground">Nominal Pokok (Rp) *</label>
-                              <div className="mt-1">
-                                <RupiahInput
-                                  placeholder="0"
-                                  value={item.amount}
-                                  onChange={(e) => {
+
+                            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                              <div>
+                                <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                                <Select
+                                  value={item.payment_method_id}
+                                  onValueChange={(val) => {
                                     setSplitItems((prev) => {
                                       const next = [...prev]
-                                      next[idx] = { ...next[idx], amount: e.target.value }
-                                      if (idx < next.length - 1) {
-                                        return recalculateSplitList(next, targetPaymentAmount)
-                                      }
+                                      next[idx] = { ...next[idx], payment_method_id: val ?? "" }
                                       return next
                                     })
                                   }}
-                                  className="font-mono font-semibold bg-card"
-                                  required
-                                />
+                                >
+                                  <SelectTrigger className="mt-1 bg-card">
+                                    <SelectValue placeholder="Pilih Metode" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                      <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                        {m.payment_method_name} ({m.payment_method_code})
+                                        {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </div>
-                              {(() => {
-                                const pm = paymentMethods.find((m) => String(m.payment_method_id) === item.payment_method_id)
-                                const feePct = Number(pm?.fee_percentage || 0)
-                                const amt = Number(item.amount) || 0
-                                if (feePct > 0 && amt > 0) {
-                                  const feeAmt = (amt * feePct) / 100
-                                  return (
-                                    <p className="mt-1 text-[11px] text-orange-600 dark:text-orange-400 font-medium">
-                                      + Biaya MDR {feePct}%: {formatRupiah(feeAmt)} (Ditagihkan: {formatRupiah(amt + feeAmt)})
-                                    </p>
-                                  )
-                                }
-                                return null
-                              })()}
+                              <div>
+                                <label className="text-xs font-semibold text-muted-foreground">Nominal Pokok (Rp) *</label>
+                                <div className="mt-1">
+                                  <RupiahInput
+                                    placeholder="0"
+                                    value={item.amount}
+                                    onChange={(e) => {
+                                      setSplitItems((prev) => {
+                                        const next = [...prev]
+                                        next[idx] = { ...next[idx], amount: e.target.value }
+                                        if (idx < next.length - 1) {
+                                          return recalculateSplitList(next, targetPaymentAmount)
+                                        }
+                                        return next
+                                      })
+                                    }}
+                                    className="font-mono font-semibold bg-card"
+                                    required
+                                  />
+                                </div>
+                                {(() => {
+                                  const pm = paymentMethods.find((m) => String(m.payment_method_id) === item.payment_method_id)
+                                  const feePct = Number(pm?.fee_percentage || 0)
+                                  const amt = Number(item.amount) || 0
+                                  if (feePct > 0 && amt > 0) {
+                                    const feeAmt = (amt * feePct) / 100
+                                    return (
+                                      <p className="mt-1 text-[11px] text-orange-600 dark:text-orange-400 font-medium">
+                                        + Biaya MDR {feePct}%: {formatRupiah(feeAmt)} (Ditagihkan: {formatRupiah(amt + feeAmt)})
+                                      </p>
+                                    )
+                                  }
+                                  return null
+                                })()}
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="text-[11px] font-medium text-muted-foreground">No. Referensi / EDC / QRIS ID (Opsional)</label>
+                              <Input
+                                placeholder="Contoh: TRF-BCA-984128"
+                                value={item.reference_number}
+                                onChange={(e) => {
+                                  setSplitItems((prev) => {
+                                    const next = [...prev]
+                                    next[idx] = { ...next[idx], reference_number: e.target.value }
+                                    return next
+                                  })
+                                }}
+                                className="mt-1 bg-card"
+                              />
                             </div>
                           </div>
+                        ))}
 
-                          <div>
-                            <label className="text-[11px] font-medium text-muted-foreground">No. Referensi / EDC / QRIS ID (Opsional)</label>
-                            <Input
-                              placeholder="Contoh: TRF-BCA-984128"
-                              value={item.reference_number}
-                              onChange={(e) => {
-                                setSplitItems((prev) => {
-                                  const next = [...prev]
-                                  next[idx] = { ...next[idx], reference_number: e.target.value }
-                                  return next
-                                })
-                              }}
-                              className="mt-1 bg-card"
-                            />
+                        {reservationFeeCalculation.splitFeeTotal > 0 ? (
+                          <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5 animate-in fade-in">
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Akumulasi Tagihan Pokok ({paymentOption === "FULL" ? "Pelunasan" : "DP"}):</span>
+                              <span className="font-mono font-bold text-foreground">
+                                {formatRupiah(targetPaymentAmount)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium border-t border-orange-500/20 pt-1">
+                              <span>Total Biaya MDR / Admin Split:</span>
+                              <span className="font-mono font-bold">
+                                +{formatRupiah(reservationFeeCalculation.splitFeeTotal)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-t border-orange-500/30 pt-1 font-bold text-foreground">
+                              <span>Total Ditagihkan ke Tamu:</span>
+                              <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
+                                {formatRupiah(reservationFeeCalculation.splitTotalWithFee)}
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-
-                      {reservationFeeCalculation.splitFeeTotal > 0 ? (
-                        <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5 animate-in fade-in">
-                          <div className="flex justify-between text-muted-foreground">
-                            <span>Akumulasi Tagihan Pokok ({paymentOption === "FULL" ? "Pelunasan" : "DP"}):</span>
-                            <span className="font-mono font-bold text-foreground">
-                              {formatRupiah(targetPaymentAmount)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium border-t border-orange-500/20 pt-1">
-                            <span>Total Biaya MDR / Admin Split:</span>
-                            <span className="font-mono font-bold">
-                              +{formatRupiah(reservationFeeCalculation.splitFeeTotal)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between border-t border-orange-500/30 pt-1 font-bold text-foreground">
-                            <span>Total Ditagihkan ke Tamu:</span>
-                            <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
-                              {formatRupiah(reservationFeeCalculation.splitTotalWithFee)}
-                            </span>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
-                        <Select value={selectedPaymentMethodId} onValueChange={(val) => setSelectedPaymentMethodId(val ?? "")}>
-                          <SelectTrigger className="mt-1 bg-card">
-                            <SelectValue placeholder="Pilih Metode Pembayaran" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {paymentMethods.filter((m) => m.is_active).map((m) => (
-                              <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
-                                {m.payment_method_name} ({m.payment_method_code})
-                                {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        ) : null}
                       </div>
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground">No. Referensi / EDC / QRIS ID (Opsional)</label>
-                        <Input
-                          placeholder="Contoh: TRF-BCA-984128"
-                          value={paymentRefNumber}
-                          onChange={(e) => setPaymentRefNumber(e.target.value)}
-                          className="mt-1 bg-card"
-                        />
-                      </div>
-
-                      {reservationFeeCalculation.singleFeePct > 0 ? (
-                        <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5 animate-in fade-in sm:col-span-2">
-                          <div className="flex justify-between text-muted-foreground">
-                            <span>Pokok Pembayaran ({paymentOption === "FULL" ? "Pelunasan" : "DP"}):</span>
-                            <span className="font-mono font-medium text-foreground">
-                              {formatRupiah(reservationFeeCalculation.singleBase)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium">
-                            <span>Biaya MDR / Admin ({reservationFeeCalculation.singleFeePct}%):</span>
-                            <span className="font-mono font-bold">
-                              +{formatRupiah(reservationFeeCalculation.singleFeeAmt)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between border-t border-orange-500/20 pt-1 font-bold text-foreground">
-                            <span>Total Ditagihkan ke Tamu:</span>
-                            <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
-                              {formatRupiah(reservationFeeCalculation.singleTotal)}
-                            </span>
-                          </div>
+                    ) : (
+                      <div className="grid gap-3 grid-cols-1">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground">Metode Pembayaran *</label>
+                          <Select value={selectedPaymentMethodId} onValueChange={(val) => setSelectedPaymentMethodId(val ?? "")}>
+                            <SelectTrigger className="mt-1 bg-card">
+                              <SelectValue placeholder="Pilih Metode Pembayaran" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {paymentMethods.filter((m) => m.is_active).map((m) => (
+                                <SelectItem key={m.payment_method_id} value={String(m.payment_method_id)}>
+                                  {m.payment_method_name} ({m.payment_method_code})
+                                  {Number(m.fee_percentage) > 0 ? ` (+${m.fee_percentage}%)` : ""}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
-                      ) : null}
-                    </div>
-                  )}
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground">No. Referensi / EDC / QRIS ID (Opsional)</label>
+                          <Input
+                            placeholder="Contoh: TRF-BCA-984128"
+                            value={paymentRefNumber}
+                            onChange={(e) => setPaymentRefNumber(e.target.value)}
+                            className="mt-1 bg-card"
+                          />
+                        </div>
+
+                        {reservationFeeCalculation.singleFeePct > 0 ? (
+                          <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-2.5 text-xs space-y-1.5 animate-in fade-in">
+                            <div className="flex justify-between text-muted-foreground">
+                              <span>Pokok Pembayaran ({paymentOption === "FULL" ? "Pelunasan" : "DP"}):</span>
+                              <span className="font-mono font-medium text-foreground">
+                                {formatRupiah(reservationFeeCalculation.singleBase)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-orange-600 dark:text-orange-400 font-medium">
+                              <span>Biaya MDR / Admin ({reservationFeeCalculation.singleFeePct}%):</span>
+                              <span className="font-mono font-bold">
+                                +{formatRupiah(reservationFeeCalculation.singleFeeAmt)}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-t border-orange-500/20 pt-1 font-bold text-foreground">
+                              <span>Total Ditagihkan ke Tamu:</span>
+                              <span className="font-mono text-sm text-orange-600 dark:text-orange-400">
+                                {formatRupiah(reservationFeeCalculation.singleTotal)}
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* 6. CATATAN & SUBMIT */}
+            <Card className={cn(sectionCardClass, "border-border shadow-xs")}>
+              <CardContent className="p-4 space-y-3">
+                <div>
+                  <label className="text-xs font-semibold text-muted-foreground">Catatan Khusus / Special Request Tamu</label>
+                  <Input
+                    placeholder="Contoh: Tamu VIP rombongan keluarga, butuh pelampung anak..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="mt-1 text-xs bg-background"
+                  />
                 </div>
-              )}
-            </CardContent>
-          </Card>
 
-          {/* 6. CATATAN & SUBMIT */}
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">Catatan Khusus / Special Request Tamu</label>
-              <Input
-                placeholder="Contoh: Tamu VIP rombongan keluarga, butuh pelampung anak kecil..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="mt-1 text-xs bg-card"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-11 bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-md gap-2 cursor-pointer"
-            >
-              {isSubmitting ? (
-                <Spinner className="size-5" />
-              ) : (
-                <CheckCircle className="size-5" weight="bold" />
-              )}
-              <span>
-                {paymentOption === "FULL"
-                  ? `Simpan Reservasi & Bayar Lunas (${formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)})`
-                  : paymentOption === "DP"
-                    ? `Simpan Reservasi & Catat DP (${formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)})`
-                    : `Simpan Reservasi (Bayar Nanti)`}
-              </span>
-            </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full h-11 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm shadow-md gap-2 cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <Spinner className="size-5" />
+                  ) : (
+                    <CheckCircle className="size-5 shrink-0" weight="bold" />
+                  )}
+                  <span className="truncate">
+                    {paymentOption === "FULL"
+                      ? `Simpan & Bayar Lunas (${formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)})`
+                      : paymentOption === "DP"
+                        ? `Simpan & Catat DP (${formatRupiah(isSplitPayment ? reservationFeeCalculation.splitTotalWithFee : reservationFeeCalculation.singleTotal)})`
+                        : `Simpan Reservasi (Bayar Nanti)`}
+                  </span>
+                </Button>
+              </CardContent>
+            </Card>
           </div>
         </form>
 

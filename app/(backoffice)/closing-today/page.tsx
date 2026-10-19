@@ -30,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
 import { Spinner } from "@/components/ui/spinner"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
@@ -41,20 +42,29 @@ import {
   type Booking,
 } from "@/lib/api-client"
 import { queryKeys } from "@/lib/query-keys"
-import { cn, formatRupiah, formatWibDateFull, formatWibTime } from "@/lib/utils"
+import {
+  cn,
+  formatRupiah,
+  formatWibDate,
+  formatWibDateFull,
+  formatWibTime,
+  getTodayWibDateString,
+} from "@/lib/utils"
 
 export default function ClosingTodayFinancePage() {
   const queryClient = useQueryClient()
   const user = useSessionUser()
+  const todayWib = useMemo(() => getTodayWibDateString(), [])
 
+  const [selectedDate, setSelectedDate] = useState<string>(() => getTodayWibDateString())
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [confirmApproveOpen, setConfirmApproveOpen] = useState(false)
 
-  // 1. Fetch data closing hari ini untuk finance
+  // 1. Fetch data closing untuk finance pada tanggal yang dipilih
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: queryKeys.closing.financeToday,
-    queryFn: getTodayClosingFinance,
+    queryKey: queryKeys.closing.financeByDate(selectedDate),
+    queryFn: () => getTodayClosingFinance(selectedDate),
   })
 
   // 2. Mutation approve / Close Transaction oleh Finance
@@ -77,6 +87,7 @@ export default function ClosingTodayFinancePage() {
   const journal = data?.journal
   const isSubmitted = Boolean(data?.is_submitted && journal)
   const isApproved = journal?.status === "APPROVED"
+  const isPastDate = selectedDate < todayWib
 
   const handleOpenDetail = (booking: Booking) => {
     setSelectedBooking(booking)
@@ -205,15 +216,58 @@ export default function ClosingTodayFinancePage() {
       {/* Header Halaman */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Closing Today (Finance)
-          </h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Closing Today (Finance)
+            </h1>
+            {isPastDate && (
+              <Badge
+                variant="outline"
+                className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs font-semibold"
+              >
+                Tanggal Lampau (Backdated)
+              </Badge>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">
             Verifikasi dan persetujuan penyelesaian (*closing settlement*) transaksi harian dari kasir.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-lg border bg-card px-2.5 py-1 shadow-xs">
+            <CalendarBlank className="size-4 text-muted-foreground shrink-0" />
+            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+              Tanggal Closing:
+            </span>
+            <Input
+              type="date"
+              value={selectedDate}
+              max={todayWib}
+              onChange={(e) => {
+                const val = e.target.value
+                if (!val) return
+                if (val > todayWib) {
+                  toast.error("Tidak dapat memilih tanggal masa depan untuk verifikasi closing.")
+                  return
+                }
+                setSelectedDate(val)
+              }}
+              className="h-7 w-[142px] border-0 bg-transparent px-1 py-0 font-mono text-xs font-semibold focus-visible:ring-0"
+            />
+            {selectedDate !== todayWib && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSelectedDate(todayWib)}
+                className="h-6 px-2 text-[11px]"
+              >
+                Hari Ini
+              </Button>
+            )}
+          </div>
+
           <Button
             variant="outline"
             size="sm"
@@ -230,7 +284,7 @@ export default function ClosingTodayFinancePage() {
       {isLoading ? (
         <div className="flex h-64 items-center justify-center rounded-lg border bg-card">
           <Spinner className="size-6 text-primary" />
-          <span className="ml-2 text-sm text-muted-foreground">Memeriksa status closing hari ini...</span>
+          <span className="ml-2 text-sm text-muted-foreground">Memeriksa status closing...</span>
         </div>
       ) : isError ? (
         <Alert variant="destructive">
@@ -248,11 +302,11 @@ export default function ClosingTodayFinancePage() {
               <Clock className="size-10" />
             </div>
             <h2 className="text-lg font-semibold text-foreground">
-              Belum Ada Pengajuan Closing Hari Ini
+              Belum Ada Pengajuan Closing untuk Tanggal Ini
             </h2>
             <p className="max-w-md text-sm text-muted-foreground mt-1 mb-6">
               Kasir belum melakukan submit closing transaksi untuk tanggal{" "}
-              <strong>{formatWibDateFull(data?.date || new Date().toISOString())}</strong>. Data
+              <strong>{formatWibDateFull(data?.date || selectedDate)}</strong>. Data
               transaksi harian akan otomatis muncul di sini setelah kasir melakukan submit di menu{" "}
               <strong>Close Transaksi</strong>.
             </p>
@@ -322,9 +376,9 @@ export default function ClosingTodayFinancePage() {
             </Card>
           )}
 
-          {/* DataTable Transaksi Hari Ini */}
+          {/* DataTable Transaksi */}
           <DataTable<Booking>
-            title="Rincian Transaksi Hari Ini"
+            title={`Rincian Transaksi (${formatWibDateFull(journal.journal_date)})`}
             description="Daftar seluruh reservasi yang diserahkan oleh kasir"
             badgeCount={`${data.bookings?.length ?? 0} Transaksi`}
             columns={columns}
@@ -335,7 +389,7 @@ export default function ClosingTodayFinancePage() {
               `${b.booking_number} ${b.customer?.customer_name ?? ""} ${b.customer?.phone_number ?? ""}`
             }
             emptyTitle="Tidak ada data transaksi"
-            emptyDescription="Belum ada transaksi reservasi yang tercatat untuk jurnal hari ini."
+            emptyDescription="Belum ada transaksi reservasi yang tercatat untuk jurnal ini."
             pageSize={10}
           />
 

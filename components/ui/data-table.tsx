@@ -715,6 +715,7 @@ export function DataTable<T extends Record<string, any>>({
                   } else {
                     const rawKey =
                       item.id ??
+                      item.request_id ??
                       item.duty_id ??
                       item.booking_id ??
                       item.payment_id ??
