@@ -337,6 +337,7 @@ export default function LaporanPendapatanPage() {
           <DataTable
             title="Rincian Transaksi Pembayaran"
             data={report?.payments ?? []}
+            getRowKey={(item) => item.payment_id ?? item.payment_number}
             showDateFilter
             startDate={startDate}
             endDate={endDate}
