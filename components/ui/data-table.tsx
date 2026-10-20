@@ -717,8 +717,8 @@ export function DataTable<T extends Record<string, any>>({
                       item.id ??
                       item.request_id ??
                       item.duty_id ??
-                      item.booking_id ??
                       item.payment_id ??
+                      item.booking_id ??
                       item.log_id ??
                       item.customer_id ??
                       item.user_id ??
