@@ -388,10 +388,7 @@ export default function DashboardPage() {
               </>
             )}
 
-            <div className="mt-2 rounded-lg bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
-              <span className="mr-1.5 inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
-              Sinkronisasi Live API {lastUpdated ? `· ${lastUpdated}` : ""}
-            </div>
+
           </CardContent>
         </Card>
       </div>
