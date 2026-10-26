@@ -16,6 +16,7 @@ import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import {
   Dialog,
@@ -472,153 +473,142 @@ export default function MasterRatesPage() {
         />
       </MetricCardGrid>
 
-      {/* Tab Navigation */}
-      <div className="flex items-center gap-1.5 p-1 bg-muted/50 rounded-xl border border-border w-fit text-xs font-semibold flex-wrap">
-        <button
-          type="button"
-          onClick={() => setActiveTab("JETSKI")}
-          className={cn(
-            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "JETSKI"
-              ? "bg-background text-sky-600 dark:text-sky-400 shadow-xs border border-sky-500/30 font-bold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <Waves className="size-4 text-sky-500" />
-          <span>Tarif Jetski ({jetskiRates.length})</span>
-        </button>
+      {/* Tab Navigation & Content */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as RateTab)}
+        className="w-full space-y-4"
+      >
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="inline-flex h-auto p-1 bg-muted/60 border border-border/60 rounded-xl gap-1 flex-wrap">
+            <TabsTrigger
+              value="JETSKI"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-sky-600 dark:data-active:text-sky-400 data-active:shadow-xs data-active:border data-active:border-sky-500/30 transition-all cursor-pointer"
+            >
+              <Waves className="size-4 text-sky-500" />
+              <span>Tarif Jetski ({jetskiRates.length})</span>
+            </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("PARASAILING")}
-          className={cn(
-            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "PARASAILING"
-              ? "bg-background text-indigo-600 dark:text-indigo-400 shadow-xs border border-indigo-500/30 font-bold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <Parachute className="size-4 text-indigo-500" />
-          <span>Tarif Parasailing ({parasailingRates.length})</span>
-        </button>
+            <TabsTrigger
+              value="PARASAILING"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-indigo-600 dark:data-active:text-indigo-400 data-active:shadow-xs data-active:border data-active:border-indigo-500/30 transition-all cursor-pointer"
+            >
+              <Parachute className="size-4 text-indigo-500" />
+              <span>Tarif Parasailing ({parasailingRates.length})</span>
+            </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("DRONE_JETSKI")}
-          className={cn(
-            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "DRONE_JETSKI"
-              ? "bg-background text-purple-600 dark:text-purple-400 shadow-xs border border-purple-500/30 font-bold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <AirplaneTilt className="size-4 text-purple-500" />
-          <span>Tarif Drone Jetski ({droneJetskiRates.length})</span>
-        </button>
+            <TabsTrigger
+              value="DRONE_JETSKI"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-purple-600 dark:data-active:text-purple-400 data-active:shadow-xs data-active:border data-active:border-purple-500/30 transition-all cursor-pointer"
+            >
+              <AirplaneTilt className="size-4 text-purple-500" />
+              <span>Tarif Drone Jetski ({droneJetskiRates.length})</span>
+            </TabsTrigger>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("DRONE_PARASAILING")}
-          className={cn(
-            "flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all cursor-pointer",
-            activeTab === "DRONE_PARASAILING"
-              ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-xs border border-emerald-500/30 font-bold"
-              : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <AirplaneTilt className="size-4 text-emerald-500" />
-          <span>Tarif Drone Parasailing ({droneParasailingRates.length})</span>
-        </button>
-      </div>
+            <TabsTrigger
+              value="DRONE_PARASAILING"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-emerald-600 dark:data-active:text-emerald-400 data-active:shadow-xs data-active:border data-active:border-emerald-500/30 transition-all cursor-pointer"
+            >
+              <AirplaneTilt className="size-4 text-emerald-500" />
+              <span>Tarif Drone Parasailing ({droneParasailingRates.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-      {/* Active Tab Table */}
-      {activeTab === "JETSKI" ? (
-        <DataTable
-          title="Daftar Tarif Paket Jetski"
-          icon={<Waves className="size-5 text-sky-500" />}
-          columns={jetskiColumns}
-          data={jetskiRates}
-          isLoading={isLoading}
-          searchPlaceholder="Cari nama paket jetski..."
-          searchableKey={(item) => item.rate_name}
-          actionSlot={
-            <PermissionGate permission="MASTER_MANAGE">
-              <Button
-                onClick={handleOpenCreate}
-                className="font-semibold gap-1.5"
-              >
-                <Plus className="size-4" weight="bold" />
-                <span>Tambah Tarif Jetski</span>
-              </Button>
-            </PermissionGate>
-          }
-        />
-      ) : activeTab === "PARASAILING" ? (
-        <DataTable
-          title="Daftar Tarif Parasailing Boat"
-          icon={<Parachute className="size-5 text-indigo-500" />}
-          columns={parasailingColumns}
-          data={parasailingRates}
-          isLoading={isLoading}
-          searchPlaceholder="Cari nama paket parasailing..."
-          searchableKey={(item) => item.rate_name}
-          actionSlot={
-            <PermissionGate permission="MASTER_MANAGE">
-              <Button
-                onClick={handleOpenCreate}
-                className="font-semibold gap-1.5"
-              >
-                <Plus className="size-4" weight="bold" />
-                <span>Tambah Tarif Parasailing</span>
-              </Button>
-            </PermissionGate>
-          }
-        />
-      ) : activeTab === "DRONE_JETSKI" ? (
-        <DataTable
-          title="Daftar Tarif Dokumentasi Drone Safari Jetski"
-          icon={<AirplaneTilt className="size-5 text-purple-500" />}
-          columns={droneColumns}
-          data={droneJetskiRates}
-          isLoading={isLoading}
-          searchPlaceholder="Cari nama paket drone jetski..."
-          searchableKey={(item) => item.rate_name}
-          actionSlot={
-            <PermissionGate permission="MASTER_MANAGE">
-              <Button
-                onClick={handleOpenCreate}
-                className="font-semibold gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
-              >
-                <Plus className="size-4" weight="bold" />
-                <span>Tambah Tarif Drone Jetski</span>
-              </Button>
-            </PermissionGate>
-          }
-        />
-      ) : (
-        <DataTable
-          title="Daftar Tarif Dokumentasi Drone Parasailing"
-          icon={<AirplaneTilt className="size-5 text-emerald-500" />}
-          columns={droneColumns}
-          data={droneParasailingRates}
-          isLoading={isLoading}
-          searchPlaceholder="Cari nama paket drone parasailing..."
-          searchableKey={(item) => item.rate_name}
-          actionSlot={
-            droneParasailingRates.length === 0 ? (
+        <TabsContent value="JETSKI" className="focus-visible:outline-none">
+          <DataTable
+            title="Daftar Tarif Paket Jetski"
+            icon={<Waves className="size-5 text-sky-500" />}
+            columns={jetskiColumns}
+            data={jetskiRates}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama paket jetski..."
+            searchableKey={(item) => item.rate_name}
+            actionSlot={
               <PermissionGate permission="MASTER_MANAGE">
                 <Button
                   onClick={handleOpenCreate}
-                  className="font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="font-semibold gap-1.5"
                 >
                   <Plus className="size-4" weight="bold" />
-                  <span>Tambah Tarif Drone Parasailing</span>
+                  <span>Tambah Tarif Jetski</span>
                 </Button>
               </PermissionGate>
-            ) : undefined
-          }
-        />
-      )}
+            }
+          />
+        </TabsContent>
+
+        <TabsContent value="PARASAILING" className="focus-visible:outline-none">
+          <DataTable
+            title="Daftar Tarif Parasailing Boat"
+            icon={<Parachute className="size-5 text-indigo-500" />}
+            columns={parasailingColumns}
+            data={parasailingRates}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama paket parasailing..."
+            searchableKey={(item) => item.rate_name}
+            actionSlot={
+              <PermissionGate permission="MASTER_MANAGE">
+                <Button
+                  onClick={handleOpenCreate}
+                  className="font-semibold gap-1.5"
+                >
+                  <Plus className="size-4" weight="bold" />
+                  <span>Tambah Tarif Parasailing</span>
+                </Button>
+              </PermissionGate>
+            }
+          />
+        </TabsContent>
+
+        <TabsContent value="DRONE_JETSKI" className="focus-visible:outline-none">
+          <DataTable
+            title="Daftar Tarif Dokumentasi Drone Safari Jetski"
+            icon={<AirplaneTilt className="size-5 text-purple-500" />}
+            columns={droneColumns}
+            data={droneJetskiRates}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama paket drone jetski..."
+            searchableKey={(item) => item.rate_name}
+            actionSlot={
+              <PermissionGate permission="MASTER_MANAGE">
+                <Button
+                  onClick={handleOpenCreate}
+                  className="font-semibold gap-1.5 bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  <Plus className="size-4" weight="bold" />
+                  <span>Tambah Tarif Drone Jetski</span>
+                </Button>
+              </PermissionGate>
+            }
+          />
+        </TabsContent>
+
+        <TabsContent value="DRONE_PARASAILING" className="focus-visible:outline-none">
+          <DataTable
+            title="Daftar Tarif Dokumentasi Drone Parasailing"
+            icon={<AirplaneTilt className="size-5 text-emerald-500" />}
+            columns={droneColumns}
+            data={droneParasailingRates}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama paket drone parasailing..."
+            searchableKey={(item) => item.rate_name}
+            actionSlot={
+              droneParasailingRates.length === 0 ? (
+                <PermissionGate permission="MASTER_MANAGE">
+                  <Button
+                    onClick={handleOpenCreate}
+                    className="font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <Plus className="size-4" weight="bold" />
+                    <span>Tambah Tarif Drone Parasailing</span>
+                  </Button>
+                </PermissionGate>
+              ) : undefined
+            }
+          />
+        </TabsContent>
+      </Tabs>
 
       {/* Create / Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
