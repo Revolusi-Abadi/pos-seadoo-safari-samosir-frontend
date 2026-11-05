@@ -1604,7 +1604,6 @@ export type CaptainSummaryDTO = {
   total_clients_handled: number
   unique_clients_count: number
   total_sessions_count: number
-  total_duration_minutes: number
 }
 
 export type CaptainDutyDetailDTO = {

@@ -12,10 +12,13 @@ import {
   Gauge,
   HandCoins,
   Handshake,
+  ListChecks,
   MagnifyingGlass,
   NavigationArrow,
   Parachute,
   Plus,
+  SteeringWheel,
+  Timer,
   User,
   Waves,
   WarningCircle,
@@ -1922,6 +1925,53 @@ export default function OperasionalPage({
           />
         </MetricCardGrid>
       )}
+
+      {/* Tab Switcher Operasional */}
+      <div className="overflow-x-auto pb-1">
+        <Tabs
+          value={currentTab}
+          onValueChange={handleTabChange}
+          className="w-full"
+        >
+          <TabsList className="inline-flex h-auto p-1 bg-muted/60 border border-border/60 rounded-xl gap-1 flex-wrap">
+            <TabsTrigger
+              value="antrean"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-orange-600 dark:data-active:text-orange-400 data-active:shadow-xs data-active:border data-active:border-orange-500/30 transition-all cursor-pointer"
+            >
+              <ListChecks className="size-4 text-orange-500" />
+              <span>
+                {type === "PARASAILING" ? "Antrean Parasailing" : type === "JETSKI" ? "Antrean Safari" : "Antrean Global"}{" "}
+                ({pendingCheckInBookings.length})
+              </span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="sesi-aktif"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-emerald-600 dark:data-active:text-emerald-400 data-active:shadow-xs data-active:border data-active:border-emerald-500/30 transition-all cursor-pointer"
+            >
+              {type === "PARASAILING" ? (
+                <Parachute className="size-4 text-emerald-500" />
+              ) : (
+                <Timer className="size-4 text-emerald-500" />
+              )}
+              <span>
+                {type === "PARASAILING" ? "Sesi Terbang Aktif" : type === "JETSKI" ? "Sesi Jetski Aktif" : "Sesi Aktif"}{" "}
+                ({activeSailingBookings.length})
+              </span>
+            </TabsTrigger>
+
+            {type !== "PARASAILING" && (
+              <TabsTrigger
+                value="armada"
+                className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-sky-600 dark:data-active:text-sky-400 data-active:shadow-xs data-active:border data-active:border-sky-500/30 transition-all cursor-pointer"
+              >
+                <SteeringWheel className="size-4 text-sky-500" />
+                <span>Status Armada Jetski ({jetskis.length})</span>
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </Tabs>
+      </div>
 
       {/* VIEW: Menunggu Pelunasan Pasca-Sewa (Status DP Only) */}
       {unsettledBookings.length > 0 ? (

@@ -8,6 +8,7 @@ import {
   ArrowsInSimple,
   ArrowsOut,
   Bell,
+  BookOpen,
   Buildings,
   CalendarBlank,
   CalendarCheck,
@@ -86,7 +87,7 @@ type MenuItem = {
   href: string
   label: string
   icon: typeof SquaresFour
-  permission: Permission
+  permission?: Permission
 }
 
 type MenuGroup = {
@@ -174,6 +175,12 @@ const menuGroups: MenuGroup[] = [
       { href: "/reports/audit", label: "Audit Activity Log", icon: ShieldCheck, permission: "REPORT_VIEW" },
     ],
   },
+  {
+    groupLabel: "Bantuan & SOP",
+    items: [
+      { href: "/panduan", label: "Panduan & SOP Role", icon: BookOpen },
+    ],
+  },
 ]
 
 const breadcrumbLabels: Record<string, string[]> = {
@@ -222,6 +229,7 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reports/audit": ["Reporting", "Audit Activity Log"],
   "/pilot/dashboard": ["Portal Pilot", "Dashboard Pilot"],
   "/pilot/deliveries": ["Portal Pilot", "Bukti Kirim Editan"],
+  "/panduan": ["Pusat Bantuan", "Panduan & SOP Role"],
 }
 
 function getPageInfo(pathname: string) {
@@ -440,6 +448,16 @@ export function AppShell({ children }: AppShellProps) {
 
         <SidebarFooter className="border-t border-sidebar-border p-3">
           <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link href="/panduan" />}
+                tooltip="Panduan & SOP Role"
+                className="text-muted-foreground hover:bg-orange-500/10 hover:text-orange-600 dark:hover:text-orange-400 cursor-pointer"
+              >
+                <BookOpen className="size-4" />
+                <span>Panduan & SOP</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={() => setShowChangePassword(true)}

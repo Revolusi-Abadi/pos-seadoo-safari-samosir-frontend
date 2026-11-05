@@ -101,15 +101,6 @@ export default function LaporanKinerjaKaptenPage() {
     loadData(startDate, endDate, captainId, false)
   }
 
-  function formatDuration(minutes: number): string {
-    if (!minutes || minutes <= 0) return "0 Menit"
-    const hours = Math.floor(minutes / 60)
-    const mins = minutes % 60
-    if (hours > 0 && mins > 0) return `${hours} Jam ${mins} Mnt`
-    if (hours > 0) return `${hours} Jam`
-    return `${mins} Menit`
-  }
-
   function handleExportExcel() {
     if (!report) {
       toast.error("Data laporan belum dimuat.")
@@ -136,7 +127,6 @@ export default function LaporanKinerjaKaptenPage() {
             "Total Client Ditangani (Orang)",
             "Tamu Unik",
             "Total Sesi Operasi",
-            "Total Durasi (Menit)",
           ],
           rows: (report.captain_summaries || []).map((c: CaptainSummaryDTO, idx: number) => [
             idx + 1,
@@ -144,7 +134,6 @@ export default function LaporanKinerjaKaptenPage() {
             c.total_clients_handled,
             c.unique_clients_count,
             c.total_sessions_count,
-            c.total_duration_minutes,
           ]),
         },
         {
@@ -222,7 +211,6 @@ export default function LaporanKinerjaKaptenPage() {
             "Total Client",
             "Tamu Unik",
             "Total Sesi",
-            "Total Durasi",
           ],
           rows: (report.captain_summaries || []).map((c: CaptainSummaryDTO, idx: number) => [
             `#${idx + 1}`,
@@ -230,9 +218,8 @@ export default function LaporanKinerjaKaptenPage() {
             `${c.total_clients_handled} Orang`,
             `${c.unique_clients_count} Tamu`,
             `${c.total_sessions_count} Sesi`,
-            formatDuration(c.total_duration_minutes),
           ]),
-          alignments: ["center", "left", "center", "center", "center", "right"],
+          alignments: ["center", "left", "center", "center", "center"],
         },
       ],
       summaryNotes: [
@@ -336,19 +323,6 @@ export default function LaporanKinerjaKaptenPage() {
       cell: (item) => (
         <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-medium bg-muted text-foreground border border-border">
           {item.total_sessions_count} Sesi
-        </span>
-      ),
-    },
-    {
-      key: "total_duration_minutes",
-      header: "Total Durasi",
-      accessorKey: "total_duration_minutes",
-      sortable: true,
-      align: "right",
-      className: "text-right font-mono text-xs whitespace-nowrap",
-      cell: (item) => (
-        <span className="text-muted-foreground font-medium">
-          {formatDuration(item.total_duration_minutes)}
         </span>
       ),
     },
