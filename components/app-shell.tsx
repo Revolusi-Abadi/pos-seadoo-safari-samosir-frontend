@@ -134,6 +134,13 @@ const menuGroups: MenuGroup[] = [
     ],
   },
   {
+    groupLabel: "Operasional Wahana Partner",
+    items: [
+      { href: "/operasional-partner/antrean", label: "Antrean Partner", icon: CalendarCheck, permission: "OPERATION_VIEW" },
+      { href: "/operasional-partner/sesi-aktif", label: "Sesi Aktif", icon: Handshake, permission: "OPERATION_VIEW" },
+    ],
+  },
+  {
     groupLabel: "Antrean Global",
     items: [
       { href: "/antrean", label: "Antrean Booking", icon: CalendarCheck, permission: "BOOKING_VIEW" },
@@ -171,6 +178,7 @@ const menuGroups: MenuGroup[] = [
       { href: "/reports/drone", label: "Lap. Pilot Drone", icon: VideoCamera, permission: "REPORT_VIEW" },
       { href: "/reports/captain", label: "Lap. Kinerja Kapten", icon: SteeringWheel, permission: "REPORT_VIEW" },
       { href: "/reports/customer-partner", label: "Lap. Customer Partner", icon: Handshake, permission: "REPORT_VIEW" },
+      { href: "/reports/wahana-partner", label: "Lap. Wahana Partner", icon: Handshake, permission: "REPORT_VIEW" },
       { href: "/reports/bbm", label: "Lap. BBM", icon: Drop, permission: "REPORT_VIEW" },
       { href: "/reports/audit", label: "Audit Activity Log", icon: ShieldCheck, permission: "REPORT_VIEW" },
     ],
@@ -198,6 +206,9 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/operasional-parasailing": ["Operasional", "Parasailing"],
   "/operasional-parasailing/antrean": ["Operasional", "Parasailing", "Antrean Parasailing"],
   "/operasional-parasailing/sesi-aktif": ["Operasional", "Parasailing", "Sesi Aktif"],
+  "/operasional-partner": ["Operasional", "Wahana Partner"],
+  "/operasional-partner/antrean": ["Operasional", "Wahana Partner", "Antrean Partner"],
+  "/operasional-partner/sesi-aktif": ["Operasional", "Wahana Partner", "Sesi Aktif"],
   "/jetski": ["Master Data", "Armada Jetski"],
   "/jetski/create": ["Master Data", "Armada Jetski", "Tambah Jetski"],
   "/rates": ["Master Data", "Tarif Wisata"],
@@ -225,6 +236,7 @@ const breadcrumbLabels: Record<string, string[]> = {
   "/reports/drone": ["Reporting", "Laporan Pilot Drone"],
   "/reports/captain": ["Reporting", "Laporan Kinerja Kapten"],
   "/reports/customer-partner": ["Reporting", "Laporan Customer Partner"],
+  "/reports/wahana-partner": ["Reporting", "Laporan Wahana Partner"],
   "/reports/bbm": ["Reporting", "Laporan Konsumsi BBM"],
   "/reports/audit": ["Reporting", "Audit Activity Log"],
   "/pilot/dashboard": ["Portal Pilot", "Dashboard Pilot"],

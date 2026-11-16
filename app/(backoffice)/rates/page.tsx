@@ -6,6 +6,7 @@ import {
   ArrowClockwise,
   CurrencyCircleDollar,
   HandCoins,
+  Handshake,
   Parachute,
   PencilSimple,
   Plus,
@@ -37,20 +38,24 @@ import {
   createDroneRate,
   createJetskiRate,
   createParasailingRate,
+  createPartnerRate,
   getDroneRates,
   getJetskiRates,
   getParasailingRates,
+  getPartnerRates,
   updateDroneRate,
   updateJetskiRate,
   updateParasailingRate,
+  updatePartnerRate,
   type DroneRate,
   type JetskiRate,
   type ParasailingRate,
+  type PartnerRate,
 } from "@/lib/api-client"
 import { sectionHeroClass } from "@/lib/ui-style"
 import { cn, formatRupiah } from "@/lib/utils"
 
-type RateTab = "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING"
+type RateTab = "JETSKI" | "PARASAILING" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "WAHANA_PARTNER"
 
 export default function MasterRatesPage() {
   const [activeTab, setActiveTab] = useState<RateTab>("JETSKI")
@@ -59,6 +64,7 @@ export default function MasterRatesPage() {
   const [jetskiRates, setJetskiRates] = useState<JetskiRate[]>([])
   const [parasailingRates, setParasailingRates] = useState<ParasailingRate[]>([])
   const [droneRates, setDroneRates] = useState<DroneRate[]>([])
+  const [partnerRates, setPartnerRates] = useState<PartnerRate[]>([])
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -76,11 +82,12 @@ export default function MasterRatesPage() {
     setIsLoading(true)
     setError(null)
 
-    Promise.all([getJetskiRates(), getParasailingRates(), getDroneRates()])
-      .then(([jRates, pRates, dRates]) => {
+    Promise.all([getJetskiRates(), getParasailingRates(), getDroneRates(), getPartnerRates()])
+      .then(([jRates, pRates, dRates, ptRates]) => {
         setJetskiRates(jRates || [])
         setParasailingRates(pRates || [])
         setDroneRates(dRates || [])
+        setPartnerRates(ptRates || [])
         if (isManual) {
           toast.success("Seluruh data tarif berhasil diperbarui.")
         }
@@ -148,6 +155,15 @@ export default function MasterRatesPage() {
     setRateName(rate.rate_name)
     setPrice(String(rate.price))
     setPilotCommission(String(rate.captain_commission ?? rate.pilot_commission ?? 0))
+    setRemark(rate.remark || "")
+    setIsModalOpen(true)
+  }
+
+  function handleOpenEditPartner(rate: PartnerRate) {
+    setEditingId(rate.partner_rate_id)
+    setRateName(rate.rate_name)
+    setPrice(String(rate.price))
+    setPilotCommission(String(rate.commission))
     setRemark(rate.remark || "")
     setIsModalOpen(true)
   }
@@ -231,6 +247,22 @@ export default function MasterRatesPage() {
         } else {
           await createDroneRate(payload)
           toast.success("Tarif Drone Parasailing baru berhasil ditambahkan.")
+        }
+      } else if (activeTab === "WAHANA_PARTNER") {
+        const numCommission = Number(pilotCommission || 0)
+        const payload = {
+          rate_name: rateName.trim(),
+          price: numPrice,
+          commission: numCommission,
+          remark: remark.trim() || undefined,
+        }
+
+        if (editingId) {
+          await updatePartnerRate(editingId, payload)
+          toast.success("Tarif Wahana Partner berhasil diperbarui.")
+        } else {
+          await createPartnerRate(payload)
+          toast.success("Tarif Wahana Partner baru berhasil ditambahkan.")
         }
       }
 
@@ -396,6 +428,63 @@ export default function MasterRatesPage() {
     },
   ]
 
+  // 4. Table Columns Partner Rates
+  const partnerColumns: ColumnDef<PartnerRate>[] = [
+    {
+      key: "rate_name",
+      header: "Nama Paket Wahana Partner",
+      sortable: true,
+      cell: (item) => <span className="font-semibold text-foreground text-xs">{item.rate_name}</span>,
+    },
+    {
+      key: "price",
+      header: "Harga Tiket",
+      align: "right",
+      sortable: true,
+      cell: (item) => (
+        <span className="font-mono text-xs font-bold text-foreground">
+          {formatRupiah(item.price)}
+        </span>
+      ),
+    },
+    {
+      key: "commission",
+      header: "Komisi Penyedia (Rekanan)",
+      align: "right",
+      sortable: true,
+      cell: (item) => (
+        <span className="font-mono text-xs font-semibold text-teal-600 dark:text-teal-400">
+          {item.commission > 0 ? formatRupiah(item.commission) : "-"}
+        </span>
+      ),
+    },
+    {
+      key: "remark",
+      header: "Keterangan",
+      cell: (item) => (
+        <span className="text-xs text-muted-foreground">{item.remark || "-"}</span>
+      ),
+    },
+    {
+      key: "action",
+      header: "Aksi",
+      align: "right",
+      cell: (item) => (
+        <PermissionGate permission="MASTER_MANAGE">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleOpenEditPartner(item)}
+            className="h-8 text-xs gap-1 border-border"
+          >
+            <PencilSimple className="size-3.5 text-muted-foreground" />
+            <span>Edit</span>
+          </Button>
+        </PermissionGate>
+      ),
+    },
+  ]
+
   return (
     <div className="space-y-6">
       {/* Hero Header */}
@@ -438,7 +527,7 @@ export default function MasterRatesPage() {
       ) : null}
 
       {/* Metric Cards Summary */}
-      <MetricCardGrid cols={4}>
+      <MetricCardGrid cols={5}>
         <MetricCard
           title="Paket Jetski"
           value={jetskiRates.length}
@@ -453,6 +542,14 @@ export default function MasterRatesPage() {
           description="Wahana terbang speedboat"
           tone="indigo"
           icon={<Parachute className="size-5" weight="duotone" />}
+          isLoading={isLoading}
+        />
+        <MetricCard
+          title="Wahana Partner"
+          value={partnerRates.length}
+          description="Pihak rekanan eksternal"
+          tone="emerald"
+          icon={<Handshake className="size-5" weight="duotone" />}
           isLoading={isLoading}
         />
         <MetricCard
@@ -495,6 +592,14 @@ export default function MasterRatesPage() {
             >
               <Parachute className="size-4 text-indigo-500" />
               <span>Tarif Parasailing ({parasailingRates.length})</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="WAHANA_PARTNER"
+              className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-teal-600 dark:data-active:text-teal-400 data-active:shadow-xs data-active:border data-active:border-teal-500/30 transition-all cursor-pointer"
+            >
+              <Handshake className="size-4 text-teal-500" />
+              <span>Wahana Partner ({partnerRates.length})</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -555,6 +660,29 @@ export default function MasterRatesPage() {
                 >
                   <Plus className="size-4" weight="bold" />
                   <span>Tambah Tarif Parasailing</span>
+                </Button>
+              </PermissionGate>
+            }
+          />
+        </TabsContent>
+
+        <TabsContent value="WAHANA_PARTNER" className="focus-visible:outline-none">
+          <DataTable
+            title="Daftar Tarif Wahana Partner (Pihak Ketiga)"
+            icon={<Handshake className="size-5 text-teal-500" />}
+            columns={partnerColumns}
+            data={partnerRates}
+            isLoading={isLoading}
+            searchPlaceholder="Cari nama wahana partner..."
+            searchableKey={(item) => item.rate_name}
+            actionSlot={
+              <PermissionGate permission="MASTER_MANAGE">
+                <Button
+                  onClick={handleOpenCreate}
+                  className="font-semibold gap-1.5 bg-teal-600 hover:bg-teal-700 text-white"
+                >
+                  <Plus className="size-4" weight="bold" />
+                  <span>Tambah Tarif Wahana Partner</span>
                 </Button>
               </PermissionGate>
             }
@@ -623,18 +751,22 @@ export default function MasterRatesPage() {
                       ? "Edit Tarif Parasailing"
                       : activeTab === "DRONE_JETSKI"
                         ? "Edit Tarif Drone Jetski"
-                        : "Edit Tarif Drone Parasailing"
+                        : activeTab === "DRONE_PARASAILING"
+                          ? "Edit Tarif Drone Parasailing"
+                          : "Edit Tarif Wahana Partner"
                   : activeTab === "JETSKI"
                     ? "Tambah Tarif Jetski"
                     : activeTab === "PARASAILING"
                       ? "Tambah Tarif Parasailing"
                       : activeTab === "DRONE_JETSKI"
                         ? "Tambah Tarif Drone Jetski"
-                        : "Tambah Tarif Drone Parasailing"}
+                        : activeTab === "DRONE_PARASAILING"
+                          ? "Tambah Tarif Drone Parasailing"
+                          : "Tambah Tarif Wahana Partner"}
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs">
-              Konfigurasi harga satuan, komisi pilot, dan keterangan layanan wisata.
+              Konfigurasi harga satuan, komisi rekanan/pilot, dan keterangan layanan wisata.
             </DialogDescription>
           </DialogHeader>
 
@@ -652,9 +784,11 @@ export default function MasterRatesPage() {
                       ? "contoh: Photo Trip (PT)"
                       : activeTab === "PARASAILING"
                         ? "contoh: Single Parasailing"
-                        : activeTab === "DRONE_JETSKI"
-                          ? "contoh: File Only (FO) / Cinematic (CM)"
-                          : "contoh: Cinematic (CM)"
+                        : activeTab === "WAHANA_PARTNER"
+                          ? "contoh: Banana Boat / Donut Boat / ATV"
+                          : activeTab === "DRONE_JETSKI"
+                            ? "contoh: File Only (FO) / Cinematic (CM)"
+                            : "contoh: Cinematic (CM)"
                   }
                   className="mt-1 text-xs"
                   required
@@ -675,10 +809,10 @@ export default function MasterRatesPage() {
                 />
               </Field>
 
-              {activeTab === "DRONE_JETSKI" || activeTab === "DRONE_PARASAILING" ? (
+              {activeTab === "DRONE_JETSKI" || activeTab === "DRONE_PARASAILING" || activeTab === "WAHANA_PARTNER" ? (
                 <Field>
                   <FieldLabel className="text-xs font-semibold text-foreground">
-                    Komisi Pilot (Rp) *
+                    {activeTab === "WAHANA_PARTNER" ? "Komisi Penyedia / Rekanan (Rp) *" : "Komisi Pilot (Rp) *"}
                   </FieldLabel>
                   <RupiahInput
                     value={pilotCommission}

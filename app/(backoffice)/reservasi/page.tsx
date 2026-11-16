@@ -9,6 +9,7 @@ import {
   Clock,
   CreditCard,
   CurrencyCircleDollar,
+  Handshake,
   Info,
   MagnifyingGlass,
   Minus,
@@ -62,11 +63,13 @@ import {
   getDroneRates,
   getJetskiRates,
   getParasailingRates,
+  getPartnerRates,
   getPaymentMethods,
   type Customer,
   type DroneRate,
   type JetskiRate,
   type ParasailingRate,
+  type PartnerRate,
   type PaymentMethod,
 } from "@/lib/api-client"
 import {
@@ -87,6 +90,14 @@ export type JetskiRowItem = {
 export type ParasailingRowItem = {
   id: string
   parasailing_rate_id: string
+  quantity: number
+  discount_amount: string
+  discount_percent: string
+}
+
+export type PartnerRowItem = {
+  id: string
+  partner_rate_id: string
   quantity: number
   discount_amount: string
   discount_percent: string
@@ -130,6 +141,7 @@ export default function ReservasiPage() {
   // Master Data
   const [jetskiRates, setJetskiRates] = useState<JetskiRate[]>([])
   const [parasailingRates, setParasailingRates] = useState<ParasailingRate[]>([])
+  const [partnerRates, setPartnerRates] = useState<PartnerRate[]>([])
   const [droneRates, setDroneRates] = useState<DroneRate[]>([])
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([])
 
@@ -220,6 +232,9 @@ export default function ReservasiPage() {
 
   const [enableParasailing, setEnableParasailing] = useState<boolean>(false)
   const [parasailingRows, setParasailingRows] = useState<ParasailingRowItem[]>([])
+
+  const [enablePartner, setEnablePartner] = useState<boolean>(false)
+  const [partnerRows, setPartnerRows] = useState<PartnerRowItem[]>([])
 
   // Pisahkan Drone Jetski vs Drone Parasailing
   const [enableDroneJetski, setEnableDroneJetski] = useState<boolean>(false)
@@ -358,10 +373,11 @@ export default function ReservasiPage() {
       getCustomers(),
       getJetskiRates(),
       getParasailingRates(),
+      getPartnerRates(),
       getDroneRates(),
       getPaymentMethods(),
     ])
-      .then(([custList, jRates, pRates, dRates, pMethods]) => {
+      .then(([custList, jRates, pRates, ptRates, dRates, pMethods]) => {
         setCustomers(custList || [])
         if (custList && custList.length > 0) {
           setSelectedCustomerId(String(custList[0].customer_id))
@@ -376,6 +392,7 @@ export default function ReservasiPage() {
         }
 
         setParasailingRates(pRates || [])
+        setPartnerRates(ptRates || [])
         setDroneRates(dRates || [])
 
         setPaymentMethods(pMethods || [])
@@ -445,6 +462,30 @@ export default function ReservasiPage() {
 
   function updateParasailingRow(id: string, field: keyof ParasailingRowItem, value: any) {
     setParasailingRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
+  }
+
+  // Handlers Wahana Partner
+  function addPartnerRow() {
+    const defaultRateId = partnerRates[0] ? String(partnerRates[0].partner_rate_id) : ""
+    setPartnerRows((prev) => [
+      ...prev,
+      { id: String(Date.now()), partner_rate_id: defaultRateId, quantity: 1, discount_amount: "", discount_percent: "" },
+    ])
+    setEnablePartner(true)
+  }
+
+  function removePartnerRow(id: string) {
+    setPartnerRows((prev) => {
+      const next = prev.filter((r) => r.id !== id)
+      if (next.length === 0) {
+        setEnablePartner(false)
+      }
+      return next
+    })
+  }
+
+  function updatePartnerRow(id: string, field: keyof PartnerRowItem, value: any) {
+    setPartnerRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)))
   }
 
   // Handlers Drone Jetski
@@ -604,6 +645,54 @@ export default function ReservasiPage() {
     return { items, totalGross, totalDisc, totalNet, totalQty, maxDuration }
   }, [enableParasailing, parasailingRows, parasailingRates])
 
+  const partnerBreakdown = useMemo(() => {
+    if (!enablePartner || partnerRows.length === 0) {
+      return { items: [], totalGross: 0, totalDisc: 0, totalNet: 0, totalCommission: 0, totalQty: 0, maxDuration: 0 }
+    }
+
+    let totalGross = 0
+    let totalDisc = 0
+    let totalNet = 0
+    let totalCommission = 0
+    let totalQty = 0
+    let maxDuration = 15
+
+    const items = partnerRows.map((row) => {
+      const rate = partnerRates.find((r) => String(r.partner_rate_id) === row.partner_rate_id) ?? partnerRates[0]
+      const price = rate?.price || 0
+      const commission = rate?.commission || 0
+      const duration = 15
+
+      const qty = Math.max(1, Number(row.quantity) || 1)
+      totalQty += qty
+      const gross = price * qty
+      const pct = Math.min(100, Math.max(0, Number(row.discount_percent) || 0))
+      const amt = Math.max(0, Number(row.discount_amount) || 0)
+      const pctVal = (gross * pct) / 100
+      const disc = Math.min(gross, pctVal + amt)
+      const net = Math.max(0, gross - disc)
+
+      totalGross += gross
+      totalDisc += disc
+      totalNet += net
+      totalCommission += commission * qty
+
+      return {
+        row,
+        rate,
+        price,
+        commission,
+        duration,
+        qty,
+        gross,
+        disc,
+        net,
+      }
+    })
+
+    return { items, totalGross, totalDisc, totalNet, totalCommission, totalQty, maxDuration }
+  }, [enablePartner, partnerRows, partnerRates])
+
   const droneJetskiBreakdown = useMemo(() => {
     if (!enableDroneJetski || droneJetskiRows.length === 0) {
       return { items: [], totalGross: 0, totalDisc: 0, totalNet: 0, totalQty: 0 }
@@ -720,6 +809,7 @@ export default function ReservasiPage() {
     return (
       jetskiBreakdown.totalGross +
       parasailingBreakdown.totalGross +
+      partnerBreakdown.totalGross +
       droneJetskiBreakdown.totalGross +
       droneParasailingBreakdown.totalGross +
       parsedAdditionalFee
@@ -727,6 +817,7 @@ export default function ReservasiPage() {
   }, [
     jetskiBreakdown.totalGross,
     parasailingBreakdown.totalGross,
+    partnerBreakdown.totalGross,
     droneJetskiBreakdown.totalGross,
     droneParasailingBreakdown.totalGross,
     parsedAdditionalFee,
@@ -736,12 +827,14 @@ export default function ReservasiPage() {
     return (
       jetskiBreakdown.totalDisc +
       parasailingBreakdown.totalDisc +
+      partnerBreakdown.totalDisc +
       droneJetskiBreakdown.totalDisc +
       droneParasailingBreakdown.totalDisc
     )
   }, [
     jetskiBreakdown.totalDisc,
     parasailingBreakdown.totalDisc,
+    partnerBreakdown.totalDisc,
     droneJetskiBreakdown.totalDisc,
     droneParasailingBreakdown.totalDisc,
   ])
@@ -836,11 +929,12 @@ export default function ReservasiPage() {
 
     const hasJetski = enableJetski && jetskiBreakdown.items.length > 0
     const hasParasailing = enableParasailing && parasailingBreakdown.items.length > 0
+    const hasPartner = enablePartner && partnerBreakdown.items.length > 0
     const hasDroneJetski = enableDroneJetski && droneJetskiBreakdown.items.length > 0
     const hasDroneParasailing = enableDroneParasailing && droneParasailingBreakdown.items.length > 0
 
-    if (!hasJetski && !hasParasailing && !hasDroneJetski && !hasDroneParasailing) {
-      toast.error("Pilih minimal salah satu paket wisata (Jetski atau Parasailing).")
+    if (!hasJetski && !hasParasailing && !hasPartner && !hasDroneJetski && !hasDroneParasailing) {
+      toast.error("Pilih minimal salah satu paket wisata (Jetski, Parasailing, atau Wahana Partner).")
       return
     }
 
@@ -877,6 +971,19 @@ export default function ReservasiPage() {
       }
       if (amt < 0) {
         toast.error(`Diskon nominal pada Parasailing #${i + 1} tidak boleh bernilai negatif.`)
+        return
+      }
+    }
+
+    for (let i = 0; i < partnerRows.length; i++) {
+      const pct = Number(partnerRows[i].discount_percent) || 0
+      const amt = Number(partnerRows[i].discount_amount) || 0
+      if (pct < 0 || pct > 100) {
+        toast.error(`Diskon persen pada Wahana Partner #${i + 1} harus berada di antara 0% sampai 100%.`)
+        return
+      }
+      if (amt < 0) {
+        toast.error(`Diskon nominal pada Wahana Partner #${i + 1} tidak boleh bernilai negatif.`)
         return
       }
     }
@@ -1018,6 +1125,22 @@ export default function ReservasiPage() {
             details.push({
               item_type: "PARASAILING" as const,
               parasailing_rate_id: item.rate.parasailing_rate_id,
+              quantity: item.qty,
+              unit_price: item.price,
+              price: item.price,
+              discount_percent: Number(item.row.discount_percent) || 0,
+              discount_amount: Number(item.row.discount_amount) || 0,
+            })
+          }
+        }
+      }
+
+      if (enablePartner && partnerBreakdown.items.length > 0) {
+        for (const item of partnerBreakdown.items) {
+          if (item.rate) {
+            details.push({
+              item_type: "WAHANA_PARTNER" as const,
+              partner_rate_id: item.rate.partner_rate_id,
               quantity: item.qty,
               unit_price: item.price,
               price: item.price,
@@ -2172,6 +2295,159 @@ export default function ReservasiPage() {
               </div>
             </div>
 
+            {/* 3.3 PAKET WAHANA PARTNER (PIHAK KETIGA) */}
+            <div className="rounded-xl border border-teal-500/40 bg-teal-500/5 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-teal-500/20 pb-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 font-bold text-foreground">
+                    <Handshake className="size-5 text-teal-600 dark:text-teal-400 shrink-0" weight="bold" />
+                    <span className="text-sm">Wahana Partner (Pihak Luar)</span>
+                  </div>
+                  {partnerBreakdown.totalQty > 0 ? (
+                    <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0.5">
+                      {partnerBreakdown.totalQty} Tiket
+                    </Badge>
+                  ) : null}
+                </div>
+                <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                  {partnerBreakdown.totalNet > 0 ? (
+                    <Badge variant="outline" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10 font-bold px-2.5 py-1 text-xs">
+                      Subtotal: {formatRupiah(partnerBreakdown.totalNet)}
+                    </Badge>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={addPartnerRow}
+                    className="h-8 text-xs gap-1 border-teal-500/40 text-teal-700 dark:text-teal-300 hover:bg-teal-500/10 font-semibold"
+                  >
+                    <Plus className="size-3.5" /> Tambah Wahana Partner
+                  </Button>
+                </div>
+              </div>
+
+              {partnerRows.length > 0 ? (
+                <div className="space-y-2.5 pt-1">
+                  {partnerRows.map((row, idx) => {
+                    const selectedRate = partnerRates.find((r) => String(r.partner_rate_id) === row.partner_rate_id)
+                    const linePrice = (selectedRate?.price || 0) * (row.quantity || 1)
+                    const pctVal = (linePrice * Math.min(100, Math.max(0, Number(row.discount_percent) || 0))) / 100
+                    const disc = Math.min(linePrice, pctVal + Math.max(0, Number(row.discount_amount) || 0))
+                    const lineNet = Math.max(0, linePrice - disc)
+
+                    return (
+                      <div
+                        key={row.id}
+                        className="rounded-lg border border-border/80 bg-background p-3 space-y-2.5 text-xs shadow-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-teal-700 dark:text-teal-300 flex items-center gap-1.5">
+                            <span>Wahana Partner #{idx + 1}</span>
+                            {selectedRate ? (
+                              <span className="text-muted-foreground text-[11px] font-normal">
+                                ({formatRupiah(selectedRate.price)}/tiket · Komisi: {formatRupiah(selectedRate.commission)})
+                              </span>
+                            ) : null}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-foreground">
+                              {disc > 0 ? <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(linePrice)}</span> : null}
+                              {formatRupiah(lineNet)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removePartnerRow(row.id)}
+                              className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                            >
+                              <Trash className="size-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2.5 sm:grid-cols-12">
+                          <div className="sm:col-span-8">
+                            <label className="text-xs font-semibold text-muted-foreground">
+                              Paket Wahana Partner *
+                            </label>
+                            <Select
+                              value={row.partner_rate_id}
+                              onValueChange={(val) => updatePartnerRow(row.id, "partner_rate_id", val)}
+                            >
+                              <SelectTrigger className="mt-1 h-9 text-xs bg-card">
+                                <SelectValue placeholder="Pilih wahana partner..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {partnerRates.map((pr) => (
+                                  <SelectItem key={pr.partner_rate_id} value={String(pr.partner_rate_id)}>
+                                    {pr.rate_name} — {formatRupiah(pr.price)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className="sm:col-span-4">
+                            <label className="text-xs font-semibold text-muted-foreground">
+                              Quantity (Tiket) *
+                            </label>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={row.quantity}
+                              onChange={(e) =>
+                                updatePartnerRow(
+                                  row.id,
+                                  "quantity",
+                                  e.target.value === "" ? "" : Number(e.target.value)
+                                )
+                              }
+                              className="mt-1 h-9 font-mono font-bold bg-card"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Diskon per Baris Wahana Partner */}
+                        <div className="grid gap-2.5 sm:grid-cols-2 pt-1 border-t border-border/50">
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Diskon Nominal (Rp)</label>
+                            <div className="mt-1">
+                              <RupiahInput
+                                placeholder="0"
+                                value={row.discount_amount}
+                                onChange={(e) => updatePartnerRow(row.id, "discount_amount", e.target.value)}
+                                className="h-9 font-mono bg-card"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="text-[11px] font-medium text-muted-foreground">Diskon Persen (%)</label>
+                            <div className="relative mt-1">
+                              <Input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="1"
+                                placeholder="0"
+                                value={row.discount_percent}
+                                onChange={(e) => updatePartnerRow(row.id, "discount_percent", e.target.value)}
+                                className="h-9 font-mono pr-7 bg-card"
+                              />
+                              <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-semibold">%</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="p-3 text-center text-xs text-muted-foreground bg-background/50 rounded-lg border border-dashed border-border">
+                  Tidak ada wahana partner yang dipilih. Klik <span className="font-semibold text-teal-600 dark:text-teal-400">+ Tambah Wahana Partner</span> jika tamu memesan aktivitas rekanan pihak ketiga (Banana Boat, Donut Boat, dll).
+                </div>
+              )}
+            </div>
+
             {/* 3.5 BIAYA TAMBAHAN KUSTOM */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-3">
               <span className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
@@ -2214,6 +2490,7 @@ export default function ReservasiPage() {
               <div className="space-y-1.5 text-xs">
                 {jetskiBreakdown.items.length === 0 &&
                 parasailingBreakdown.items.length === 0 &&
+                partnerBreakdown.items.length === 0 &&
                 droneJetskiBreakdown.items.length === 0 &&
                 droneParasailingBreakdown.items.length === 0 &&
                 parsedAdditionalFee <= 0 ? (
@@ -2237,6 +2514,18 @@ export default function ReservasiPage() {
                 {parasailingBreakdown.items.map((it, idx) => (
                   <div key={it.row.id} className="flex justify-between gap-2 text-muted-foreground">
                     <span className="truncate">Parasailing #{idx + 1} ({it.qty} Tiket · {it.rate?.rate_name || "-"}):</span>
+                    <span className="font-mono font-medium text-foreground shrink-0">
+                      {it.disc > 0 ? (
+                        <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
+                      ) : null}
+                      {formatRupiah(it.net)}
+                    </span>
+                  </div>
+                ))}
+
+                {partnerBreakdown.items.map((it, idx) => (
+                  <div key={it.row.id} className="flex justify-between gap-2 text-muted-foreground">
+                    <span className="truncate">Partner #{idx + 1} ({it.qty} Tiket · {it.rate?.rate_name || "-"}):</span>
                     <span className="font-mono font-medium text-foreground shrink-0">
                       {it.disc > 0 ? (
                         <span className="line-through text-muted-foreground mr-1.5">{formatRupiah(it.gross)}</span>
@@ -2731,6 +3020,23 @@ export default function ReservasiPage() {
                       <div key={`p-${idx}`} className="pt-1.5 first:pt-0 flex justify-between items-center">
                         <div>
                           <span className="font-semibold text-foreground">{item.rate?.rate_name}</span>
+                          <span className="text-muted-foreground font-mono ml-1.5">x{item.qty}</span>
+                          {item.row.discount_percent || item.row.discount_amount ? (
+                            <span className="text-[10px] text-rose-500 ml-1.5">
+                              (Diskon: {item.row.discount_percent ? `${item.row.discount_percent}%` : ""}{" "}
+                              {item.row.discount_amount ? formatRupiah(Number(item.row.discount_amount)) : ""})
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="font-mono font-bold text-foreground">{formatRupiah(item.net)}</span>
+                      </div>
+                    ))}
+
+                  {enablePartner &&
+                    partnerBreakdown.items.map((item, idx) => (
+                      <div key={`pt-${idx}`} className="pt-1.5 first:pt-0 flex justify-between items-center">
+                        <div>
+                          <span className="font-semibold text-foreground">{item.rate?.rate_name} (Wahana Partner)</span>
                           <span className="text-muted-foreground font-mono ml-1.5">x{item.qty}</span>
                           {item.row.discount_percent || item.row.discount_amount ? (
                             <span className="text-[10px] text-rose-500 ml-1.5">

@@ -500,6 +500,24 @@ export type CreateParasailingRateInput = {
   price: number
   remark?: string
 }
+
+export type PartnerRate = {
+  partner_rate_id: number
+  rate_name: string
+  price: number
+  commission: number
+  remark?: string | null
+  created_at: string
+  created_by?: number | null
+  creator?: BackofficeUser | null
+}
+
+export type CreatePartnerRateInput = {
+  rate_name: string
+  price: number
+  commission: number
+  remark?: string
+}
 export type DroneRate = {
   drone_rate_id: number
   service_type?: "JETSKI" | "PARASAILING"
@@ -552,6 +570,22 @@ export function updateParasailingRate(id: number, input: CreateParasailingRateIn
 
 export function deleteParasailingRate(id: number) {
   return apiDelete<void>(`/backoffice/rates/parasailing/${id}`)
+}
+
+export function getPartnerRates() {
+  return apiGet<PartnerRate[]>("/backoffice/rates/partner")
+}
+
+export function createPartnerRate(input: CreatePartnerRateInput) {
+  return apiPost<PartnerRate>("/backoffice/rates/partner", input)
+}
+
+export function updatePartnerRate(id: number, input: CreatePartnerRateInput) {
+  return apiPut<PartnerRate>(`/backoffice/rates/partner/${id}`, input)
+}
+
+export function deletePartnerRate(id: number) {
+  return apiDelete<void>(`/backoffice/rates/partner/${id}`)
 }
 
 export function getDroneRates(serviceType?: "JETSKI" | "PARASAILING") {
@@ -732,16 +766,19 @@ export function getScheduler(date?: string, outletId?: number) {
 export type BookingDetail = {
   booking_detail_id: number
   booking_id: number
-  item_type: "JETSKI" | "PARASAILING" | "DRONE" | "DRONE_JETSKI" | "DRONE_PARASAILING"
+  item_type: "JETSKI" | "PARASAILING" | "DRONE" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "WAHANA_PARTNER"
   jetski_rate_id?: number | null
   jetski_rate?: JetskiRate | null
   parasailing_rate_id?: number | null
   parasailing_rate?: ParasailingRate | null
+  partner_rate_id?: number | null
+  partner_rate?: PartnerRate | null
   drone_rate_id?: number | null
   drone_rate?: DroneRate | null
   quantity: number
   rate_name_snapshot?: string | null
   unit_price_snapshot?: number
+  commission_snapshot?: number
   unit_price?: number
   discount_percent?: number
   discount_amount?: number
@@ -800,6 +837,7 @@ export type Booking = {
   payments?: Payment[]
   jetski_operations?: JetskiOperation[]
   parasailing_operations?: ParasailingOperation[]
+  partner_operations?: PartnerOperation[]
   transaction_actions?: TransactionAction[]
   activity_logs?: SystemActivityLog[]
   created_at?: string
@@ -811,9 +849,10 @@ export type Booking = {
 }
 
 export type CreateBookingDetailInput = {
-  item_type?: "JETSKI" | "PARASAILING" | "DRONE" | "DRONE_JETSKI" | "DRONE_PARASAILING"
+  item_type?: "JETSKI" | "PARASAILING" | "DRONE" | "DRONE_JETSKI" | "DRONE_PARASAILING" | "WAHANA_PARTNER"
   jetski_rate_id?: number
   parasailing_rate_id?: number
+  partner_rate_id?: number
   drone_rate_id?: number
   quantity?: number
   unit_price?: number
@@ -995,6 +1034,29 @@ export type ParasailingOperation = {
   created_at?: string
 }
 
+export type PartnerOperation = {
+  partner_operation_id: number
+  operation_number: string
+  booking_id?: number | null
+  booking?: Booking | null
+  booking_detail_id?: number | null
+  booking_detail?: BookingDetail | null
+  order_id?: number | null
+  order?: Order | null
+  customer_id?: number | null
+  customer?: Customer | null
+  partner_rate_id?: number | null
+  partner_rate?: PartnerRate | null
+  check_in_time: string
+  check_out_time?: string | null
+  start_time: string
+  end_time?: string | null
+  actual_duration_minutes?: number | null
+  notes?: string | null
+  status: "IN_USE" | "COMPLETED"
+  created_at?: string
+}
+
 export type JetskiCheckInItemInput = {
   booking_detail_id?: number
   jetski_id: number
@@ -1049,6 +1111,32 @@ export type ParasailingCheckOutReq = {
   parasailing_operation_id?: number
 }
 
+export type PartnerCheckInItemInput = {
+  booking_detail_id?: number
+  partner_rate_id?: number
+  notes?: string
+}
+
+export type PartnerCheckInReq = {
+  booking_id: number
+  start_time: string
+  notes?: string
+  units: PartnerCheckInItemInput[]
+}
+
+export type PartnerCheckOutItemInput = {
+  partner_operation_id: number
+  notes?: string
+}
+
+export type PartnerCheckOutReq = {
+  booking_id?: number
+  end_time: string
+  notes?: string
+  partner_operation_id?: number
+  units?: PartnerCheckOutItemInput[]
+}
+
 export type SwapJetskiReq = {
   jetski_operation_id: number
   old_hour_meter_end?: number
@@ -1099,6 +1187,18 @@ export function checkOutParasailing(input: ParasailingCheckOutReq) {
   return apiPost<ParasailingOperation[]>("/backoffice/operations/parasailing/checkout", input)
 }
 
+export function getPartnerOperations() {
+  return apiGet<PartnerOperation[]>(`/backoffice/operations/partner`)
+}
+
+export function checkInPartner(input: PartnerCheckInReq) {
+  return apiPost<PartnerOperation[]>("/backoffice/operations/partner/checkin", input)
+}
+
+export function checkOutPartner(input: PartnerCheckOutReq) {
+  return apiPost<PartnerOperation[]>("/backoffice/operations/partner/checkout", input)
+}
+
 export function swapJetski(input: SwapJetskiReq) {
   return apiPost<{ old_operation: JetskiOperation; new_operation: JetskiOperation }>("/backoffice/operations/jetski/swap", input)
 }
@@ -1107,7 +1207,8 @@ export type UndoOperationReq = {
   booking_id?: number
   jetski_operation_id?: number
   parasailing_operation_id?: number
-  service_type?: "ALL" | "JETSKI" | "PARASAILING"
+  partner_operation_id?: number
+  service_type?: "ALL" | "JETSKI" | "PARASAILING" | "PARTNER"
   reason: string
 }
 
@@ -1644,6 +1745,52 @@ export function getCaptainReport(params?: {
   if (params?.captain_id && params.captain_id !== "ALL") search.set("captain_id", params.captain_id)
   const qs = search.toString()
   return apiGet<CaptainReportResponse>(`/backoffice/reports/captain${qs ? `?${qs}` : ""}`)
+}
+
+export type WahanaPartnerPackageSummary = {
+  partner_rate_id: number
+  rate_name: string
+  unit_price: number
+  total_tickets: number
+  total_revenue: number
+  total_commission: number
+  net_income: number
+}
+
+export type WahanaPartnerTransactionDetail = {
+  booking_detail_id: number
+  booking_id: number
+  booking_number: string
+  booking_date?: string | null
+  customer_name: string
+  partner_rate_id: number
+  rate_name: string
+  quantity: number
+  unit_price: number
+  total_amount: number
+  commission_per_unit: number
+  total_commission: number
+  net_income: number
+  operational_status: string
+  booking_status: string
+}
+
+export type WahanaPartnerReportResponse = {
+  total_tickets: number
+  total_revenue: number
+  total_commission: number
+  total_net_income: number
+  package_summaries: WahanaPartnerPackageSummary[]
+  transactions: WahanaPartnerTransactionDetail[]
+}
+
+export function getWahanaPartnerReport(dateFrom?: string, dateTo?: string, partnerRateId?: number | string) {
+  const search = new URLSearchParams()
+  if (dateFrom) search.set("date_from", dateFrom)
+  if (dateTo) search.set("date_to", dateTo)
+  if (partnerRateId && partnerRateId !== "ALL") search.set("partner_rate_id", String(partnerRateId))
+  const qs = search.toString()
+  return apiGet<WahanaPartnerReportResponse>(`/backoffice/reports/wahana-partner${qs ? `?${qs}` : ""}`)
 }
 
 export function getAuditLogs(

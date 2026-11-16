@@ -73,14 +73,17 @@ import {
   getJetskis,
   getJetskiOperations,
   getParasailingOperations,
+  getPartnerOperations,
   getPaymentMethods,
   getCaptains,
   getPilotDroneJetskis,
   getPilotDroneParasailings,
   checkInJetski,
   checkInParasailing,
+  checkInPartner,
   checkOutJetski,
   checkOutParasailing,
+  checkOutPartner,
   undoCheckInOperation,
   undoCheckOutOperation,
   updateJetski,
@@ -93,6 +96,7 @@ import {
   type PilotDroneParasailing,
   type JetskiOperation,
   type ParasailingOperation,
+  type PartnerOperation,
 } from "@/lib/api-client"
 import {
   getStatusBadgeClass,
@@ -166,7 +170,7 @@ export default function OperasionalPage({
   type = "ALL",
   activeTab: controlledTab,
 }: {
-  type?: "ALL" | "JETSKI" | "PARASAILING"
+  type?: "ALL" | "JETSKI" | "PARASAILING" | "PARTNER"
   activeTab?: "antrean" | "sesi-aktif" | "armada"
 }) {
   const [internalTab, setInternalTab] = useState<"antrean" | "sesi-aktif" | "armada">(controlledTab || "antrean")
@@ -179,6 +183,8 @@ export default function OperasionalPage({
       router.push(`/operasional-jetski/${nextTab}`)
     } else if (type === "PARASAILING") {
       router.push(`/operasional-parasailing/${nextTab}`)
+    } else if (type === "PARTNER") {
+      router.push(`/operasional-partner/${nextTab}`)
     }
   }
   const [jetskis, setJetskis] = useState<Jetski[]>([])
@@ -218,6 +224,13 @@ export default function OperasionalPage({
     rateName?: string
   }
 
+  type CheckInPartnerUnitState = {
+    bookingDetailId?: number
+    partnerRateId?: number
+    rateName?: string
+    notes?: string
+  }
+
   type CheckInDroneSummary = {
     totalJetskiDroneUnits: number
     totalParasailingDroneUnits: number
@@ -227,12 +240,13 @@ export default function OperasionalPage({
     { jetskiId: "", fuelStart: "100", hourStart: "0", kmStart: "0" },
   ])
   const [checkInParasailingUnits, setCheckInParasailingUnits] = useState<CheckInParasailingUnitState[]>([])
+  const [checkInPartnerUnits, setCheckInPartnerUnits] = useState<CheckInPartnerUnitState[]>([])
   const [checkInDroneSummary, setCheckInDroneSummary] = useState<CheckInDroneSummary>({
     totalJetskiDroneUnits: 0,
     totalParasailingDroneUnits: 0,
   })
   const [checkInBookingId, setCheckInBookingId] = useState<string>("")
-  const [checkInReleaseTarget, setCheckInReleaseTarget] = useState<"ALL" | "JETSKI" | "PARASAILING">("ALL")
+  const [checkInReleaseTarget, setCheckInReleaseTarget] = useState<"ALL" | "JETSKI" | "PARASAILING" | "PARTNER">("ALL")
   const [checkInCaptainIds, setCheckInCaptainIds] = useState<string[]>([])
   const [checkInPilotDroneJetskiIds, setCheckInPilotDroneJetskiIds] = useState<string[]>([])
   const [checkInPilotDroneParasailingIds, setCheckInPilotDroneParasailingIds] = useState<string[]>([])
@@ -293,9 +307,10 @@ export default function OperasionalPage({
 
     try {
       const needMaster = forceMaster || jetskis.length === 0
-      const [jetskiOps, parasailingOps, bookingList, masterData] = await Promise.all([
+      const [jetskiOps, parasailingOps, partnerOps, bookingList, masterData] = await Promise.all([
         getJetskiOperations(),
         getParasailingOperations(),
+        getPartnerOperations().catch(() => [] as PartnerOperation[]),
         getBookings(),
         needMaster
           ? Promise.all([
@@ -310,6 +325,7 @@ export default function OperasionalPage({
       const combinedOps = [
         ...(jetskiOps || []).map((o) => ({ ...o, service_type: "JETSKI" })),
         ...(parasailingOps || []).map((o) => ({ ...o, service_type: "PARASAILING" })),
+        ...(partnerOps || []).map((o) => ({ ...o, service_type: "PARTNER" })),
       ] as any[]
 
       setOperations(combinedOps)
@@ -348,8 +364,8 @@ export default function OperasionalPage({
     }
   }, [])
 
-  const [checkInServiceFilter, setCheckInServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING">(type)
-  const [sailingServiceFilter, setSailingServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING">(type)
+  const [checkInServiceFilter, setCheckInServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING" | "PARTNER">(type)
+  const [sailingServiceFilter, setSailingServiceFilter] = useState<"ALL" | "JETSKI" | "PARASAILING" | "PARTNER">(type)
 
   // Filter pending bookings that are ready for Check-In (status PAYMENT / LUNAS / DP siap berangkat)
   const pendingCheckInBookings = useMemo(() => {
@@ -362,6 +378,7 @@ export default function OperasionalPage({
       )
       const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
       const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+      const existingPartnerOps = bookingOps.filter((op) => op.service_type === "PARTNER").length
 
       const details = b.details || []
       const totalJetskiOrdered = details
@@ -370,18 +387,24 @@ export default function OperasionalPage({
       const totalParasailingOrdered = details
         .filter((d) => d.item_type === "PARASAILING")
         .reduce((sum, d) => sum + (d.quantity || 1), 0)
+      const totalPartnerOrdered = details
+        .filter((d) => d.item_type === "WAHANA_PARTNER")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
 
       const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
       const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
+      const remainingPartner = Math.max(0, totalPartnerOrdered - existingPartnerOps)
 
       // Jika seluruh item telah ter-check-in / selesai, jangan tampilkan di antrean check-in
-      if (remainingJetski === 0 && remainingParasailing === 0) return false
+      if (remainingJetski === 0 && remainingParasailing === 0 && remainingPartner === 0) return false
 
       // Isolasi Halaman:
       // - Di Halaman Jetski: hanya tampil jika kuota Jetski masih tersisa
       if (type === "JETSKI" && remainingJetski === 0) return false
       // - Di Halaman Parasailing: hanya tampil jika kuota Parasailing masih tersisa
       if (type === "PARASAILING" && remainingParasailing === 0) return false
+      // - Di Halaman Partner: hanya tampil jika kuota Wahana Partner masih tersisa
+      if (type === "PARTNER" && remainingPartner === 0) return false
 
       // Hanya booking yang SUDAH LUNAS (PAID) atau CUSTOMER_PARTNER yang siap Check-In
       const payInfo = getBookingPaymentInfo(b)
@@ -427,6 +450,20 @@ export default function OperasionalPage({
     }).length
   }, [pendingCheckInBookings, operations])
 
+  const checkInPartnerCount = useMemo(() => {
+    return pendingCheckInBookings.filter((b) => {
+      const bookingOps = operations.filter(
+        (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+      )
+      const existingPartnerOps = bookingOps.filter((op) => op.service_type === "PARTNER").length
+      const details = b.details || []
+      const totalPartnerOrdered = details
+        .filter((d) => d.item_type === "WAHANA_PARTNER")
+        .reduce((sum, d) => sum + (d.quantity || 1), 0)
+      return totalPartnerOrdered > existingPartnerOps
+    }).length
+  }, [pendingCheckInBookings, operations])
+
   // Filtered check-in bookings based on chosen sub-filter
   const displayedCheckInBookings = useMemo(() => {
     if (checkInServiceFilter === "ALL") return pendingCheckInBookings
@@ -443,17 +480,33 @@ export default function OperasionalPage({
         return totalJetskiOrdered > existingJetskiOps
       })
     }
-    return pendingCheckInBookings.filter((b) => {
-      const bookingOps = operations.filter(
-        (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
-      )
-      const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
-      const details = b.details || []
-      const totalParasailingOrdered = details
-        .filter((d) => d.item_type === "PARASAILING")
-        .reduce((sum, d) => sum + (d.quantity || 1), 0)
-      return totalParasailingOrdered > existingParasailingOps
-    })
+    if (checkInServiceFilter === "PARASAILING") {
+      return pendingCheckInBookings.filter((b) => {
+        const bookingOps = operations.filter(
+          (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+        )
+        const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+        const details = b.details || []
+        const totalParasailingOrdered = details
+          .filter((d) => d.item_type === "PARASAILING")
+          .reduce((sum, d) => sum + (d.quantity || 1), 0)
+        return totalParasailingOrdered > existingParasailingOps
+      })
+    }
+    if (checkInServiceFilter === "PARTNER") {
+      return pendingCheckInBookings.filter((b) => {
+        const bookingOps = operations.filter(
+          (op) => op.booking_id === b.booking_id && (op.status === "IN_USE" || op.status === "COMPLETED")
+        )
+        const existingPartnerOps = bookingOps.filter((op) => op.service_type === "PARTNER").length
+        const details = b.details || []
+        const totalPartnerOrdered = details
+          .filter((d) => d.item_type === "WAHANA_PARTNER")
+          .reduce((sum, d) => sum + (d.quantity || 1), 0)
+        return totalPartnerOrdered > existingPartnerOps
+      })
+    }
+    return pendingCheckInBookings
   }, [pendingCheckInBookings, checkInServiceFilter, operations])
 
   // Filter active sailing bookings (Sesi yang saat ini sedang berlayar di Danau Toba)
@@ -479,6 +532,12 @@ export default function OperasionalPage({
     ).length
   }, [activeSailingBookings, operations])
 
+  const sailingPartnerCount = useMemo(() => {
+    return activeSailingBookings.filter((b) =>
+      operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && op.service_type === "PARTNER")
+    ).length
+  }, [activeSailingBookings, operations])
+
   const displayedSailingBookings = useMemo(() => {
     if (sailingServiceFilter === "ALL") return activeSailingBookings
     if (sailingServiceFilter === "JETSKI") {
@@ -489,6 +548,11 @@ export default function OperasionalPage({
     if (sailingServiceFilter === "PARASAILING") {
       return activeSailingBookings.filter((b) =>
         operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && op.service_type === "PARASAILING")
+      )
+    }
+    if (sailingServiceFilter === "PARTNER") {
+      return activeSailingBookings.filter((b) =>
+        operations.some((op) => op.booking_id === b.booking_id && op.status === "IN_USE" && op.service_type === "PARTNER")
       )
     }
     return activeSailingBookings
@@ -509,6 +573,7 @@ export default function OperasionalPage({
           if (op.status !== "COMPLETED" || !op.booking_id) return false
           if (type === "JETSKI" && op.service_type !== "JETSKI" && !op.jetski_id) return false
           if (type === "PARASAILING" && op.service_type !== "PARASAILING") return false
+          if (type === "PARTNER" && op.service_type !== "PARTNER") return false
           const refDateStr = op.check_out_time || op.check_in_time
           if (!refDateStr) return false
           const d = new Date(refDateStr)
@@ -604,6 +669,7 @@ export default function OperasionalPage({
     )
     const existingJetskiOpsCount = bookingOps.filter((op) => op.service_type === "JETSKI" || op.jetski_id).length
     const existingParasailingOpsCount = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+    const existingPartnerOpsCount = bookingOps.filter((op) => op.service_type === "PARTNER").length
 
     const alreadyCheckedInDetailIds = new Set(
       bookingOps.filter((op) => op.booking_detail_id).map((op) => op.booking_detail_id)
@@ -615,9 +681,13 @@ export default function OperasionalPage({
     const totalParasailingOrdered = details
       .filter((d) => d.item_type === "PARASAILING")
       .reduce((sum, d) => sum + (d.quantity || 1), 0)
+    const totalPartnerOrdered = details
+      .filter((d) => d.item_type === "WAHANA_PARTNER")
+      .reduce((sum, d) => sum + (d.quantity || 1), 0)
 
     const remainingJetskiCount = Math.max(0, totalJetskiOrdered - existingJetskiOpsCount)
     const remainingParasailingCount = Math.max(0, totalParasailingOrdered - existingParasailingOpsCount)
+    const remainingPartnerCount = Math.max(0, totalPartnerOrdered - existingPartnerOpsCount)
 
     const jetskiDetails = remainingJetskiCount > 0
       ? details.filter(
@@ -627,6 +697,11 @@ export default function OperasionalPage({
     const parasailingDetails = remainingParasailingCount > 0
       ? details.filter(
         (d) => d.item_type === "PARASAILING" && !alreadyCheckedInDetailIds.has(d.booking_detail_id)
+      )
+      : []
+    const partnerDetails = remainingPartnerCount > 0
+      ? details.filter(
+        (d) => d.item_type === "WAHANA_PARTNER" && !alreadyCheckedInDetailIds.has(d.booking_detail_id)
       )
       : []
     const droneJetskiDetails = details.filter((d) => d.item_type === "DRONE_JETSKI")
@@ -676,7 +751,25 @@ export default function OperasionalPage({
       }
     }
 
-    // 3. Alokasi Drone (Bisa 1 atau Lebih Pilot Drone level Booking)
+    // 3. Alokasi Wahana Partner (Pihak Luar)
+    const partnerSlots: CheckInPartnerUnitState[] = []
+    if (remainingPartnerCount > 0 && partnerDetails.length > 0) {
+      partnerDetails.forEach((d) => {
+        const count = d.quantity || 1
+        for (let q = 0; q < count; q++) {
+          if (partnerSlots.length < remainingPartnerCount) {
+            partnerSlots.push({
+              bookingDetailId: d.booking_detail_id,
+              partnerRateId: d.partner_rate_id || undefined,
+              rateName: d.rate_name_snapshot || d.partner_rate?.rate_name || "Wahana Partner",
+              notes: "",
+            })
+          }
+        }
+      })
+    }
+
+    // 4. Alokasi Drone (Bisa 1 atau Lebih Pilot Drone level Booking)
     // Opsi B:
     // - Drone Jetski: Hanya butuh penugasan Pilot jika ada order DRONE_JETSKI (atau legacy drone dengan jetski)
     // - Drone Parasailing: Selalu sediakan slot penugasan Pilot Drone Parasailing jika tamu memesan Parasailing (Free / Berbayar)
@@ -704,6 +797,7 @@ export default function OperasionalPage({
 
     setCheckInUnits(jetskiSlots)
     setCheckInParasailingUnits(parasailingSlots)
+    setCheckInPartnerUnits(partnerSlots)
     setCheckInDroneSummary({ totalJetskiDroneUnits, totalParasailingDroneUnits })
     setCheckInBookingId(String(booking.booking_id))
 
@@ -764,12 +858,16 @@ export default function OperasionalPage({
       setCheckInReleaseTarget("JETSKI")
     } else if (type === "PARASAILING") {
       setCheckInReleaseTarget("PARASAILING")
-    } else if (jetskiSlots.length > 0 && parasailingSlots.length === 0) {
+    } else if (type === "PARTNER") {
+      setCheckInReleaseTarget("PARTNER")
+    } else if (jetskiSlots.length > 0 && parasailingSlots.length === 0 && partnerSlots.length === 0) {
       setCheckInReleaseTarget("JETSKI")
-    } else if (jetskiSlots.length === 0 && parasailingSlots.length > 0) {
+    } else if (jetskiSlots.length === 0 && parasailingSlots.length > 0 && partnerSlots.length === 0) {
       setCheckInReleaseTarget("PARASAILING")
+    } else if (jetskiSlots.length === 0 && parasailingSlots.length === 0 && partnerSlots.length > 0) {
+      setCheckInReleaseTarget("PARTNER")
     } else {
-      setCheckInReleaseTarget("JETSKI")
+      setCheckInReleaseTarget("ALL")
     }
 
     setActiveJetski(availableUnits[0] || jetskis[0] || null)
@@ -863,7 +961,7 @@ export default function OperasionalPage({
     setActiveOp(null)
     setActiveJetski(null)
 
-    // Cari operations IN_USE untuk booking ini sesuai konteks halaman (Jetski / Parasailing)
+    // Cari operations IN_USE untuk booking ini sesuai konteks halaman (Jetski / Parasailing / Partner)
     const relatedOps = operations.filter((op) => {
       if (op.booking_id !== booking.booking_id || op.status !== "IN_USE") return false
       if (type === "JETSKI") {
@@ -872,20 +970,24 @@ export default function OperasionalPage({
       if (type === "PARASAILING") {
         return op.service_type === "PARASAILING"
       }
+      if (type === "PARTNER") {
+        return op.service_type === "PARTNER"
+      }
       return true
     })
 
     const slots: CheckOutUnitState[] = relatedOps.map((op) => {
       const isParasailing = op.service_type === "PARASAILING"
+      const isPartner = op.service_type === "PARTNER"
       const jetski = op.jetski || (op.jetski_id ? jetskis.find((j) => j.jetski_id === op.jetski_id) : null)
       const baseHour = jetski?.hour_meter || op.hour_meter_start || 0
 
       return {
-        operationId: op.jetski_operation_id || op.parasailing_operation_id || op.rental_operation_id,
+        operationId: op.jetski_operation_id || op.parasailing_operation_id || op.partner_operation_id || op.rental_operation_id,
         jetskiId: op.jetski_id ?? undefined,
         serviceType: op.service_type || (op.jetski_id ? "JETSKI" : "PARASAILING"),
-        jetskiCode: isParasailing ? "PARASAILING" : (jetski?.jetski_code || `JSK-${op.jetski_id || ""}`),
-        jetskiName: isParasailing ? "Wahana Parasailing" : (jetski?.jetski_name || `Jetski #${op.jetski_id || ""}`),
+        jetskiCode: isParasailing ? "PARASAILING" : isPartner ? "PARTNER" : (jetski?.jetski_code || `JSK-${op.jetski_id || ""}`),
+        jetskiName: isParasailing ? "Wahana Parasailing" : isPartner ? (op.partner_rate?.rate_name || "Wahana Partner") : (jetski?.jetski_name || `Jetski #${op.jetski_id || ""}`),
         hourStart: op.hour_meter_start,
         hourEnd: String((baseHour + 0.5).toFixed(1)),
         fuelStart: op.fuel_level_start,
@@ -977,6 +1079,7 @@ export default function OperasionalPage({
 
     const shouldCheckInJetski = checkInReleaseTarget === "JETSKI" || checkInReleaseTarget === "ALL"
     const shouldCheckInParasailing = checkInReleaseTarget === "PARASAILING" || checkInReleaseTarget === "ALL"
+    const shouldCheckInPartner = checkInReleaseTarget === "PARTNER" || checkInReleaseTarget === "ALL"
 
     // 1. Validasi Jetski jika targetnya Jetski
     if (shouldCheckInJetski && checkInUnits.length > 0) {
@@ -1073,7 +1176,19 @@ export default function OperasionalPage({
         })
       }
 
-      const totalReleased = unitsPayload.length + parasailingUnitsPayload.length
+      if (shouldCheckInPartner && checkInPartnerUnits.length > 0) {
+        await checkInPartner({
+          booking_id: Number(checkInBookingId),
+          start_time: new Date().toISOString(),
+          units: checkInPartnerUnits.map((pu) => ({
+            booking_detail_id: pu.bookingDetailId,
+            partner_rate_id: pu.partnerRateId,
+            notes: pu.notes || undefined,
+          })),
+        })
+      }
+
+      const totalReleased = unitsPayload.length + parasailingUnitsPayload.length + (shouldCheckInPartner ? checkInPartnerUnits.length : 0)
       toast.success(`Check-In berhasil! Sebanyak ${totalReleased} item layanan kini berstatus IN USE.`)
       setCheckInModalOpen(false)
       loadAllData()
@@ -1100,6 +1215,7 @@ export default function OperasionalPage({
     try {
       const jetskiUnits = checkOutBookingUnits.filter(u => u.serviceType === "JETSKI" || u.jetskiId)
       const parasailingUnits = checkOutBookingUnits.filter(u => u.serviceType === "PARASAILING" && !u.jetskiId)
+      const partnerUnits = checkOutBookingUnits.filter(u => u.serviceType === "PARTNER")
 
       if (selectedBookingForCheckOut) {
         if (jetskiUnits.length > 0) {
@@ -1128,6 +1244,17 @@ export default function OperasionalPage({
           }
         }
 
+        if (partnerUnits.length > 0) {
+          await checkOutPartner({
+            booking_id: selectedBookingForCheckOut.booking_id,
+            end_time: new Date().toISOString(),
+            units: partnerUnits.map((u) => ({
+              partner_operation_id: u.operationId,
+              notes: u.maintenanceNote || undefined,
+            })),
+          })
+        }
+
         const payInfo = getBookingPaymentInfo(selectedBookingForCheckOut)
         if (payInfo.balanceAmount > 0) {
           toast.warning(
@@ -1152,12 +1279,19 @@ export default function OperasionalPage({
             }]
           })
           toast.success(`Check-Out unit ${u.jetskiCode} berhasil selesai.`)
-        } else {
+        } else if (u.serviceType === "PARASAILING") {
           await checkOutParasailing({
             end_time: new Date().toISOString(),
             parasailing_operation_id: u.operationId,
           })
           toast.success(`Check-Out parasailing berhasil selesai.`)
+        } else if (u.serviceType === "PARTNER") {
+          await checkOutPartner({
+            end_time: new Date().toISOString(),
+            partner_operation_id: u.operationId,
+            notes: u.maintenanceNote || undefined,
+          })
+          toast.success(`Check-Out wahana partner berhasil selesai.`)
         }
       }
 
@@ -1405,6 +1539,7 @@ export default function OperasionalPage({
         )
         const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
         const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+        const existingPartnerOps = bookingOps.filter((op) => op.service_type === "PARTNER").length
 
         const details = b.details || []
         const totalJetskiOrdered = details
@@ -1413,12 +1548,17 @@ export default function OperasionalPage({
         const totalParasailingOrdered = details
           .filter((d) => d.item_type === "PARASAILING")
           .reduce((sum, d) => sum + (d.quantity || 1), 0)
+        const totalPartnerOrdered = details
+          .filter((d) => d.item_type === "WAHANA_PARTNER")
+          .reduce((sum, d) => sum + (d.quantity || 1), 0)
 
         const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
         const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
+        const remainingPartner = Math.max(0, totalPartnerOrdered - existingPartnerOps)
 
         const showJetski = (type === "ALL" || type === "JETSKI") && remainingJetski > 0
         const showParasailing = (type === "ALL" || type === "PARASAILING") && remainingParasailing > 0
+        const showPartner = (type === "ALL" || type === "PARTNER") && remainingPartner > 0
         const showDroneJetski = (type === "ALL" || type === "JETSKI") && details.some((d) => d.item_type === "DRONE_JETSKI" || (d.item_type === "DRONE" && remainingJetski > 0))
         const showDroneParasailing = (type === "ALL" || type === "PARASAILING") && details.some((d) => d.item_type === "DRONE_PARASAILING" || (d.item_type === "DRONE" && remainingParasailing > 0))
 
@@ -1434,6 +1574,12 @@ export default function OperasionalPage({
               <Badge variant="parasailing" size="sm">
                 <Parachute className="size-3 mr-1" />
                 <span>{remainingParasailing} Parasailing</span>
+              </Badge>
+            ) : null}
+            {showPartner ? (
+              <Badge variant="outline" size="sm" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10">
+                <Handshake className="size-3 mr-1" />
+                <span>{remainingPartner} Wahana Partner</span>
               </Badge>
             ) : null}
             {showDroneJetski ? (
@@ -1532,9 +1678,11 @@ export default function OperasionalPage({
         const bOps = operations.filter((op) => op.booking_id === b.booking_id && op.status === "IN_USE")
         const jetskiOpsCount = bOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
         const parasailingOpsCount = bOps.filter((op) => op.service_type === "PARASAILING").length
+        const partnerOpsCount = bOps.filter((op) => op.service_type === "PARTNER").length
 
         const showJetski = (type === "ALL" || type === "JETSKI") && jetskiOpsCount > 0
         const showParasailing = (type === "ALL" || type === "PARASAILING") && parasailingOpsCount > 0
+        const showPartner = (type === "ALL" || type === "PARTNER") && partnerOpsCount > 0
 
         return (
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1548,6 +1696,12 @@ export default function OperasionalPage({
               <Badge variant="parasailing" size="sm">
                 <Parachute className="size-3 mr-1" />
                 <span>{parasailingOpsCount} Parasailing</span>
+              </Badge>
+            ) : null}
+            {showPartner ? (
+              <Badge variant="outline" size="sm" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10">
+                <Handshake className="size-3 mr-1" />
+                <span>{partnerOpsCount} Wahana Partner</span>
               </Badge>
             ) : null}
           </div>
@@ -1828,6 +1982,28 @@ export default function OperasionalPage({
       }
     }
 
+    if (type === "PARTNER") {
+      if (currentTab === "antrean") {
+        return {
+          category: "OPERASIONAL WAHANA PARTNER",
+          title: "Antrean Wahana Partner",
+          description: "Pusat antrean serah terima tiket tamu untuk wahana rekanan pihak ketiga.",
+        }
+      }
+      if (currentTab === "sesi-aktif") {
+        return {
+          category: "OPERASIONAL WAHANA PARTNER",
+          title: "Sesi Wahana Partner Aktif",
+          description: "Monitoring wahana rekanan pihak ketiga yang sedang aktif berlangsung dan konfirmasi selesai.",
+        }
+      }
+      return {
+        category: "OPERASIONAL WAHANA PARTNER",
+        title: "Operasional Wahana Partner",
+        description: "Pusat antrean serah terima tamu ke rekanan pihak ketiga dan penyelesaian sesi wahana partner.",
+      }
+    }
+
     // Default ALL / Global
     if (currentTab === "antrean") {
       return {
@@ -1926,6 +2102,36 @@ export default function OperasionalPage({
         </MetricCardGrid>
       )}
 
+      {/* Metric Cards: Khusus Seluruh Halaman Operasional Wahana Partner */}
+      {type === "PARTNER" && (
+        <MetricCardGrid cols={3}>
+          <MetricCard
+            title="Antrean Check-In"
+            value={`${pendingCheckInBookings.length} Tamu`}
+            description="Tamu siap serah terima ke rekanan"
+            tone="purple"
+            icon={<Handshake className="size-5" weight="duotone" />}
+            isLoading={isLoading}
+          />
+          <MetricCard
+            title="Sesi Partner Berjalan"
+            value={`${activeSailingBookings.length} Sesi`}
+            description="Sedang aktif digunakan tamu"
+            tone="amber"
+            icon={<Clock className="size-5" weight="duotone" />}
+            isLoading={isLoading}
+          />
+          <MetricCard
+            title="Selesai Hari Ini"
+            value={`${completedTodayBookings.length} Sesi`}
+            description="Selesai check-out hari ini"
+            tone="emerald"
+            icon={<CheckCircle className="size-5" weight="duotone" />}
+            isLoading={isLoading}
+          />
+        </MetricCardGrid>
+      )}
+
       {/* Tab Switcher Operasional */}
       <div className="overflow-x-auto pb-1">
         <Tabs
@@ -1940,7 +2146,7 @@ export default function OperasionalPage({
             >
               <ListChecks className="size-4 text-orange-500" />
               <span>
-                {type === "PARASAILING" ? "Antrean Parasailing" : type === "JETSKI" ? "Antrean Safari" : "Antrean Global"}{" "}
+                {type === "PARASAILING" ? "Antrean Parasailing" : type === "JETSKI" ? "Antrean Safari" : type === "PARTNER" ? "Antrean Wahana Partner" : "Antrean Global"}{" "}
                 ({pendingCheckInBookings.length})
               </span>
             </TabsTrigger>
@@ -1951,16 +2157,18 @@ export default function OperasionalPage({
             >
               {type === "PARASAILING" ? (
                 <Parachute className="size-4 text-emerald-500" />
+              ) : type === "PARTNER" ? (
+                <Handshake className="size-4 text-emerald-500" />
               ) : (
                 <Timer className="size-4 text-emerald-500" />
               )}
               <span>
-                {type === "PARASAILING" ? "Sesi Terbang Aktif" : type === "JETSKI" ? "Sesi Jetski Aktif" : "Sesi Aktif"}{" "}
+                {type === "PARASAILING" ? "Sesi Terbang Aktif" : type === "JETSKI" ? "Sesi Jetski Aktif" : type === "PARTNER" ? "Sesi Rekanan Aktif" : "Sesi Aktif"}{" "}
                 ({activeSailingBookings.length})
               </span>
             </TabsTrigger>
 
-            {type !== "PARASAILING" && (
+            {type !== "PARASAILING" && type !== "PARTNER" && (
               <TabsTrigger
                 value="armada"
                 className="gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg data-active:bg-background data-active:text-sky-600 dark:data-active:text-sky-400 data-active:shadow-xs data-active:border data-active:border-sky-500/30 transition-all cursor-pointer"
@@ -2090,11 +2298,25 @@ export default function OperasionalPage({
                 <Parachute className="size-3.5 text-indigo-500" />
                 <span>Parasailing ({checkInParasailingCount})</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setCheckInServiceFilter("PARTNER")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  checkInServiceFilter === "PARTNER"
+                    ? "bg-background text-teal-600 dark:text-teal-400 shadow-xs border border-teal-500/30 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Handshake className="size-3.5 text-teal-500" />
+                <span>Partner ({checkInPartnerCount})</span>
+              </button>
             </div>
           ) : null}
 
           <DataTable
-            title={type === "PARASAILING" ? "Antrean Parasailing" : type === "JETSKI" ? "Antrean Jetski" : "Antrean Booking"}
+            title={type === "PARASAILING" ? "Antrean Parasailing" : type === "JETSKI" ? "Antrean Jetski" : type === "PARTNER" ? "Antrean Wahana Partner" : "Antrean Booking"}
             icon={null}
             description={null}
             columns={antreanColumns}
@@ -2112,6 +2334,7 @@ export default function OperasionalPage({
               )
               const existingJetskiOps = bookingOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
               const existingParasailingOps = bookingOps.filter((op) => op.service_type === "PARASAILING").length
+              const existingPartnerOps = bookingOps.filter((op) => op.service_type === "PARTNER").length
 
               const details = b.details || []
               const totalJetskiOrdered = details
@@ -2120,9 +2343,13 @@ export default function OperasionalPage({
               const totalParasailingOrdered = details
                 .filter((d) => d.item_type === "PARASAILING")
                 .reduce((sum, d) => sum + (d.quantity || 1), 0)
+              const totalPartnerOrdered = details
+                .filter((d) => d.item_type === "WAHANA_PARTNER")
+                .reduce((sum, d) => sum + (d.quantity || 1), 0)
 
               const remainingJetski = Math.max(0, totalJetskiOrdered - existingJetskiOps)
               const remainingParasailing = Math.max(0, totalParasailingOrdered - existingParasailingOps)
+              const remainingPartner = Math.max(0, totalPartnerOrdered - existingPartnerOps)
               const hasDrone = details.some((d) => d.item_type === "DRONE" || d.item_type === "DRONE_JETSKI" || d.item_type === "DRONE_PARASAILING")
 
               return (
@@ -2182,6 +2409,12 @@ export default function OperasionalPage({
                         <Badge variant="parasailing" size="sm">
                           <Parachute className="size-3 mr-1" />
                           <span>{remainingParasailing} Parasailing</span>
+                        </Badge>
+                      ) : null}
+                      {(type === "ALL" || type === "PARTNER") && remainingPartner > 0 ? (
+                        <Badge variant="outline" size="sm" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10">
+                          <Handshake className="size-3 mr-1" />
+                          <span>{remainingPartner} Wahana Partner</span>
                         </Badge>
                       ) : null}
                       {(type === "ALL" || type === "JETSKI") && details.some((d) => d.item_type === "DRONE_JETSKI" || (d.item_type === "DRONE" && remainingJetski > 0)) ? (
@@ -2277,11 +2510,25 @@ export default function OperasionalPage({
                 <Parachute className="size-3.5 text-indigo-500" />
                 <span>Parasailing ({sailingParasailingCount})</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setSailingServiceFilter("PARTNER")}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer",
+                  sailingServiceFilter === "PARTNER"
+                    ? "bg-background text-teal-600 dark:text-teal-400 shadow-xs border border-teal-500/30 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Handshake className="size-3.5 text-teal-500" />
+                <span>Partner ({sailingPartnerCount})</span>
+              </button>
             </div>
           ) : null}
 
           <DataTable
-            title={type === "PARASAILING" ? "Sesi Parasailing Aktif" : type === "JETSKI" ? "Sesi Jetski Aktif" : "Sesi Berlayar Aktif"}
+            title={type === "PARASAILING" ? "Sesi Parasailing Aktif" : type === "JETSKI" ? "Sesi Jetski Aktif" : type === "PARTNER" ? "Sesi Wahana Partner Aktif" : "Sesi Berlayar Aktif"}
             icon={null}
             description={null}
             columns={sailingColumns}
@@ -2296,6 +2543,7 @@ export default function OperasionalPage({
               const bookingCodeDisplay = b.booking_number ? b.booking_number.slice(-7) : "-"
               const jetskiOpsCount = bOps.filter((op) => op.service_type === "JETSKI" || (!op.service_type && op.jetski_id)).length
               const parasailingOpsCount = bOps.filter((op) => op.service_type === "PARASAILING").length
+              const partnerOpsCount = bOps.filter((op) => op.service_type === "PARTNER").length
 
               return (
                 <div
@@ -2348,6 +2596,12 @@ export default function OperasionalPage({
                         <Badge variant="parasailing" size="sm">
                           <Parachute className="size-3 mr-1" />
                           <span>{parasailingOpsCount} Parasailing</span>
+                        </Badge>
+                      ) : null}
+                      {(type === "ALL" || type === "PARTNER") && partnerOpsCount > 0 ? (
+                        <Badge variant="outline" size="sm" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10">
+                          <Handshake className="size-3 mr-1" />
+                          <span>{partnerOpsCount} Wahana Partner</span>
                         </Badge>
                       ) : null}
                     </div>
@@ -2727,45 +2981,70 @@ export default function OperasionalPage({
                         {checkInDroneSummary.totalParasailingDroneUnits} Drone Parasailing
                       </Badge>
                     ) : null}
+                    {(type === "ALL" || type === "PARTNER") && checkInPartnerUnits.length > 0 ? (
+                      <Badge variant="outline" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10 font-bold">
+                        {checkInPartnerUnits.length} Wahana Partner
+                      </Badge>
+                    ) : null}
                   </div>
                 </div>
               </div>
             ) : null}
 
             {/* Target Layanan yang Ingin Di-Check-In */}
-            {type === "ALL" && checkInUnits.length > 0 && checkInParasailingUnits.length > 0 ? (
+            {type === "ALL" && [checkInUnits.length > 0, checkInParasailingUnits.length > 0, checkInPartnerUnits.length > 0].filter(Boolean).length > 1 ? (
               <div className="space-y-2">
                 <FieldLabel className="text-xs font-bold text-foreground">
                   Target Pelepasan Sesi Wahana *
                 </FieldLabel>
                 <div className="flex items-center gap-1.5 p-1 bg-background rounded-lg border border-border w-fit text-xs font-semibold flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setCheckInReleaseTarget("JETSKI")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
-                      checkInReleaseTarget === "JETSKI"
-                        ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold border border-sky-500/30 shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Waves className="size-3.5 text-sky-500" />
-                    <span>Lepas Jetski Saja ({checkInUnits.length})</span>
-                  </button>
+                  {checkInUnits.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setCheckInReleaseTarget("JETSKI")}
+                      className={cn(
+                        "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                        checkInReleaseTarget === "JETSKI"
+                          ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold border border-sky-500/30 shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Waves className="size-3.5 text-sky-500" />
+                      <span>Lepas Jetski Saja ({checkInUnits.length})</span>
+                    </button>
+                  ) : null}
 
-                  <button
-                    type="button"
-                    onClick={() => setCheckInReleaseTarget("PARASAILING")}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
-                      checkInReleaseTarget === "PARASAILING"
-                        ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-500/30 shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Parachute className="size-3.5 text-indigo-500" />
-                    <span>Lepas Parasailing Saja ({checkInParasailingUnits.length})</span>
-                  </button>
+                  {checkInParasailingUnits.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setCheckInReleaseTarget("PARASAILING")}
+                      className={cn(
+                        "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                        checkInReleaseTarget === "PARASAILING"
+                          ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-500/30 shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Parachute className="size-3.5 text-indigo-500" />
+                      <span>Lepas Parasailing Saja ({checkInParasailingUnits.length})</span>
+                    </button>
+                  ) : null}
+
+                  {checkInPartnerUnits.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setCheckInReleaseTarget("PARTNER")}
+                      className={cn(
+                        "flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                        checkInReleaseTarget === "PARTNER"
+                          ? "bg-teal-500/15 text-teal-700 dark:text-teal-300 font-bold border border-teal-500/30 shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Handshake className="size-3.5 text-teal-500" />
+                      <span>Lepas Partner Saja ({checkInPartnerUnits.length})</span>
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
@@ -2777,7 +3056,7 @@ export default function OperasionalPage({
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <span>Lepas Keduanya Sekaligus</span>
+                    <span>Lepas Seluruhnya</span>
                   </button>
                 </div>
               </div>
@@ -3109,6 +3388,48 @@ export default function OperasionalPage({
               </div>
             ) : null}
 
+            {/* 4. Pelepasan Sesi Wahana Partner */}
+            {(type === "ALL" || type === "PARTNER") && (checkInReleaseTarget === "PARTNER" || checkInReleaseTarget === "ALL") && checkInPartnerUnits.length > 0 ? (
+              <div className="rounded-xl border border-teal-500/30 bg-teal-500/5 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Handshake className="size-4 text-teal-600" />
+                    <span>Pelepasan Wahana Partner ({checkInPartnerUnits.length} Sesi)</span>
+                  </p>
+                  <Badge variant="outline" size="sm" className="border-teal-500/40 text-teal-700 bg-teal-500/10">
+                    Vendor Rekanan
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Wahana ini disediakan oleh pihak rekanan luar. Serahkan tiket/tamu kepada penanggung jawab wahana partner di lokasi.
+                </p>
+                <div className="space-y-2">
+                  {checkInPartnerUnits.map((pu, puIdx) => (
+                    <div key={puIdx} className="p-2.5 rounded-lg border border-teal-500/20 bg-background space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-foreground">
+                          {puIdx + 1}. {pu.rateName}
+                        </span>
+                        <Badge variant="outline" size="sm" className="text-[10px]">
+                          Unit Partner
+                        </Badge>
+                      </div>
+                      <Input
+                        placeholder="Catatan serah terima / nama pengelola rekanan (opsional)"
+                        value={pu.notes || ""}
+                        onChange={(e) => {
+                          const updated = [...checkInPartnerUnits]
+                          updated[puIdx] = { ...updated[puIdx], notes: e.target.value }
+                          setCheckInPartnerUnits(updated)
+                        }}
+                        className="text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setCheckInModalOpen(false)}>
                 Batal
@@ -3120,7 +3441,7 @@ export default function OperasionalPage({
               ) : (
                 <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
                   {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <NavigationArrow className="size-4 mr-1.5" />}
-                  Mulai Sesi {checkInReleaseTarget === "JETSKI" ? `(${checkInUnits.length} Jetski)` : checkInReleaseTarget === "PARASAILING" ? `(${checkInParasailingUnits.length} Parasailing)` : `(${checkInUnits.length + checkInParasailingUnits.length} Item)`}
+                  Mulai Sesi {checkInReleaseTarget === "JETSKI" ? `(${checkInUnits.length} Jetski)` : checkInReleaseTarget === "PARASAILING" ? `(${checkInParasailingUnits.length} Parasailing)` : checkInReleaseTarget === "PARTNER" ? `(${checkInPartnerUnits.length} Partner)` : `(${checkInUnits.length + checkInParasailingUnits.length + checkInPartnerUnits.length} Item)`}
                 </Button>
               )}
             </DialogFooter>
@@ -3153,7 +3474,7 @@ export default function OperasionalPage({
                 <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 text-center space-y-1.5">
                   <Parachute className="size-8 text-sky-500 mx-auto" />
                   <p className="text-xs font-semibold text-foreground">
-                    Penyelesaian Aktivitas Non-Armada (Parasailing / Drone)
+                    Penyelesaian Aktivitas Non-Armada (Parasailing / Partner / Drone)
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     Booking ini tidak menggunakan armada Jetski bermesin. Klik tombol di bawah untuk menyelesaikan sesi dan memperbarui status booking menjadi Selesai (COMPLETED).
@@ -3162,12 +3483,18 @@ export default function OperasionalPage({
               ) : null}
 
               {checkOutBookingUnits.map((u, idx) => {
-                const isParasailing = u.serviceType === "PARASAILING" || (!u.jetskiId && !u.hourStart)
+                const isPartner = u.serviceType === "PARTNER"
+                const isParasailing = u.serviceType === "PARASAILING" || (!u.jetskiId && !u.hourStart && !isPartner)
                 return (
                   <div key={idx} className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
                     <div className="flex items-center justify-between border-b border-border/60 pb-2">
                       <div className="flex items-center gap-1.5">
-                        {isParasailing ? (
+                        {isPartner ? (
+                          <Badge variant="outline" size="sm" className="border-teal-500/40 text-teal-700 dark:text-teal-300 bg-teal-500/10">
+                            <Handshake className="size-3 mr-1" />
+                            <span>Partner</span>
+                          </Badge>
+                        ) : isParasailing ? (
                           <Badge variant="parasailing" size="sm">
                             <Parachute className="size-3 mr-1" />
                             <span>Parasailing</span>
@@ -3182,7 +3509,11 @@ export default function OperasionalPage({
                           {u.jetskiName}
                         </span>
                       </div>
-                      {!isParasailing ? (
+                      {isPartner ? (
+                        <span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold">
+                          Wahana Rekanan
+                        </span>
+                      ) : !isParasailing ? (
                         <div className="text-[11px] text-muted-foreground">
                           Jam Mesin: <span className="font-mono font-semibold text-foreground">{u.hourStart || 0} Jam</span>
                         </div>
@@ -3193,7 +3524,12 @@ export default function OperasionalPage({
                       )}
                     </div>
 
-                    {isParasailing ? (
+                    {isPartner ? (
+                      <div className="p-2.5 bg-teal-500/10 border border-teal-500/30 rounded-lg text-xs text-teal-700 dark:text-teal-300 flex items-center gap-2">
+                        <Handshake className="size-4 shrink-0 text-teal-600" />
+                        <span>Sesi wahana partner selesai. Klik tombol di bawah untuk menyelesaikan sesi rekanan ini.</span>
+                      </div>
+                    ) : isParasailing ? (
                       <div className="p-2.5 bg-indigo-500/10 border border-indigo-500/30 rounded-lg text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
                         <Parachute className="size-4 shrink-0 text-indigo-500" />
                         <span>Sesi parasailing telah selesai. Klik tombol di bawah untuk menutup sesi ini.</span>
@@ -3205,18 +3541,18 @@ export default function OperasionalPage({
                       </div>
                     )}
 
-                    {!isParasailing ? (
-                      <Field>
-                        <FieldLabel htmlFor={`maint_note_${idx}`}>Catatan Kondisi Unit / Kendala (Opsional)</FieldLabel>
-                        <Input
-                          id={`maint_note_${idx}`}
-                          placeholder="Kosongkan jika armada dalam kondisi normal & prima"
-                          value={u.maintenanceNote}
-                          onChange={(e) => handleCheckOutUnitParamChange(idx, "maintenanceNote", e.target.value)}
-                          className="text-xs mt-1"
-                        />
-                      </Field>
-                    ) : null}
+                    <Field>
+                      <FieldLabel htmlFor={`maint_note_${idx}`}>
+                        {isPartner ? "Catatan Penyelesaian Sesi / Rekanan (Opsional)" : "Catatan Kondisi Unit / Kendala (Opsional)"}
+                      </FieldLabel>
+                      <Input
+                        id={`maint_note_${idx}`}
+                        placeholder={isPartner ? "Catatan dari rekanan atau tamu (opsional)" : "Kosongkan jika armada dalam kondisi normal & prima"}
+                        value={u.maintenanceNote}
+                        onChange={(e) => handleCheckOutUnitParamChange(idx, "maintenanceNote", e.target.value)}
+                        className="text-xs mt-1"
+                      />
+                    </Field>
                   </div>
                 )
               })}

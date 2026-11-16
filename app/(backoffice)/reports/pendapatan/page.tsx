@@ -14,6 +14,7 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
@@ -30,7 +31,7 @@ import { ApiError, getRevenueReport, type Payment, type RevenueReportResponse } 
 import { exportReportToExcel } from "@/lib/excel-exporter"
 import { printReportDocument } from "@/lib/report-printer"
 import { sectionCardClass, sectionHeroClass } from "@/lib/ui-style"
-import { cn, formatRupiah, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibDateTime, getFirstDayOfCurrentMonthWibDateString, getTodayWibDateString } from "@/lib/utils"
 
 function getBookingCode(payment: Payment): string {
   return payment.booking?.booking_number || payment.order?.booking?.booking_number || "-"
