@@ -6,20 +6,24 @@ import {
   Clock,
   FileText,
   FileXls,
+  Funnel,
   IdentificationBadge,
   Printer,
+  Sparkle,
   SteeringWheel,
+  Trophy,
   Users,
   WarningCircle,
 } from "@phosphor-icons/react"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ColumnDef, DataTable } from "@/components/ui/data-table"
+import { ColumnDef, DataTable, type DataTableFilterConfig } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   getCaptainReport,
   type CaptainDutyDetailDTO,
@@ -38,11 +42,25 @@ import {
   getTodayWibDateString,
 } from "@/lib/utils"
 
+export type GroupedCaptainReportRow = {
+  id: string
+  is_subtotal?: boolean
+  is_grand_total?: boolean
+  captain_no?: number | string
+  captain_id?: number
+  captain_name?: string
+  customer_name: string
+  package_name?: string
+  play_time?: string
+  guest_count: number | string
+  session_count: number | string
+}
+
 export default function LaporanKinerjaKaptenPage() {
   const [startDate, setStartDate] = useState<string>(getFirstDayOfCurrentMonthWibDateString)
   const [endDate, setEndDate] = useState<string>(getTodayWibDateString)
   const [selectedCaptainFilter, setSelectedCaptainFilter] = useState<string>("ALL")
-  const [activeTab, setActiveTab] = useState<"SUMMARY" | "DETAILS">("SUMMARY")
+  const [activeTab, setActiveTab] = useState<"GROUPED" | "SUMMARY" | "DETAILS">("GROUPED")
 
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -101,30 +119,262 @@ export default function LaporanKinerjaKaptenPage() {
     loadData(startDate, endDate, captainId, false)
   }
 
+  function handleResetFilters() {
+    setSelectedCaptainFilter("ALL")
+    const start = getFirstDayOfCurrentMonthWibDateString()
+    const end = getTodayWibDateString()
+    setStartDate(start)
+    setEndDate(end)
+    loadData(start, end, "ALL", false)
+  }
+
+  // List opsi kapten unik untuk filter dropdown
+  const uniqueCaptains: { id: string; name: string }[] = useMemo(() => {
+    return Array.from(
+      new Map(
+        (report?.captain_summaries || []).map((c: CaptainSummaryDTO) => [
+          String(c.captain_id),
+          { id: String(c.captain_id), name: c.captain_name },
+        ])
+      ).values()
+    )
+  }, [report])
+
+  const captainFilters = useMemo<DataTableFilterConfig[]>(() => {
+    if (uniqueCaptains.length === 0) return []
+    return [
+      {
+        key: "captain",
+        label: "Pilih Kapten",
+        icon: <SteeringWheel className="size-3.5 text-orange-500" />,
+        value: selectedCaptainFilter,
+        onChange: handleCaptainFilterChange,
+        width: "w-52",
+        options: [
+          { label: "Semua Kapten", value: "ALL" },
+          ...uniqueCaptains.map((c) => ({
+            label: c.name,
+            value: c.id,
+          })),
+        ],
+      },
+    ]
+  }, [uniqueCaptains, selectedCaptainFilter])
+
+  // Data terkelompok per kapten dengan rincian tamu, paket, jam main, dan baris subtotal (Format Gambar 2)
+  const groupedReportRows = useMemo<GroupedCaptainReportRow[]>(() => {
+    if (!report || !report.captain_summaries) return []
+
+    const rows: GroupedCaptainReportRow[] = []
+    let totalAllGuests = 0
+    let totalAllSessions = 0
+
+    const activeSummaries = report.captain_summaries.filter((cap) => {
+      if (selectedCaptainFilter && selectedCaptainFilter !== "ALL") {
+        return String(cap.captain_id) === selectedCaptainFilter
+      }
+      return true
+    })
+
+    activeSummaries.forEach((cap, capIdx) => {
+      const capDuties = (report.duty_details || []).filter(
+        (d) => d.captain_id === cap.captain_id
+      )
+
+      if (capDuties.length === 0) {
+        rows.push({
+          id: `cap-${cap.captain_id}-empty`,
+          captain_no: capIdx + 1,
+          captain_id: cap.captain_id,
+          captain_name: cap.captain_name,
+          customer_name: "Belum Ada Sesi Operasional",
+          package_name: "-",
+          play_time: "-",
+          guest_count: 0,
+          session_count: 0,
+        })
+        rows.push({
+          id: `cap-${cap.captain_id}-subtotal`,
+          is_subtotal: true,
+          customer_name: `Subtotal ${cap.captain_name}`,
+          guest_count: 0,
+          session_count: 0,
+        })
+      } else {
+        capDuties.forEach((duty, dutyIdx) => {
+          let timeFormatted = "-"
+          if (duty.duty_date) {
+            timeFormatted =
+              startDate === endDate
+                ? `${formatWibTime(duty.duty_date)} WIB`
+                : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
+          }
+
+          rows.push({
+            id: `duty-${duty.duty_id || duty.operation_number}-${dutyIdx}`,
+            captain_no: dutyIdx === 0 ? capIdx + 1 : "",
+            captain_id: cap.captain_id,
+            captain_name: dutyIdx === 0 ? cap.captain_name : "",
+            customer_name: duty.customer_name || "Tamu Walk-in",
+            package_name: duty.package_name || "Paket Jetski",
+            play_time: timeFormatted,
+            guest_count: 1,
+            session_count: 1,
+          })
+        })
+
+        const subtotalGuests = capDuties.length
+        const subtotalSessions = capDuties.length
+        totalAllGuests += subtotalGuests
+        totalAllSessions += subtotalSessions
+
+        rows.push({
+          id: `cap-${cap.captain_id}-subtotal`,
+          is_subtotal: true,
+          customer_name: `Subtotal ${cap.captain_name}`,
+          guest_count: subtotalGuests,
+          session_count: subtotalSessions,
+        })
+      }
+    })
+
+    if (rows.length > 0) {
+      rows.push({
+        id: "grand-total",
+        is_grand_total: true,
+        customer_name: "TOTAL KESELURUHAN",
+        guest_count: totalAllGuests,
+        session_count: totalAllSessions,
+      })
+    }
+
+    return rows
+  }, [report, selectedCaptainFilter, startDate, endDate])
+
   function handleExportExcel() {
     if (!report) {
       toast.error("Data laporan belum dimuat.")
       return
     }
 
+    // Format berjenjang per kapten untuk sheet Excel (Gambar 2)
+    const excelGroupedRows: (string | number)[][] = []
+    let excelGrandGuests = 0
+    let excelGrandSessions = 0
+
+    const activeSummaries = (report.captain_summaries || []).filter((cap) => {
+      if (selectedCaptainFilter && selectedCaptainFilter !== "ALL") {
+        return String(cap.captain_id) === selectedCaptainFilter
+      }
+      return true
+    })
+
+    activeSummaries.forEach((cap, capIdx) => {
+      const capDuties = (report.duty_details || []).filter(
+        (d) => d.captain_id === cap.captain_id
+      )
+
+      if (capDuties.length === 0) {
+        excelGroupedRows.push([
+          capIdx + 1,
+          cap.captain_name,
+          "Belum ada sesi operasional",
+          "-",
+          "-",
+          0,
+          0,
+        ])
+        excelGroupedRows.push([
+          "",
+          "",
+          `Subtotal ${cap.captain_name}`,
+          "",
+          "",
+          0,
+          0,
+        ])
+      } else {
+        capDuties.forEach((duty, dutyIdx) => {
+          let timeFormatted = "-"
+          if (duty.duty_date) {
+            timeFormatted =
+              startDate === endDate
+                ? `${formatWibTime(duty.duty_date)} WIB`
+                : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
+          }
+
+          excelGroupedRows.push([
+            dutyIdx === 0 ? capIdx + 1 : "",
+            dutyIdx === 0 ? cap.captain_name : "",
+            duty.customer_name || "Tamu Walk-in",
+            duty.package_name || "Paket Jetski",
+            timeFormatted,
+            1,
+            1,
+          ])
+        })
+
+        const subtotalGuests = capDuties.length
+        const subtotalSessions = capDuties.length
+        excelGrandGuests += subtotalGuests
+        excelGrandSessions += subtotalSessions
+
+        excelGroupedRows.push([
+          "",
+          "",
+          `Subtotal ${cap.captain_name}`,
+          "",
+          "",
+          subtotalGuests,
+          subtotalSessions,
+        ])
+      }
+    })
+
+    if (excelGroupedRows.length > 0) {
+      excelGroupedRows.push([
+        "",
+        "",
+        "TOTAL KESELURUHAN",
+        "",
+        "",
+        excelGrandGuests,
+        excelGrandSessions,
+      ])
+    }
+
     exportReportToExcel({
       filename: `Laporan_Kinerja_Kapten_Jetski_${startDate}_sd_${endDate}`,
-      title: "LAPORAN KINERJA PENUGASAN KAPTEN JETSKI",
+      title: "REKAPITULASI KINERJA DAN DETAIL PENUGASAN KAPTEN JETSKI",
       subtitle: `Rekapitulasi penanganan client dan sesi operasional kapten armada Jetski Seadoo Safari Samosir`,
       period: { start: startDate, end: endDate },
       sheets: [
         {
-          sheetName: "Rekap Kinerja Kapten",
-          title: "REKAPITULASI PENANGANAN CLIENT PER KAPTEN JETSKI",
+          sheetName: "Rekap Penugasan Kapten",
+          title: "REKAPITULASI KINERJA DAN DETAIL PENUGASAN KAPTEN JETSKI",
           kpis: [
             { label: "Total Client Ditangani", value: `${report.total_clients_handled || 0} Orang` },
             { label: "Total Sesi Operasi", value: `${report.total_sessions_count || 0} Sesi` },
             { label: "Kapten Aktif Bertugas", value: `${report.active_captains_count || 0} Personil` },
           ],
           headers: [
+            "No.",
+            "Nama Kapten",
+            "Nama Tamu",
+            "Paket",
+            "Jam Main",
+            "Jumlah Tamu",
+            "Total Sesi",
+          ],
+          rows: excelGroupedRows,
+        },
+        {
+          sheetName: "Ringkasan Peringkat",
+          title: "RINGKASAN PERINGKAT KINERJA KAPTEN",
+          headers: [
             "Peringkat",
             "Nama Kapten",
-            "Total Client Ditangani (Orang)",
+            "Total Client Ditangani",
             "Tamu Unik",
             "Total Sesi Operasi",
           ],
@@ -137,7 +387,7 @@ export default function LaporanKinerjaKaptenPage() {
           ]),
         },
         {
-          sheetName: "Rincian Sesi Operasi",
+          sheetName: "Log Lengkap Seluruh Sesi",
           title: "LOG RINCIAN SESI OPERASIONAL KAPTEN JETSKI",
           headers: [
             "Waktu Sesi",
@@ -175,11 +425,96 @@ export default function LaporanKinerjaKaptenPage() {
       return
     }
 
+    const printRows: (string | number)[][] = []
+    let grandGuests = 0
+    let grandSessions = 0
+
+    const activeSummaries = (report.captain_summaries || []).filter((cap) => {
+      if (selectedCaptainFilter && selectedCaptainFilter !== "ALL") {
+        return String(cap.captain_id) === selectedCaptainFilter
+      }
+      return true
+    })
+
+    activeSummaries.forEach((cap, capIdx) => {
+      const capDuties = (report.duty_details || []).filter(
+        (d) => d.captain_id === cap.captain_id
+      )
+
+      if (capDuties.length === 0) {
+        printRows.push([
+          capIdx + 1,
+          cap.captain_name,
+          "Belum ada sesi operasional",
+          "-",
+          "-",
+          0,
+          0,
+        ])
+        printRows.push([
+          "",
+          "",
+          `Subtotal ${cap.captain_name}`,
+          "",
+          "",
+          0,
+          0,
+        ])
+      } else {
+        capDuties.forEach((duty, dutyIdx) => {
+          let timeFormatted = "-"
+          if (duty.duty_date) {
+            timeFormatted =
+              startDate === endDate
+                ? `${formatWibTime(duty.duty_date)} WIB`
+                : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
+          }
+
+          printRows.push([
+            dutyIdx === 0 ? capIdx + 1 : "",
+            dutyIdx === 0 ? cap.captain_name : "",
+            duty.customer_name || "Tamu Walk-in",
+            duty.package_name || "Paket Jetski",
+            timeFormatted,
+            1,
+            1,
+          ])
+        })
+
+        const subtotalGuests = capDuties.length
+        const subtotalSessions = capDuties.length
+        grandGuests += subtotalGuests
+        grandSessions += subtotalSessions
+
+        printRows.push([
+          "",
+          "",
+          `Subtotal ${cap.captain_name}`,
+          "",
+          "",
+          subtotalGuests,
+          subtotalSessions,
+        ])
+      }
+    })
+
+    if (printRows.length > 0) {
+      printRows.push([
+        "",
+        "",
+        "TOTAL KESELURUHAN",
+        "",
+        "",
+        grandGuests,
+        grandSessions,
+      ])
+    }
+
     printReportDocument({
-      title: "Laporan Kinerja Penugasan Kapten Jetski",
-      subtitle: "Rekapitulasi penanganan tamu dan sesi operasional kapten armada jetski",
+      title: "REKAPITULASI KINERJA DAN DETAIL PENUGASAN KAPTEN JETSKI",
+      subtitle: "Rekapitulasi penanganan tamu dan detail sesi operasional kapten armada jetski",
       period: { start: startDate, end: endDate },
-      orientation: "landscape",
+      orientation: "portrait",
       kpis: [
         {
           label: "Total Client Ditangani",
@@ -204,22 +539,18 @@ export default function LaporanKinerjaKaptenPage() {
       ],
       sections: [
         {
-          title: "Rekapitulasi Kinerja per Kapten Jetski",
+          title: "Rekapitulasi Kinerja dan Detail Penugasan Kapten Jetski",
           headers: [
-            "Peringkat",
+            "No.",
             "Nama Kapten",
-            "Total Client",
-            "Tamu Unik",
+            "Nama Tamu",
+            "Paket",
+            "Jam Main",
+            "Jumlah Tamu",
             "Total Sesi",
           ],
-          rows: (report.captain_summaries || []).map((c: CaptainSummaryDTO, idx: number) => [
-            `#${idx + 1}`,
-            c.captain_name,
-            `${c.total_clients_handled} Orang`,
-            `${c.unique_clients_count} Tamu`,
-            `${c.total_sessions_count} Sesi`,
-          ]),
-          alignments: ["center", "left", "center", "center", "center"],
+          rows: printRows,
+          alignments: ["center", "left", "left", "left", "center", "center", "center"],
         },
       ],
       summaryNotes: [
@@ -229,15 +560,125 @@ export default function LaporanKinerjaKaptenPage() {
     })
   }
 
-  // List opsi kapten unik untuk filter dropdown
-  const uniqueCaptains: { id: string; name: string }[] = Array.from(
-    new Map(
-      (report?.captain_summaries || []).map((c: CaptainSummaryDTO) => [
-        String(c.captain_id),
-        { id: String(c.captain_id), name: c.captain_name },
-      ])
-    ).values()
-  )
+  // Kolom Tabel Rekap Kinerja Berjenjang (Format Gambar 2)
+  const groupedColumns: ColumnDef<GroupedCaptainReportRow>[] = [
+    {
+      key: "captain_no",
+      header: "No.",
+      align: "center",
+      className: "w-14 text-center font-mono text-xs font-semibold",
+      cell: (item) => (item.is_subtotal || item.is_grand_total ? "" : item.captain_no),
+    },
+    {
+      key: "captain_name",
+      header: "Nama Kapten",
+      className: "w-36 font-semibold text-xs text-foreground whitespace-nowrap",
+      cell: (item) => (item.is_subtotal || item.is_grand_total ? "" : item.captain_name),
+    },
+    {
+      key: "customer_name",
+      header: "Nama Tamu",
+      cell: (item) => {
+        if (item.is_grand_total) {
+          return (
+            <span className="font-extrabold text-xs tracking-wide text-foreground uppercase">
+              {item.customer_name}
+            </span>
+          )
+        }
+        if (item.is_subtotal) {
+          return (
+            <span className="font-bold text-xs text-orange-600 dark:text-orange-400">
+              {item.customer_name}
+            </span>
+          )
+        }
+        return <span className="text-xs text-foreground">{item.customer_name}</span>
+      },
+    },
+    {
+      key: "package_name",
+      header: "Paket",
+      cell: (item) =>
+        item.is_subtotal || item.is_grand_total ? (
+          ""
+        ) : (
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {item.package_name || "-"}
+          </span>
+        ),
+    },
+    {
+      key: "play_time",
+      header: "Jam Main",
+      align: "center",
+      className: "text-center whitespace-nowrap",
+      cell: (item) =>
+        item.is_subtotal || item.is_grand_total ? (
+          ""
+        ) : (
+          <span className="text-xs font-mono text-muted-foreground">
+            {item.play_time || "-"}
+          </span>
+        ),
+    },
+    {
+      key: "guest_count",
+      header: "Jumlah Tamu",
+      align: "center",
+      className: "text-center w-28",
+      cell: (item) => {
+        if (item.is_grand_total) {
+          return (
+            <span className="font-extrabold font-mono text-xs text-foreground">
+              {item.guest_count} Tamu
+            </span>
+          )
+        }
+        if (item.is_subtotal) {
+          return (
+            <span className="font-bold font-mono text-xs text-orange-600 dark:text-orange-400">
+              {item.guest_count} Tamu
+            </span>
+          )
+        }
+        return <span className="font-mono text-xs text-muted-foreground">{item.guest_count}</span>
+      },
+    },
+    {
+      key: "session_count",
+      header: "Total Sesi",
+      align: "center",
+      className: "text-center w-28",
+      cell: (item) => {
+        if (item.is_grand_total) {
+          return (
+            <span className="font-extrabold font-mono text-xs text-foreground">
+              {item.session_count} Sesi
+            </span>
+          )
+        }
+        if (item.is_subtotal) {
+          return (
+            <span className="font-bold font-mono text-xs text-orange-600 dark:text-orange-400">
+              {item.session_count} Sesi
+            </span>
+          )
+        }
+        return <span className="font-mono text-xs text-muted-foreground">{item.session_count}</span>
+      },
+    },
+  ]
+
+  function getGroupedRowClassName(item: GroupedCaptainReportRow) {
+    if (item.is_grand_total) {
+      return "bg-muted font-bold border-t-2 border-primary/40 hover:bg-muted"
+    }
+    if (item.is_subtotal) {
+      return "bg-muted/60 font-semibold border-t border-border/70 hover:bg-muted/70"
+    }
+    return undefined
+  }
 
   // Kolom Tabel Rekapitulasi per Kapten
   const summaryColumns: ColumnDef<CaptainSummaryDTO>[] = [
@@ -549,133 +990,124 @@ export default function LaporanKinerjaKaptenPage() {
         />
       </MetricCardGrid>
 
-      {/* Tab Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-1.5 p-1 bg-muted/60 rounded-xl border border-border/60">
-          <button
-            type="button"
-            onClick={() => setActiveTab("SUMMARY")}
-            className={cn(
-              "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5",
-              activeTab === "SUMMARY"
-                ? "bg-background text-foreground shadow-xs font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <SteeringWheel className="size-3.5" />
-            <span>Rekapitulasi per Kapten ({report?.captain_summaries?.length ?? 0})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("DETAILS")}
-            className={cn(
-              "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5",
-              activeTab === "DETAILS"
-                ? "bg-background text-foreground shadow-xs font-bold"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <FileText className="size-3.5" />
-            <span>Rincian Sesi Operasi ({report?.duty_details?.length ?? 0})</span>
-          </button>
+      {/* Tabs Navigasi: Rekap Kinerja Berjenjang (Gambar 2), Peringkat Ringkas, & Log Seluruh Sesi */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as "GROUPED" | "SUMMARY" | "DETAILS")}
+        className="space-y-4"
+      >
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="bg-muted/70 p-1 rounded-xl h-auto flex gap-1 min-w-max border border-border/60">
+            <TabsTrigger
+              value="GROUPED"
+              className="gap-2 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            >
+              <Sparkle className="size-4" weight="bold" />
+              <span>Rekap Kinerja Berjenjang ({report?.captain_summaries?.length ?? 0} Kapten)</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="SUMMARY"
+              className="gap-2 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            >
+              <Trophy className="size-4" weight="bold" />
+              <span>Peringkat Ringkas ({report?.captain_summaries?.length ?? 0})</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="DETAILS"
+              className="gap-2 py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer"
+            >
+              <FileText className="size-4" weight="bold" />
+              <span>Log Rincian Sesi ({report?.duty_details?.length ?? 0})</span>
+            </TabsTrigger>
+          </TabsList>
         </div>
-      </div>
 
-      {/* VIEW 1: REKAPITULASI PER KAPTEN */}
-      {activeTab === "SUMMARY" && (
-        <DataTable
-          title="Rekapitulasi Kinerja per Kapten Jetski"
-          description="Peringkat dan rangkuman jumlah client yang ditangani oleh masing-masing kapten armada Jetski."
-          lastUpdated={lastUpdated}
-          icon={<SteeringWheel className="size-5 text-orange-500" />}
-          data={report?.captain_summaries ?? []}
-          columns={summaryColumns}
-          isLoading={isLoading}
-          showDateFilter
-          startDate={startDate}
-          endDate={endDate}
-          onDateRangeChange={handleDateRangeChange}
-          filters={[
-            ...(uniqueCaptains.length > 0
-              ? [
-                  {
-                    key: "captain",
-                    label: "Pilih Kapten",
-                    icon: <SteeringWheel className="size-3.5 text-sky-500" />,
-                    value: selectedCaptainFilter,
-                    onChange: handleCaptainFilterChange,
-                    width: "w-48",
-                    options: [
-                      { label: "Semua Kapten", value: "ALL" },
-                      ...uniqueCaptains.map((c) => ({
-                        label: c.name,
-                        value: c.id,
-                      })),
-                    ],
-                  },
-                ]
-              : []),
-          ]}
-          onResetFilters={() => {
-            setSelectedCaptainFilter("ALL")
-            loadData(startDate, endDate, "ALL", false)
-          }}
-          searchPlaceholder="Cari nama kapten jetski..."
-          searchableKey={(item) => item.captain_name}
-          getRowKey={(item, idx) => `${item.captain_id}_${idx}`}
-          emptyTitle="Tidak Ada Kinerja Kapten"
-          emptyDescription="Tidak ada data sesi operasional kapten jetski yang tercatat pada rentang tanggal yang dipilih."
-        />
-      )}
+        {/* TAB 1: REKAP KINERJA BERJENJANG (FORMAT GAMBAR 2) */}
+        <TabsContent value="GROUPED" className="space-y-4 mt-0">
+          <DataTable
+            title="Rekapitulasi Kinerja dan Detail Penugasan Kapten Jetski"
+            description="Detail penanganan tamu, paket, dan sesi per kapten jetski beserta subtotal akumulasinya."
+            lastUpdated={lastUpdated}
+            icon={<SteeringWheel className="size-5 text-orange-500" />}
+            data={groupedReportRows}
+            columns={groupedColumns}
+            isLoading={isLoading}
+            rowClassName={getGroupedRowClassName}
+            showDateFilter
+            startDate={startDate}
+            endDate={endDate}
+            startDateLabel="Dari Tanggal"
+            endDateLabel="Sampai Tanggal"
+            onDateRangeChange={handleDateRangeChange}
+            filters={captainFilters}
+            onResetFilters={handleResetFilters}
+            searchPlaceholder="Cari kapten, tamu, atau paket..."
+            searchableKey={(item) =>
+              `${item.captain_name || ""} ${item.customer_name || ""} ${item.package_name || ""}`
+            }
+            getRowKey={(item) => item.id}
+            pageSize={100}
+            emptyTitle="Tidak Ada Kinerja Kapten"
+            emptyDescription="Tidak ada data sesi operasional kapten jetski yang tercatat pada rentang tanggal yang dipilih."
+          />
+        </TabsContent>
 
-      {/* VIEW 2: LOG RINCIAN SESI OPERASI */}
-      {activeTab === "DETAILS" && (
-        <DataTable
-          title="Rincian Sesi Operasi Jetski per Booking"
-          description="Log detail setiap sesi operasional jetski yang mendampingi client."
-          lastUpdated={lastUpdated}
-          icon={<FileText className="size-5 text-orange-500" />}
-          data={report?.duty_details ?? []}
-          columns={detailColumns}
-          isLoading={isLoading}
-          showDateFilter
-          startDate={startDate}
-          endDate={endDate}
-          onDateRangeChange={handleDateRangeChange}
-          filters={[
-            ...(uniqueCaptains.length > 0
-              ? [
-                  {
-                    key: "captain",
-                    label: "Pilih Kapten",
-                    icon: <SteeringWheel className="size-3.5 text-sky-500" />,
-                    value: selectedCaptainFilter,
-                    onChange: handleCaptainFilterChange,
-                    width: "w-48",
-                    options: [
-                      { label: "Semua Kapten", value: "ALL" },
-                      ...uniqueCaptains.map((c) => ({
-                        label: c.name,
-                        value: c.id,
-                      })),
-                    ],
-                  },
-                ]
-              : []),
-          ]}
-          onResetFilters={() => {
-            setSelectedCaptainFilter("ALL")
-            loadData(startDate, endDate, "ALL", false)
-          }}
-          searchPlaceholder="Cari no operasi, booking, nama client, kapten, armada..."
-          searchableKey={(item) =>
-            `${item.operation_number} ${item.booking_number} ${item.customer_name} ${item.captain_name} ${item.fleet_unit} ${item.package_name}`
-          }
-          getRowKey={(item, idx) => `${item.duty_id || item.operation_number}_${idx}`}
-          emptyTitle="Tidak Ada Sesi Operasi"
-          emptyDescription="Tidak ada penugasan operasional kapten jetski tercatat pada periode atau filter yang dipilih."
-        />
-      )}
+        {/* TAB 2: PERINGKAT RINGKAS (FORMAT GAMBAR 1) */}
+        <TabsContent value="SUMMARY" className="space-y-4 mt-0">
+          <DataTable
+            title="Peringkat Ringkas Kinerja Kapten Jetski"
+            description="Peringkat dan rangkuman jumlah client yang ditangani oleh masing-masing kapten armada Jetski."
+            lastUpdated={lastUpdated}
+            icon={<Trophy className="size-5 text-orange-500" />}
+            data={report?.captain_summaries ?? []}
+            columns={summaryColumns}
+            isLoading={isLoading}
+            showDateFilter
+            startDate={startDate}
+            endDate={endDate}
+            startDateLabel="Dari Tanggal"
+            endDateLabel="Sampai Tanggal"
+            onDateRangeChange={handleDateRangeChange}
+            filters={captainFilters}
+            onResetFilters={handleResetFilters}
+            searchPlaceholder="Cari nama kapten jetski..."
+            searchableKey={(item) => item.captain_name}
+            getRowKey={(item, idx) => `${item.captain_id}_${idx}`}
+            emptyTitle="Tidak Ada Kinerja Kapten"
+            emptyDescription="Tidak ada data sesi operasional kapten jetski yang tercatat pada rentang tanggal yang dipilih."
+          />
+        </TabsContent>
+
+        {/* TAB 3: LOG RINCIAN SESI OPERASI */}
+        <TabsContent value="DETAILS" className="space-y-4 mt-0">
+          <DataTable
+            title="Rincian Sesi Operasi Jetski per Booking"
+            description="Log detail setiap sesi operasional jetski yang mendampingi client."
+            lastUpdated={lastUpdated}
+            icon={<FileText className="size-5 text-orange-500" />}
+            data={report?.duty_details ?? []}
+            columns={detailColumns}
+            isLoading={isLoading}
+            showDateFilter
+            startDate={startDate}
+            endDate={endDate}
+            startDateLabel="Dari Tanggal"
+            endDateLabel="Sampai Tanggal"
+            onDateRangeChange={handleDateRangeChange}
+            filters={captainFilters}
+            onResetFilters={handleResetFilters}
+            searchPlaceholder="Cari no operasi, booking, nama client, kapten, armada..."
+            searchableKey={(item) =>
+              `${item.operation_number} ${item.booking_number} ${item.customer_name} ${item.captain_name} ${item.fleet_unit} ${item.package_name}`
+            }
+            getRowKey={(item, idx) => `${item.duty_id || item.operation_number}_${idx}`}
+            emptyTitle="Tidak Ada Sesi Operasi"
+            emptyDescription="Tidak ada penugasan operasional kapten jetski tercatat pada periode atau filter yang dipilih."
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

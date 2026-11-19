@@ -110,6 +110,7 @@ export type DataTableProps<T> = {
   onDateRangeChange?: (startDate: string, endDate: string) => void
   searchLabel?: string
   getRowKey?: (item: T, index: number) => string | number
+  rowClassName?: (item: T, index: number) => string | undefined
 }
 
 /**
@@ -214,6 +215,7 @@ export function DataTable<T extends Record<string, any>>({
   endDate: externalEndDate,
   onDateRangeChange,
   getRowKey,
+  rowClassName,
 }: DataTableProps<T>) {
   const [searchQuery, setSearchQuery] = React.useState("")
   const [sortKey, setSortKey] = React.useState<string | null>(null)
@@ -738,7 +740,8 @@ export function DataTable<T extends Record<string, any>>({
                       onClick={() => onRowClick?.(item)}
                       className={cn(
                         "transition-colors",
-                        onRowClick && "cursor-pointer hover:bg-muted/40"
+                        onRowClick && "cursor-pointer hover:bg-muted/40",
+                        rowClassName?.(item, index)
                       )}
                     >
                       {columns.map((col) => (
