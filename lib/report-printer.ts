@@ -166,6 +166,19 @@ export function printReportDocument(options: PrintReportOptions) {
     .align-left { text-align: left; }
     .align-center { text-align: center; }
     .align-right { text-align: right; font-family: monospace, sans-serif; }
+    tr.subtotal-row td {
+      background-color: #f3f4f6 !important;
+      font-weight: 700 !important;
+      border-top: 1px solid #9ca3af;
+      border-bottom: 1.5px solid #6b7280;
+    }
+    tr.grandtotal-row td {
+      background-color: #e5e7eb !important;
+      font-weight: 800 !important;
+      font-size: 11px;
+      border-top: 2px solid #374151;
+      border-bottom: 2px solid #374151;
+    }
     
     /* Notes & Footer */
     .notes-box {
@@ -269,9 +282,12 @@ export function printReportDocument(options: PrintReportOptions) {
           sec.rows.length === 0
             ? `<tr><td colspan="${sec.headers.length}" class="align-center" style="color: #9ca3af; padding: 12px;">Tidak ada data yang tersedia.</td></tr>`
             : sec.rows
-                .map(
-                  (row) => `
-            <tr>
+                .map((row) => {
+                  const isSubtotal = row.some((c) => typeof c === "string" && (c.startsWith("Subtotal") || c.includes("Subtotal")))
+                  const isGrandTotal = row.some((c) => typeof c === "string" && (c.includes("TOTAL KESELURUHAN") || c.includes("Grand Total")))
+                  const rowClass = isGrandTotal ? "grandtotal-row" : isSubtotal ? "subtotal-row" : ""
+                  return `
+            <tr class="${rowClass}">
               ${row
                 .map(
                   (cell, cIdx) => `
@@ -281,7 +297,7 @@ export function printReportDocument(options: PrintReportOptions) {
                 .join("")}
             </tr>
           `
-                )
+                })
                 .join("")
         }
       </tbody>
