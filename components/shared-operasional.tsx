@@ -103,7 +103,7 @@ import {
   sectionCardClass,
   sectionHeroClass,
 } from "@/lib/ui-style"
-import { cn, formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils"
+import { cn, formatRupiah, formatWibDate, formatWibTime, getTodayWibDateString } from "@/lib/utils"
 
 export function getBookingPaymentInfo(booking: Booking) {
   const isPartner = booking.customer?.customer_type === "CUSTOMER_PARTNER"
@@ -250,6 +250,9 @@ export default function OperasionalPage({
   const [checkInCaptainIds, setCheckInCaptainIds] = useState<string[]>([])
   const [checkInPilotDroneJetskiIds, setCheckInPilotDroneJetskiIds] = useState<string[]>([])
   const [checkInPilotDroneParasailingIds, setCheckInPilotDroneParasailingIds] = useState<string[]>([])
+  // Lapis 1: Soft Guardrail Konfirmasi Beda Tanggal saat Check-In
+  const [checkInDateMismatchConfirmed, setCheckInDateMismatchConfirmed] = useState(false)
+  const [checkInDateMismatchReason, setCheckInDateMismatchReason] = useState("")
 
   // Check-Out Booking Form States (Multi-Unit Check-Out per Booking)
   type CheckOutUnitState = {
@@ -871,6 +874,8 @@ export default function OperasionalPage({
     }
 
     setActiveJetski(availableUnits[0] || jetskis[0] || null)
+    setCheckInDateMismatchConfirmed(false)
+    setCheckInDateMismatchReason("")
     setCheckInModalOpen(true)
   }
 
@@ -1126,7 +1131,19 @@ export default function OperasionalPage({
         toast.error(`Booking ${selectedBookingInModal.booking_number} belum memiliki pembayaran. Wajib membayar DP/Lunas di kasir terlebih dahulu.`)
         return
       }
+      const bookingDateOnly = (selectedBookingInModal.booking_date || "").slice(0, 10)
+      const todayWib = getTodayWibDateString()
+      if (bookingDateOnly && bookingDateOnly !== todayWib && !checkInDateMismatchConfirmed) {
+        toast.error(`Tanggal reservasi ini adalah ${formatWibDate(bookingDateOnly)}, bukan hari ini. Centang konfirmasi beda tanggal terlebih dahulu untuk melanjutkan.`)
+        return
+      }
     }
+
+    const bookingDateOnlyForMismatch = selectedBookingInModal ? (selectedBookingInModal.booking_date || "").slice(0, 10) : ""
+    const isDateMismatchNow = Boolean(bookingDateOnlyForMismatch && bookingDateOnlyForMismatch !== getTodayWibDateString())
+    const mismatchReasonToSend = isDateMismatchNow
+      ? (checkInDateMismatchReason.trim() || `Konfirmasi petugas: Check-In pada ${getTodayWibDateString()} untuk jadwal ${bookingDateOnlyForMismatch}`)
+      : undefined
 
     setIsSubmitting(true)
     try {
@@ -1161,6 +1178,8 @@ export default function OperasionalPage({
           pilot_drone_jetski_ids: parsedPDJIDs,
           pilot_drone_jetski_id: parsedPDJIDs[0],
           units: unitsPayload,
+          confirm_date_mismatch: isDateMismatchNow || undefined,
+          date_mismatch_reason: mismatchReasonToSend,
         })
       }
 
@@ -1173,6 +1192,8 @@ export default function OperasionalPage({
           pilot_drone_parasailing_ids: checkInDroneSummary.totalParasailingDroneUnits > 0 ? parsedPDPIDs : [],
           pilot_drone_parasailing_id: checkInDroneSummary.totalParasailingDroneUnits > 0 && parsedPDPIDs.length > 0 ? parsedPDPIDs[0] : undefined,
           units: parasailingUnitsPayload,
+          confirm_date_mismatch: isDateMismatchNow || undefined,
+          date_mismatch_reason: mismatchReasonToSend,
         })
       }
 
@@ -1185,6 +1206,8 @@ export default function OperasionalPage({
             partner_rate_id: pu.partnerRateId,
             notes: pu.notes || undefined,
           })),
+          confirm_date_mismatch: isDateMismatchNow || undefined,
+          date_mismatch_reason: mismatchReasonToSend,
         })
       }
 
@@ -2991,6 +3014,39 @@ export default function OperasionalPage({
               </div>
             ) : null}
 
+            {/* Lapis 1: Soft Warning jika tanggal booking != hari ini WIB */}
+            {selectedBookingInModal && (selectedBookingInModal.booking_date || "").slice(0, 10) !== getTodayWibDateString() ? (
+              <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-start gap-2 text-amber-800 dark:text-amber-200">
+                  <WarningCircle className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" weight="fill" />
+                  <div className="space-y-0.5">
+                    <p className="font-bold">Peringatan Jadwal Berbeda dari Hari Ini!</p>
+                    <p className="text-[11px] leading-relaxed">
+                      Tanggal reservasi tamu ini adalah{" "}
+                      <strong>{formatWibDate((selectedBookingInModal.booking_date || "").slice(0, 10))}</strong>, sedangkan hari ini adalah{" "}
+                      <strong>{formatWibDate(getTodayWibDateString())}</strong>. Melakukan Check-In hari ini akan mencatat pengakuan pendapatan pada tanggal hari ini.
+                    </p>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-amber-900 dark:text-amber-100">
+                  <input
+                    type="checkbox"
+                    checked={checkInDateMismatchConfirmed}
+                    onChange={(e) => setCheckInDateMismatchConfirmed(e.target.checked)}
+                    className="rounded border-amber-500"
+                  />
+                  <span>Saya sudah memastikan tamu benar-benar main hari ini dan tetap melanjutkan Check-In</span>
+                </label>
+                <Input
+                  type="text"
+                  value={checkInDateMismatchReason}
+                  onChange={(e) => setCheckInDateMismatchReason(e.target.value)}
+                  placeholder="Catatan alasan beda tanggal (opsional, tercatat di Audit Log)..."
+                  className="h-8 text-xs bg-background"
+                />
+              </div>
+            ) : null}
+
             {/* Target Layanan yang Ingin Di-Check-In */}
             {type === "ALL" && [checkInUnits.length > 0, checkInParasailingUnits.length > 0, checkInPartnerUnits.length > 0].filter(Boolean).length > 1 ? (
               <div className="space-y-2">
@@ -3439,7 +3495,18 @@ export default function OperasionalPage({
                   <CreditCard className="size-4" /> Buka Kasir Pembayaran
                 </Button>
               ) : (
-                <Button type="submit" disabled={isSubmitting} className="bg-orange-500 text-white hover:bg-orange-600">
+                <Button
+                  type="submit"
+                  disabled={
+                    isSubmitting ||
+                    Boolean(
+                      selectedBookingInModal &&
+                      (selectedBookingInModal.booking_date || "").slice(0, 10) !== getTodayWibDateString() &&
+                      !checkInDateMismatchConfirmed
+                    )
+                  }
+                  className="bg-orange-500 text-white hover:bg-orange-600"
+                >
                   {isSubmitting ? <Spinner className="size-4 mr-1.5" /> : <NavigationArrow className="size-4 mr-1.5" />}
                   Mulai Sesi {checkInReleaseTarget === "JETSKI" ? `(${checkInUnits.length} Jetski)` : checkInReleaseTarget === "PARASAILING" ? `(${checkInParasailingUnits.length} Parasailing)` : checkInReleaseTarget === "PARTNER" ? `(${checkInPartnerUnits.length} Partner)` : `(${checkInUnits.length + checkInParasailingUnits.length + checkInPartnerUnits.length} Item)`}
                 </Button>

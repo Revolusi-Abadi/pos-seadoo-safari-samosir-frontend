@@ -98,6 +98,21 @@ const FIELD_LABEL_MAP: Record<string, string> = {
   undone_parasailing_count: "Jumlah Sesi Parasailing Dibatalkan Check-In",
   reopened_jetski_count: "Jumlah Unit Jetski Dibuka Kembali",
   reopened_parasailing_count: "Jumlah Sesi Parasailing Dibuka Kembali",
+  is_custom_entry: "Entri Custom Admin",
+  entry_source: "Sumber Input Transaksi",
+  custom_entry_reason: "Alasan Entri Custom Admin",
+  sync_operations: "Sinkronisasi Sesi Operasional",
+  sync_payments: "Sinkronisasi Tanggal Pembayaran",
+  synced_jetski_ops: "Operasi Jetski Disinkronkan",
+  synced_parasailing_ops: "Operasi Parasailing Disinkronkan",
+  synced_partner_ops: "Operasi Wahana Partner Disinkronkan",
+  synced_payments: "Pembayaran Disinkronkan",
+  created_payments_count: "Jumlah Kwitansi Custom Dibuat",
+  created_jetski_ops: "Jumlah Sesi Jetski Historis",
+  created_parasailing_ops: "Jumlah Sesi Parasailing Historis",
+  created_partner_ops: "Jumlah Sesi Partner Historis",
+  date_mismatch: "Check-In di Luar Jadwal Reservasi",
+  confirm_date_mismatch: "Konfirmasi Beda Tanggal Check-In",
 }
 
 const CURRENCY_KEYS = new Set([
@@ -393,6 +408,22 @@ export function generateAuditNarrativeStory(
     }
 
     return `${actor} melakukan pembaruan data pada ${target} (${timeStr})${detailsSnippet}.`
+  }
+
+  if (activityCode === "BOOKING_CUSTOM_CREATE") {
+    const reasonDiff = diffs.find((d) => d.key === "reason" || d.key === "custom_entry_reason")
+    const dateDiff = diffs.find((d) => d.key === "booking_date")
+    const reasonText = reasonDiff?.afterDisplay ? ` dengan alasan "${reasonDiff.afterDisplay}"` : ""
+    const dateText = dateDiff?.afterDisplay ? ` untuk tanggal bisnis ${dateDiff.afterDisplay}` : ""
+    return `${actor} membuat RESERVASI CUSTOM (Admin Override) pada ${target}${dateText} (dicatat ${timeStr})${reasonText}.`
+  }
+
+  if (activityCode === "BOOKING_ADJUST_DATES") {
+    const reasonDiff = diffs.find((d) => d.key === "reason")
+    const chkDiff = diffs.find((d) => d.key === "checked_in_at")
+    const reasonText = reasonDiff?.afterDisplay ? ` dengan alasan "${reasonDiff.afterDisplay}"` : ""
+    const chkText = chkDiff ? ` (Check-In: ${chkDiff.beforeDisplay} → ${chkDiff.afterDisplay})` : ""
+    return `${actor} melakukan KOREKSI TANGGAL OPERASIONAL pada ${target}${chkText} (${timeStr})${reasonText}.`
   }
 
   if (activityCode === "BOOKING_CREATE") {

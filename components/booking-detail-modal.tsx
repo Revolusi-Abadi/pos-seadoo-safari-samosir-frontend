@@ -41,6 +41,7 @@ import { PermissionGate } from "@/components/permission-gate"
 import { CancelBookingDialog } from "@/components/cancel-booking-dialog"
 import {
   ApiError,
+  adjustBookingDates,
   getBookingById,
   undoCheckInOperation,
   undoCheckOutOperation,
@@ -75,11 +76,58 @@ export function BookingDetailModal({
   const [isUndoing, setIsUndoing] = useState(false)
   const [freshBooking, setFreshBooking] = useState<Booking | null>(null)
 
+  // Lapis 2: State Koreksi Tanggal Operasional Admin (/adjust-dates)
+  const [adjustDatesOpen, setAdjustDatesOpen] = useState(false)
+  const [adjBookingDate, setAdjBookingDate] = useState("")
+  const [adjStartTime, setAdjStartTime] = useState("")
+  const [adjEndTime, setAdjEndTime] = useState("")
+  const [adjCheckedInAt, setAdjCheckedInAt] = useState("")
+  const [adjSyncOps, setAdjSyncOps] = useState(true)
+  const [adjSyncPayments, setAdjSyncPayments] = useState(false)
+  const [adjReason, setAdjReason] = useState("")
+  const [isAdjustingDates, setIsAdjustingDates] = useState(false)
+
+  function toWibDateInput(iso?: string | null): string {
+    if (!iso) return ""
+    const d = new Date(iso)
+    if (isNaN(d.getTime())) return iso.slice(0, 10)
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d)
+  }
+
+  function toWibDateTimeLocal(iso?: string | null): string {
+    if (!iso) return ""
+    const d = new Date(iso)
+    if (isNaN(d.getTime())) return ""
+    const parts = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(d)
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || "00"
+    return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`
+  }
+
+  function wibLocalToIso(localVal: string): string | undefined {
+    if (!localVal || !localVal.includes("T")) return undefined
+    return `${localVal}:00+07:00`
+  }
+
   useEffect(() => {
     if (!open || !bookingProp?.booking_id) {
       setFreshBooking(null)
       setUndoMode(null)
       setUndoReason("")
+      setAdjustDatesOpen(false)
+      setAdjReason("")
       return
     }
     let active = true
@@ -110,8 +158,65 @@ export function BookingDetailModal({
   if (!booking) return null
 
   const isDeletable = (booking.status as string) !== "IN_USE" && (booking.status as string) !== "CANCELLED"
-  const canUndoCheckIn = booking.status === "CHECKED_IN"
-  const canUndoCheckOut = booking.status === "COMPLETED" || booking.status === "UNSETTLED"
+  const hasInUseOp =
+    (booking.jetski_operations?.some((op) => op.status === "IN_USE") ?? false) ||
+    (booking.parasailing_operations?.some((op) => op.status === "IN_USE") ?? false) ||
+    (booking.partner_operations?.some((op) => op.status === "IN_USE") ?? false)
+  const hasCompletedOp =
+    (booking.jetski_operations?.some((op) => op.status === "COMPLETED") ?? false) ||
+    (booking.parasailing_operations?.some((op) => op.status === "COMPLETED") ?? false) ||
+    (booking.partner_operations?.some((op) => op.status === "COMPLETED") ?? false)
+  const canUndoCheckIn = booking.status === "CHECKED_IN" || hasInUseOp
+  const canUndoCheckOut = booking.status === "COMPLETED" || booking.status === "UNSETTLED" || hasCompletedOp
+  const canAdjustDates = booking.status !== "CANCELLED"
+
+  function handleOpenAdjustDates() {
+    if (!booking) return
+    setUndoMode(null)
+    setAdjBookingDate(toWibDateInput(booking.booking_date || booking.start_time))
+    setAdjStartTime(toWibDateTimeLocal(booking.start_time))
+    setAdjEndTime(toWibDateTimeLocal(booking.end_time))
+    setAdjCheckedInAt(toWibDateTimeLocal(booking.checked_in_at))
+    setAdjSyncOps(true)
+    setAdjSyncPayments(false)
+    setAdjReason("")
+    setAdjustDatesOpen(true)
+  }
+
+  async function handleSubmitAdjustDates(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!booking) return
+    if (!adjBookingDate) {
+      toast.error("Tanggal reservasi baru wajib diisi.")
+      return
+    }
+    if (adjReason.trim().length < 10) {
+      toast.error("Alasan koreksi tanggal wajib diisi minimal 10 karakter.")
+      return
+    }
+    setIsAdjustingDates(true)
+    try {
+      const updated = await adjustBookingDates(booking.booking_id, {
+        booking_date: adjBookingDate,
+        start_time: wibLocalToIso(adjStartTime),
+        end_time: wibLocalToIso(adjEndTime),
+        checked_in_at: wibLocalToIso(adjCheckedInAt),
+        sync_operations: adjSyncOps,
+        sync_payments: adjSyncPayments,
+        reason: adjReason.trim(),
+      })
+      toast.success(`Tanggal operasional ${booking.booking_number} berhasil dikoreksi!`)
+      setFreshBooking(updated)
+      setAdjustDatesOpen(false)
+      setAdjReason("")
+      onUpdated?.()
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Gagal mengoreksi tanggal operasional."
+      toast.error(msg)
+    } finally {
+      setIsAdjustingDates(false)
+    }
+  }
 
   async function handleConfirmUndo(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -202,6 +307,16 @@ export function BookingDetailModal({
                 <Badge variant={breakdown.badgeVariant} size="sm">
                   {breakdown.statusText}
                 </Badge>
+                {booking.is_custom_entry ? (
+                  <Badge
+                    variant="outline"
+                    size="sm"
+                    className="text-[9px] border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold"
+                    title={booking.custom_entry_reason || "Dibuat melalui Reservasi Custom Admin"}
+                  >
+                    Custom Admin
+                  </Badge>
+                ) : null}
                 {isUnlocked ? (
                   <Badge variant="success" size="sm" className="text-[9px]">
                     Izin Edit Terbuka
@@ -209,6 +324,12 @@ export function BookingDetailModal({
                 ) : null}
               </div>
             </div>
+            {booking.is_custom_entry && booking.custom_entry_reason ? (
+              <div className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-[11px] text-violet-800 dark:text-violet-200">
+                <span className="font-semibold">Alasan Entri Custom Admin: </span>
+                <span>{booking.custom_entry_reason}</span>
+              </div>
+            ) : null}
           </div>
 
           {/* Banner Jika Booking Dibatalkan */}
@@ -1270,10 +1391,136 @@ export function BookingDetailModal({
               </div>
             </form>
           ) : null}
+
+          {/* Form Inline Koreksi Tanggal Operasional (Lapis 2 - Khusus Admin) */}
+          {adjustDatesOpen ? (
+            <form
+              onSubmit={handleSubmitAdjustDates}
+              className="rounded-xl border border-violet-500/40 bg-violet-500/5 p-3.5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-violet-800 dark:text-violet-300 flex items-center gap-1.5 text-xs">
+                  <Calendar className="size-4 text-violet-600 dark:text-violet-400" />
+                  <span>Koreksi Tanggal Operasional & Pengakuan Pendapatan (Admin)</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => setAdjustDatesOpen(false)}
+                >
+                  Batal
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Menggeser tanggal bisnis (<code>booking_date</code>, <code>checked_in_at</code>, jadwal) tanpa mengubah <code>created_at</code> sistem. Ditolak otomatis jika tanggal lama/baru sudah berstatus <strong>APPROVED</strong> pada Closing Finance.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-foreground block">Tanggal Sewa (Booking Date) *</label>
+                  <Input
+                    type="date"
+                    value={adjBookingDate}
+                    onChange={(e) => setAdjBookingDate(e.target.value)}
+                    required
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-foreground block">Waktu Check-In (Tgl Lap. Pendapatan)</label>
+                  <Input
+                    type="datetime-local"
+                    value={adjCheckedInAt}
+                    onChange={(e) => setAdjCheckedInAt(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-foreground block">Waktu Mulai (Start Time)</label>
+                  <Input
+                    type="datetime-local"
+                    value={adjStartTime}
+                    onChange={(e) => setAdjStartTime(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-foreground block">Waktu Selesai (End Time)</label>
+                  <Input
+                    type="datetime-local"
+                    value={adjEndTime}
+                    onChange={(e) => setAdjEndTime(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 pt-0.5 text-[11px]">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={adjSyncOps}
+                    onChange={(e) => setAdjSyncOps(e.target.checked)}
+                    className="rounded border-border"
+                  />
+                  <span>Sinkronkan juga tanggal sesi operasional (Jetski / Parasailing / Partner) untuk Lap. Pilot Drone & Kapten</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={adjSyncPayments}
+                    onChange={(e) => setAdjSyncPayments(e.target.checked)}
+                    className="rounded border-border"
+                  />
+                  <span>Opsional: ikut geser tanggal kwitansi pembayaran (<code>payment_date</code>)</span>
+                </label>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-foreground block">Alasan Koreksi (Wajib min. 10 karakter) *</label>
+                <Input
+                  type="text"
+                  value={adjReason}
+                  onChange={(e) => setAdjReason(e.target.value)}
+                  placeholder="Contoh: Petugas salah check-in parasailing tgl 18, tamu main aktual tgl 21 Nov"
+                  required
+                  minLength={10}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAdjustDatesOpen(false)} disabled={isAdjustingDates}>
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isAdjustingDates || adjReason.trim().length < 10}
+                  className="bg-violet-600 hover:bg-violet-700 text-white font-semibold gap-1.5"
+                >
+                  {isAdjustingDates ? <Spinner className="size-3.5" /> : <CheckCircle className="size-3.5" />}
+                  <span>Simpan Koreksi Tanggal</span>
+                </Button>
+              </div>
+            </form>
+          ) : null}
         </div>
 
         <DialogFooter className="gap-2 pt-2 flex flex-col sm:flex-row justify-between items-center">
           <div className="flex flex-wrap items-center gap-1.5">
+            {canAdjustDates && !adjustDatesOpen && !undoMode ? (
+              <PermissionGate permission="BOOKING_CUSTOM_MANAGE">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenAdjustDates}
+                  className="border-violet-500/50 text-violet-700 dark:text-violet-300 hover:bg-violet-500/10 font-semibold gap-1.5 cursor-pointer"
+                >
+                  <Calendar className="size-4" />
+                  <span>Koreksi Tanggal</span>
+                </Button>
+              </PermissionGate>
+            ) : null}
             {isDeletable ? (
               <PermissionGate permission="AUTH_VOID">
                 <Button

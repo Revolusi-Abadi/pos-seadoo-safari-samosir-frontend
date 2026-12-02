@@ -362,17 +362,30 @@ export default function LaporanPendapatanPage() {
                 sortable: true,
                 cell: (item) => {
                   const code = getBookingCode(item)
+                  const isCustom = Boolean(item.booking?.is_custom_entry || item.order?.booking?.is_custom_entry)
+                  const customReason = item.booking?.custom_entry_reason || item.order?.booking?.custom_entry_reason || "Reservasi Custom Admin"
                   return (
-                    <span
-                      className={cn(
-                        "text-xs whitespace-nowrap",
-                        code !== "-"
-                          ? "font-mono font-semibold text-sky-600 dark:text-sky-400"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {code}
-                    </span>
+                    <div className="flex flex-col items-start gap-0.5">
+                      <span
+                        className={cn(
+                          "text-xs whitespace-nowrap",
+                          code !== "-"
+                            ? "font-mono font-semibold text-sky-600 dark:text-sky-400"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {code}
+                      </span>
+                      {isCustom ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] px-1.5 py-0 border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold"
+                          title={customReason}
+                        >
+                          Custom Admin
+                        </Badge>
+                      ) : null}
+                    </div>
                   )
                 },
               },
