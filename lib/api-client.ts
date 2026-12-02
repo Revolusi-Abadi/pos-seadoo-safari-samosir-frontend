@@ -831,6 +831,9 @@ export type Booking = {
   checked_in_at?: string | null
   grand_total: number
   notes?: string | null
+  is_custom_entry?: boolean
+  entry_source?: "POS" | "ADMIN_CUSTOM" | string
+  custom_entry_reason?: string | null
   details?: BookingDetail[]
   crews?: BookingCrew[]
   order?: Order | null
@@ -891,6 +894,57 @@ export function getBookingById(id: number) {
 
 export function createBooking(input: CreateBookingInput) {
   return apiPost<Booking>("/backoffice/bookings", input)
+}
+
+export type AdjustBookingDatesInput = {
+  booking_date: string // YYYY-MM-DD
+  start_time?: string
+  end_time?: string
+  checked_in_at?: string
+  sync_operations: boolean
+  sync_payments?: boolean
+  reason: string
+}
+
+export function adjustBookingDates(id: number, input: AdjustBookingDatesInput) {
+  return apiPost<Booking>(`/backoffice/bookings/${id}/adjust-dates`, input)
+}
+
+export type CustomPaymentInput = {
+  payment_method_id: number
+  amount: number
+  payment_date?: string
+  reference_number?: string
+  notes?: string
+}
+
+export type CreateCustomBookingInput = {
+  customer_id: number
+  outlet_id?: number
+  booking_date: string // YYYY-MM-DD
+  start_time: string
+  end_time: string
+  duration_minutes?: number
+  target_status: "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "UNSETTLED"
+  checked_in_at?: string
+  checked_out_at?: string
+  additional_fee?: number
+  additional_fee_note?: string
+  discount_percent?: number
+  discount_amount?: number
+  notes?: string
+  details: CreateBookingDetailInput[]
+  payments?: CustomPaymentInput[]
+  jetski_ids?: number[]
+  pilot_jetski_ids?: number[]
+  pilot_drone_jetski_ids?: number[]
+  pilot_parasailing_ids?: number[]
+  pilot_drone_parasailing_ids?: number[]
+  reason: string
+}
+
+export function createCustomBooking(input: CreateCustomBookingInput) {
+  return apiPost<Booking>("/backoffice/bookings/custom", input)
 }
 
 export type SplitPaymentInput = {
@@ -1073,6 +1127,8 @@ export type JetskiCheckInReq = {
   pilot_drone_jetski_ids?: number[]
   pilot_drone_jetski_id?: number
   units: JetskiCheckInItemInput[]
+  confirm_date_mismatch?: boolean
+  date_mismatch_reason?: string
 }
 
 export type JetskiCheckOutItemInput = {
@@ -1103,6 +1159,8 @@ export type ParasailingCheckInReq = {
   pilot_drone_parasailing_ids?: number[]
   pilot_drone_parasailing_id?: number
   units: ParasailingCheckInItemInput[]
+  confirm_date_mismatch?: boolean
+  date_mismatch_reason?: string
 }
 
 export type ParasailingCheckOutReq = {
@@ -1122,6 +1180,8 @@ export type PartnerCheckInReq = {
   start_time: string
   notes?: string
   units: PartnerCheckInItemInput[]
+  confirm_date_mismatch?: boolean
+  date_mismatch_reason?: string
 }
 
 export type PartnerCheckOutItemInput = {

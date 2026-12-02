@@ -113,6 +113,7 @@ const menuGroups: MenuGroup[] = [
     groupLabel: "Transaksi",
     items: [
       { href: "/reservasi", label: "Reservasi", icon: CalendarBlank, permission: "BOOKING_VIEW" },
+      { href: "/reservasi-custom", label: "Reservasi Custom", icon: ShieldCheck, permission: "BOOKING_CUSTOM_MANAGE" },
       { href: "/pembayaran", label: "Pembayaran", icon: CreditCard, permission: "PAYMENT_VIEW" },
       { href: "/close-transaksi", label: "Close Transaksi", icon: Wallet, permission: "PAYMENT_MANAGE" },
       { href: "/update-paket", label: "Update Paket", icon: Sparkle, permission: "AUTH_VOID" },
@@ -194,6 +195,7 @@ const menuGroups: MenuGroup[] = [
 const breadcrumbLabels: Record<string, string[]> = {
   "/dashboard": ["Dashboard"],
   "/reservasi": ["Transaksi", "Reservasi & Penjadwalan"],
+  "/reservasi-custom": ["Transaksi", "Reservasi Custom Admin"],
   "/pembayaran": ["Transaksi", "Pembayaran Kasir POS"],
   "/close-transaksi": ["Transaksi", "Close Transaksi Kasir"],
   "/closing-today": ["Finance", "Closing Today"],

@@ -17,7 +17,7 @@ import { toast } from "sonner"
 import { BookingDetailModal } from "@/components/booking-detail-modal"
 import { PermissionGate } from "@/components/permission-gate"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { StatusBadge } from "@/components/ui/badge"
+import { Badge, StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
@@ -162,6 +162,22 @@ export default function LaporanReservasiPage() {
       accessorKey: "booking_number",
       sortable: true,
       className: "font-semibold text-orange-600 dark:text-orange-400 font-mono",
+      cell: (item) => (
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="font-mono font-semibold text-orange-600 dark:text-orange-400">
+            {item.booking_number}
+          </span>
+          {item.is_custom_entry ? (
+            <Badge
+              variant="outline"
+              className="text-[10px] px-1.5 py-0 border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300 font-sans font-semibold"
+              title={item.custom_entry_reason || "Reservasi Custom Admin"}
+            >
+              Custom Admin
+            </Badge>
+          ) : null}
+        </div>
+      ),
     },
     {
       key: "customer",

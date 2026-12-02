@@ -14,6 +14,7 @@ export const permissions = [
   "PAYMENT_VIEW",
   "AUTH_VOID",
   "AUTH_EXTENSION",
+  "BOOKING_CUSTOM_MANAGE",
   "OPERATION_EXECUTE",
   "OPERATION_VIEW",
   "FUEL_MANAGE",
@@ -77,6 +78,7 @@ export function getRoleDescription(roleId: number): string {
 export const routePermissions: Record<string, Permission> = {
   "/dashboard": "REPORT_VIEW",
   "/reservasi": "BOOKING_VIEW",
+  "/reservasi-custom": "BOOKING_CUSTOM_MANAGE",
   "/operasional": "OPERATION_VIEW",
   "/operasional-jetski": "OPERATION_VIEW",
   "/operasional-parasailing": "OPERATION_VIEW",

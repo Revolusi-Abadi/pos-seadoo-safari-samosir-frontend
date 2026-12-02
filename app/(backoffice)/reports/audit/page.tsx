@@ -54,6 +54,8 @@ function parseAuditPayload(raw: unknown): Record<string, unknown> | null {
 const ACTIVITY_CODE_LABELS: Record<string, string> = {
   ALL: "Semua Aktivitas",
   BOOKING_CREATE: "Buat Booking (BOOKING_CREATE)",
+  BOOKING_CUSTOM_CREATE: "Reservasi Custom Admin (BOOKING_CUSTOM_CREATE)",
+  BOOKING_ADJUST_DATES: "Koreksi Tanggal Admin (BOOKING_ADJUST_DATES)",
   BOOKING_UPDATE: "Edit Booking (BOOKING_UPDATE)",
   BOOKING_CANCEL: "Batalkan Booking (BOOKING_CANCEL)",
   BOOKING_CONFIRM: "Konfirmasi Booking (BOOKING_CONFIRM)",
@@ -362,11 +364,24 @@ export default function LaporanAuditPage() {
       header: "Kode Aktivitas",
       accessorKey: "activity_code",
       sortable: true,
-      cell: (item) => (
-        <Badge variant="outline" className="font-mono text-xs border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10">
-          {item.activity_code}
-        </Badge>
-      ),
+      cell: (item) => {
+        const isCustomAudit =
+          item.activity_code === "BOOKING_CUSTOM_CREATE" ||
+          item.activity_code === "BOOKING_ADJUST_DATES"
+        return (
+          <Badge
+            variant="outline"
+            className={cn(
+              "font-mono text-xs",
+              isCustomAudit
+                ? "border-violet-500/50 text-violet-700 dark:text-violet-300 bg-violet-500/15 font-semibold"
+                : "border-orange-500/40 text-orange-600 dark:text-orange-400 bg-orange-500/10"
+            )}
+          >
+            {item.activity_code}
+          </Badge>
+        )
+      },
     },
     {
       key: "entity_type",
