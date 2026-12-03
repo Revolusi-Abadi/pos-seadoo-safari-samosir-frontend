@@ -1782,6 +1782,9 @@ export type CaptainDutyDetailDTO = {
   duty_date: string
   duration_minutes: number
   status: string
+  unit_count?: number
+  crew_count?: number
+  co_captains?: string
 }
 
 export type CaptainReportResponse = {

@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { StatusBadge } from "@/components/ui/badge"
+import { Badge, StatusBadge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ColumnDef, DataTable, type DataTableFilterConfig } from "@/components/ui/data-table"
 import { MetricCard, MetricCardGrid } from "@/components/ui/metric-card"
@@ -54,6 +54,8 @@ export type GroupedCaptainReportRow = {
   play_time?: string
   guest_count: number | string
   session_count: number | string
+  crew_count?: number
+  co_captains?: string
 }
 
 export default function LaporanKinerjaKaptenPage() {
@@ -65,6 +67,7 @@ export default function LaporanKinerjaKaptenPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<CaptainReportResponse | null>(null)
+  const [knownCaptains, setKnownCaptains] = useState<{ id: string; name: string }[]>([])
   const [lastUpdated, setLastUpdated] = useState<string>("")
 
   function loadData(
@@ -83,6 +86,18 @@ export default function LaporanKinerjaKaptenPage() {
     })
       .then((res: CaptainReportResponse) => {
         setReport(res)
+        if ((!captainId || captainId === "ALL") && res.captain_summaries?.length) {
+          setKnownCaptains(
+            Array.from(
+              new Map(
+                res.captain_summaries.map((c: CaptainSummaryDTO) => [
+                  String(c.captain_id),
+                  { id: String(c.captain_id), name: c.captain_name },
+                ])
+              ).values()
+            )
+          )
+        }
         setLastUpdated(
           new Date().toLocaleTimeString("id-ID", {
             hour: "2-digit",
@@ -128,8 +143,9 @@ export default function LaporanKinerjaKaptenPage() {
     loadData(start, end, "ALL", false)
   }
 
-  // List opsi kapten unik untuk filter dropdown
+  // List opsi kapten unik untuk filter dropdown (tetap lengkap meski sedang memfilter 1 kapten)
   const uniqueCaptains: { id: string; name: string }[] = useMemo(() => {
+    if (knownCaptains.length > 0) return knownCaptains
     return Array.from(
       new Map(
         (report?.captain_summaries || []).map((c: CaptainSummaryDTO) => [
@@ -138,7 +154,7 @@ export default function LaporanKinerjaKaptenPage() {
         ])
       ).values()
     )
-  }, [report])
+  }, [knownCaptains, report])
 
   const captainFilters = useMemo<DataTableFilterConfig[]>(() => {
     if (uniqueCaptains.length === 0) return []
@@ -201,6 +217,7 @@ export default function LaporanKinerjaKaptenPage() {
           session_count: 0,
         })
       } else {
+        let subtotalGuests = 0
         capDuties.forEach((duty, dutyIdx) => {
           let timeFormatted = "-"
           if (duty.duty_date) {
@@ -209,6 +226,8 @@ export default function LaporanKinerjaKaptenPage() {
                 ? `${formatWibTime(duty.duty_date)} WIB`
                 : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
           }
+          const unitCnt = duty.unit_count && duty.unit_count > 0 ? duty.unit_count : 1
+          subtotalGuests += unitCnt
 
           rows.push({
             id: `duty-${duty.duty_id || duty.operation_number}-${dutyIdx}`,
@@ -218,12 +237,13 @@ export default function LaporanKinerjaKaptenPage() {
             customer_name: duty.customer_name || "Tamu Walk-in",
             package_name: duty.package_name || "Paket Jetski",
             play_time: timeFormatted,
-            guest_count: 1,
+            guest_count: unitCnt,
             session_count: 1,
+            crew_count: duty.crew_count,
+            co_captains: duty.co_captains,
           })
         })
 
-        const subtotalGuests = capDuties.length
         const subtotalSessions = capDuties.length
         totalAllGuests += subtotalGuests
         totalAllSessions += subtotalSessions
@@ -239,12 +259,20 @@ export default function LaporanKinerjaKaptenPage() {
     })
 
     if (rows.length > 0) {
+      const grandGuests =
+        !selectedCaptainFilter || selectedCaptainFilter === "ALL"
+          ? report.total_clients_handled
+          : totalAllGuests
+      const grandSessions =
+        !selectedCaptainFilter || selectedCaptainFilter === "ALL"
+          ? report.total_sessions_count
+          : totalAllSessions
       rows.push({
         id: "grand-total",
         is_grand_total: true,
-        customer_name: "TOTAL KESELURUHAN",
-        guest_count: totalAllGuests,
-        session_count: totalAllSessions,
+        customer_name: "TOTAL KESELURUHAN (UNIK)",
+        guest_count: grandGuests,
+        session_count: grandSessions,
       })
     }
 
@@ -294,6 +322,7 @@ export default function LaporanKinerjaKaptenPage() {
           0,
         ])
       } else {
+        let subtotalGuests = 0
         capDuties.forEach((duty, dutyIdx) => {
           let timeFormatted = "-"
           if (duty.duty_date) {
@@ -302,19 +331,24 @@ export default function LaporanKinerjaKaptenPage() {
                 ? `${formatWibTime(duty.duty_date)} WIB`
                 : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
           }
+          const unitCnt = duty.unit_count && duty.unit_count > 0 ? duty.unit_count : 1
+          subtotalGuests += unitCnt
+          const teamTag =
+            duty.crew_count && duty.crew_count > 1
+              ? ` [Tim ${duty.crew_count} Kapten: ${duty.co_captains || "-"}]`
+              : ""
 
           excelGroupedRows.push([
             dutyIdx === 0 ? capIdx + 1 : "",
             dutyIdx === 0 ? cap.captain_name : "",
-            duty.customer_name || "Tamu Walk-in",
+            `${duty.customer_name || "Tamu Walk-in"}${teamTag}`,
             duty.package_name || "Paket Jetski",
             timeFormatted,
-            1,
+            unitCnt,
             1,
           ])
         })
 
-        const subtotalGuests = capDuties.length
         const subtotalSessions = capDuties.length
         excelGrandGuests += subtotalGuests
         excelGrandSessions += subtotalSessions
@@ -332,14 +366,22 @@ export default function LaporanKinerjaKaptenPage() {
     })
 
     if (excelGroupedRows.length > 0) {
+      const grandGuestsVal =
+        !selectedCaptainFilter || selectedCaptainFilter === "ALL"
+          ? report.total_clients_handled
+          : excelGrandGuests
+      const grandSessionsVal =
+        !selectedCaptainFilter || selectedCaptainFilter === "ALL"
+          ? report.total_sessions_count
+          : excelGrandSessions
       excelGroupedRows.push([
         "",
         "",
-        "TOTAL KESELURUHAN",
+        "TOTAL KESELURUHAN (UNIK)",
         "",
         "",
-        excelGrandGuests,
-        excelGrandSessions,
+        grandGuestsVal,
+        grandSessionsVal,
       ])
     }
 
@@ -461,6 +503,7 @@ export default function LaporanKinerjaKaptenPage() {
           0,
         ])
       } else {
+        let subtotalGuests = 0
         capDuties.forEach((duty, dutyIdx) => {
           let timeFormatted = "-"
           if (duty.duty_date) {
@@ -469,19 +512,22 @@ export default function LaporanKinerjaKaptenPage() {
                 ? `${formatWibTime(duty.duty_date)} WIB`
                 : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
           }
+          const unitCnt = duty.unit_count && duty.unit_count > 0 ? duty.unit_count : 1
+          subtotalGuests += unitCnt
+          const teamTag =
+            duty.crew_count && duty.crew_count > 1 ? ` (Tim ${duty.crew_count} Kapten)` : ""
 
           printRows.push([
             dutyIdx === 0 ? capIdx + 1 : "",
             dutyIdx === 0 ? cap.captain_name : "",
-            duty.customer_name || "Tamu Walk-in",
+            `${duty.customer_name || "Tamu Walk-in"}${teamTag}`,
             duty.package_name || "Paket Jetski",
             timeFormatted,
-            1,
+            unitCnt,
             1,
           ])
         })
 
-        const subtotalGuests = capDuties.length
         const subtotalSessions = capDuties.length
         grandGuests += subtotalGuests
         grandSessions += subtotalSessions
@@ -499,14 +545,22 @@ export default function LaporanKinerjaKaptenPage() {
     })
 
     if (printRows.length > 0) {
+      const printGrandGuests =
+        !selectedCaptainFilter || selectedCaptainFilter === "ALL"
+          ? report.total_clients_handled
+          : grandGuests
+      const printGrandSessions =
+        !selectedCaptainFilter || selectedCaptainFilter === "ALL"
+          ? report.total_sessions_count
+          : grandSessions
       printRows.push([
         "",
         "",
-        "TOTAL KESELURUHAN",
+        "TOTAL KESELURUHAN (UNIK)",
         "",
         "",
-        grandGuests,
-        grandSessions,
+        printGrandGuests,
+        printGrandSessions,
       ])
     }
 
@@ -593,7 +647,21 @@ export default function LaporanKinerjaKaptenPage() {
             </span>
           )
         }
-        return <span className="text-xs text-foreground">{item.customer_name}</span>
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-foreground">{item.customer_name}</span>
+            {item.crew_count && item.crew_count > 1 ? (
+              <Badge
+                variant="outline"
+                size="sm"
+                title={item.co_captains ? `Tim Kapten: ${item.co_captains}` : undefined}
+                className="border-primary/40 bg-primary/10 text-primary font-semibold"
+              >
+                Tim {item.crew_count} Kapten
+              </Badge>
+            ) : null}
+          </div>
+        )
       },
     },
     {
@@ -838,10 +906,22 @@ export default function LaporanKinerjaKaptenPage() {
       header: "Nama Kapten",
       sortable: true,
       cell: (item) => (
-        <span className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-          <SteeringWheel className="size-3.5 text-primary" />
-          {item.captain_name}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-foreground text-xs flex items-center gap-1.5">
+            <SteeringWheel className="size-3.5 text-primary" />
+            {item.captain_name}
+          </span>
+          {item.crew_count && item.crew_count > 1 ? (
+            <Badge
+              variant="outline"
+              size="sm"
+              title={item.co_captains ? `Tim Kapten: ${item.co_captains}` : undefined}
+              className="border-primary/40 bg-primary/10 text-primary font-semibold"
+            >
+              Tim {item.crew_count}
+            </Badge>
+          ) : null}
+        </div>
       ),
     },
     {
