@@ -194,7 +194,7 @@ export default function ReservasiCustomAdminPage() {
 
   // Optional crew & fleet assignment (historical)
   const [selectedJetskiIds, setSelectedJetskiIds] = useState<number[]>([])
-  const [selectedCaptainId, setSelectedCaptainId] = useState("")
+  const [selectedCaptainIds, setSelectedCaptainIds] = useState<number[]>([])
   const [selectedPilotDroneJetskiId, setSelectedPilotDroneJetskiId] = useState("")
   const [selectedPilotParasailingId, setSelectedPilotParasailingId] = useState("")
   const [selectedPilotDroneParasailingId, setSelectedPilotDroneParasailingId] = useState("")
@@ -424,6 +424,12 @@ export default function ReservasiCustomAdminPage() {
     )
   }
 
+  function toggleCaptainId(captainId: number) {
+    setSelectedCaptainIds((prev) =>
+      prev.includes(captainId) ? prev.filter((id) => id !== captainId) : [...prev, captainId]
+    )
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
 
@@ -491,7 +497,7 @@ export default function ReservasiCustomAdminPage() {
         details: detailsPayload,
         payments: paymentsPayload,
         jetski_ids: selectedJetskiIds.length > 0 ? selectedJetskiIds : undefined,
-        pilot_jetski_ids: selectedCaptainId ? [Number(selectedCaptainId)] : undefined,
+        pilot_jetski_ids: selectedCaptainIds.length > 0 ? selectedCaptainIds : undefined,
         pilot_drone_jetski_ids: selectedPilotDroneJetskiId ? [Number(selectedPilotDroneJetskiId)] : undefined,
         pilot_parasailing_ids: selectedPilotParasailingId ? [Number(selectedPilotParasailingId)] : undefined,
         pilot_drone_parasailing_ids: selectedPilotDroneParasailingId ? [Number(selectedPilotDroneParasailingId)] : undefined,
@@ -1066,28 +1072,29 @@ export default function ReservasiCustomAdminPage() {
                   <CardContent className="pt-4 space-y-4">
                     {hasJetskiItem ? (
                       <div className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <FormFieldWrapper label="Captain Jetski">
-                            <Select
-                              value={selectedCaptainId || NONE_OPTION}
-                              onValueChange={(val) =>
-                                setSelectedCaptainId(!val || val === NONE_OPTION ? "" : String(val))
-                              }
-                            >
-                              <SelectTrigger size="sm" className="bg-background">
-                                <SelectValue placeholder="Tidak dipilih" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={NONE_OPTION}>-- Tidak dipilih --</SelectItem>
-                                {captains.map((c) => (
-                                  <SelectItem key={c.captain_id} value={String(c.captain_id)}>
-                                    {c.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </FormFieldWrapper>
+                        <FormFieldWrapper
+                          label="Captain Jetski (Bisa Pilih Lebih dari 1)"
+                          hint={`${selectedCaptainIds.length} kapten dipilih`}
+                        >
+                          <div className="flex flex-wrap gap-1.5 rounded-lg border border-border/70 bg-muted/20 p-2.5">
+                            {captains.map((c) => {
+                              const active = selectedCaptainIds.includes(c.captain_id)
+                              return (
+                                <Button
+                                  key={c.captain_id}
+                                  type="button"
+                                  size="xs"
+                                  variant={active ? "default" : "outline"}
+                                  onClick={() => toggleCaptainId(c.captain_id)}
+                                >
+                                  {c.name}
+                                </Button>
+                              )
+                            })}
+                          </div>
+                        </FormFieldWrapper>
 
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <FormFieldWrapper label="Pilot Drone Jetski">
                             <Select
                               value={selectedPilotDroneJetskiId || NONE_OPTION}

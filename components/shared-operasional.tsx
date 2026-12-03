@@ -1152,10 +1152,10 @@ export default function OperasionalPage({
       const parsedPDPIDs = checkInPilotDroneParasailingIds.map(Number).filter((n) => !isNaN(n) && n > 0)
 
       const unitsPayload = shouldCheckInJetski && checkInUnits.length > 0
-        ? checkInUnits.map((u) => ({
+        ? checkInUnits.map((u, idx) => ({
           booking_detail_id: u.bookingDetailId,
           jetski_id: Number(u.jetskiId),
-          pilot_jetski_id: parsedCaptainIDs[0],
+          pilot_jetski_id: parsedCaptainIDs[idx % parsedCaptainIDs.length],
           fuel_level_start: Number(u.fuelStart) || 100,
           kilometer_start: Number(u.kmStart) || 0,
           hour_meter_start: Number(u.hourStart) || 0,
