@@ -52,7 +52,7 @@ export type GroupedCaptainReportRow = {
   customer_name: string
   package_name?: string
   play_time?: string
-  guest_count: number | string
+  unit_count: number | string
   session_count: number | string
   crew_count?: number
   co_captains?: string
@@ -182,7 +182,7 @@ export default function LaporanKinerjaKaptenPage() {
     if (!report || !report.captain_summaries) return []
 
     const rows: GroupedCaptainReportRow[] = []
-    let totalAllGuests = 0
+    let totalAllUnits = 0
     let totalAllSessions = 0
 
     const activeSummaries = report.captain_summaries.filter((cap) => {
@@ -206,18 +206,18 @@ export default function LaporanKinerjaKaptenPage() {
           customer_name: "Belum Ada Sesi Operasional",
           package_name: "-",
           play_time: "-",
-          guest_count: 0,
+          unit_count: 0,
           session_count: 0,
         })
         rows.push({
           id: `cap-${cap.captain_id}-subtotal`,
           is_subtotal: true,
           customer_name: `Subtotal ${cap.captain_name}`,
-          guest_count: 0,
+          unit_count: 0,
           session_count: 0,
         })
       } else {
-        let subtotalGuests = 0
+        let subtotalUnits = 0
         capDuties.forEach((duty, dutyIdx) => {
           let timeFormatted = "-"
           if (duty.duty_date) {
@@ -227,7 +227,7 @@ export default function LaporanKinerjaKaptenPage() {
                 : `${formatWibDate(duty.duty_date)} ${formatWibTime(duty.duty_date)} WIB`
           }
           const unitCnt = duty.unit_count && duty.unit_count > 0 ? duty.unit_count : 1
-          subtotalGuests += unitCnt
+          subtotalUnits += unitCnt
 
           rows.push({
             id: `duty-${duty.duty_id || duty.operation_number}-${dutyIdx}`,
@@ -237,7 +237,7 @@ export default function LaporanKinerjaKaptenPage() {
             customer_name: duty.customer_name || "Tamu Walk-in",
             package_name: duty.package_name || "Paket Jetski",
             play_time: timeFormatted,
-            guest_count: unitCnt,
+            unit_count: unitCnt,
             session_count: 1,
             crew_count: duty.crew_count,
             co_captains: duty.co_captains,
@@ -245,24 +245,24 @@ export default function LaporanKinerjaKaptenPage() {
         })
 
         const subtotalSessions = capDuties.length
-        totalAllGuests += subtotalGuests
+        totalAllUnits += subtotalUnits
         totalAllSessions += subtotalSessions
 
         rows.push({
           id: `cap-${cap.captain_id}-subtotal`,
           is_subtotal: true,
           customer_name: `Subtotal ${cap.captain_name}`,
-          guest_count: subtotalGuests,
+          unit_count: subtotalUnits,
           session_count: subtotalSessions,
         })
       }
     })
 
     if (rows.length > 0) {
-      const grandGuests =
+      const grandUnits =
         !selectedCaptainFilter || selectedCaptainFilter === "ALL"
           ? report.total_clients_handled
-          : totalAllGuests
+          : totalAllUnits
       const grandSessions =
         !selectedCaptainFilter || selectedCaptainFilter === "ALL"
           ? report.total_sessions_count
@@ -271,7 +271,7 @@ export default function LaporanKinerjaKaptenPage() {
         id: "grand-total",
         is_grand_total: true,
         customer_name: "TOTAL KESELURUHAN (UNIK)",
-        guest_count: grandGuests,
+        unit_count: grandUnits,
         session_count: grandSessions,
       })
     }
@@ -395,7 +395,7 @@ export default function LaporanKinerjaKaptenPage() {
           sheetName: "Rekap Penugasan Kapten",
           title: "REKAPITULASI KINERJA DAN DETAIL PENUGASAN KAPTEN JETSKI",
           kpis: [
-            { label: "Total Client Ditangani", value: `${report.total_clients_handled || 0} Orang` },
+            { label: "Total Unit Ditangani", value: `${report.total_clients_handled || 0} Unit` },
             { label: "Total Sesi Operasi", value: `${report.total_sessions_count || 0} Sesi` },
             { label: "Kapten Aktif Bertugas", value: `${report.active_captains_count || 0} Personil` },
           ],
@@ -405,7 +405,7 @@ export default function LaporanKinerjaKaptenPage() {
             "Nama Tamu",
             "Paket",
             "Jam Main",
-            "Jumlah Tamu",
+            "Jumlah Unit",
             "Total Sesi",
           ],
           rows: excelGroupedRows,
@@ -416,7 +416,7 @@ export default function LaporanKinerjaKaptenPage() {
           headers: [
             "Peringkat",
             "Nama Kapten",
-            "Total Client Ditangani",
+            "Total Unit Ditangani",
             "Tamu Unik",
             "Total Sesi Operasi",
           ],
@@ -571,19 +571,19 @@ export default function LaporanKinerjaKaptenPage() {
       orientation: "portrait",
       kpis: [
         {
-          label: "Total Client Ditangani",
-          value: `${report.total_clients_handled || 0} Tamu`,
-          description: "Total akumulasi client yang didampingi",
+          label: "Total Unit Ditangani",
+          value: `${report.total_clients_handled || 0} Unit`,
+          description: "Total unit jetski unik yang didampingi",
         },
         {
           label: "Total Sesi Operasi",
           value: `${report.total_sessions_count || 0} Sesi`,
-          description: "Total kali penugasan operasional jetski",
+          description: "Total trip penugasan operasional jetski",
         },
         {
           label: "Kapten Teraktif",
           value: report.most_active_captain || "-",
-          description: `${report.most_active_captain_count || 0} client ditangani`,
+          description: `${report.most_active_captain_count || 0} unit ditangani`,
         },
         {
           label: "Kapten Aktif Bertugas",
@@ -600,7 +600,7 @@ export default function LaporanKinerjaKaptenPage() {
             "Nama Tamu",
             "Paket",
             "Jam Main",
-            "Jumlah Tamu",
+            "Jumlah Unit",
             "Total Sesi",
           ],
           rows: printRows,
@@ -608,7 +608,7 @@ export default function LaporanKinerjaKaptenPage() {
         },
       ],
       summaryNotes: [
-        "Laporan ini menghitung total client yang didampingi kapten jetski dari sesi operasional yang telah selesai atau sedang berjalan.",
+        "Kolom Jumlah Unit menunjukkan banyaknya unit jetski yang beroperasi pada reservasi/trip tersebut; 1 baris = 1 sesi keberangkatan trip.",
         "Data diperbarui secara realtime dari transaksi operasional Jetski Seadoo Safari Samosir.",
       ],
     })
@@ -691,26 +691,26 @@ export default function LaporanKinerjaKaptenPage() {
         ),
     },
     {
-      key: "guest_count",
-      header: "Jumlah Tamu",
+      key: "unit_count",
+      header: "Jumlah Unit",
       align: "center",
       className: "text-center w-28",
       cell: (item) => {
         if (item.is_grand_total) {
           return (
             <span className="font-extrabold font-mono text-xs text-foreground">
-              {item.guest_count} Tamu
+              {item.unit_count} Unit
             </span>
           )
         }
         if (item.is_subtotal) {
           return (
             <span className="font-bold font-mono text-xs text-orange-600 dark:text-orange-400">
-              {item.guest_count} Tamu
+              {item.unit_count} Unit
             </span>
           )
         }
-        return <span className="font-mono text-xs text-muted-foreground">{item.guest_count}</span>
+        return <span className="font-mono text-xs text-muted-foreground">{item.unit_count}</span>
       },
     },
     {
@@ -797,7 +797,7 @@ export default function LaporanKinerjaKaptenPage() {
     },
     {
       key: "total_clients_handled",
-      header: "Client Ditangani",
+      header: "Unit Ditangani",
       accessorKey: "total_clients_handled",
       sortable: true,
       align: "center",
@@ -805,7 +805,7 @@ export default function LaporanKinerjaKaptenPage() {
       cell: (item) => (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
           <Users className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-          {item.total_clients_handled} Client
+          {item.total_clients_handled} Unit
         </span>
       ),
     },
@@ -1033,9 +1033,9 @@ export default function LaporanKinerjaKaptenPage() {
       {/* KPI Cards */}
       <MetricCardGrid cols={4}>
         <MetricCard
-          title="Total Client Ditangani"
-          value={`${report?.total_clients_handled ?? 0} Orang`}
-          description="Total client didampingi kapten jetski"
+          title="Total Unit Ditangani"
+          value={`${report?.total_clients_handled ?? 0} Unit`}
+          description="Total unit jetski unik yang beroperasi"
           tone="emerald"
           icon={<Users className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -1043,7 +1043,7 @@ export default function LaporanKinerjaKaptenPage() {
         <MetricCard
           title="Total Sesi Operasi"
           value={`${report?.total_sessions_count ?? 0} Sesi`}
-          description="Total keberangkatan jetski"
+          description="Total trip keberangkatan jetski"
           tone="blue"
           icon={<Clock className="size-5" weight="duotone" />}
           isLoading={isLoading}
@@ -1053,7 +1053,7 @@ export default function LaporanKinerjaKaptenPage() {
           value={report?.most_active_captain || "-"}
           description={
             report?.most_active_captain
-              ? `${report.most_active_captain_count || 0} client ditangani`
+              ? `${report.most_active_captain_count || 0} unit ditangani`
               : "Belum ada sesi"
           }
           tone="amber"
